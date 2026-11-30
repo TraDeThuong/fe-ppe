@@ -12,7 +12,6 @@ import {
   Layers,
   Maximize2,
   Plus,
-  RefreshCw,
   RotateCcw,
   Search,
   Trash2,
@@ -20,7 +19,6 @@ import {
   Wifi,
   X,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { RefreshIconButton } from "@/components/ui/refresh-action";
 import {
   CameraHealthDialog,

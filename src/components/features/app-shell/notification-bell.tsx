@@ -40,7 +40,7 @@ import {
   useMarkManyAsRead,
   useNotificationSound,
 } from "@/hooks/notifications";
-import type { NotificationItemDto, NotificationSeverity } from "@/types";
+import type { NotificationSeverity } from "@/types";
 
 function formatRelativeTimeShort(
   dateString: string | Date | null | undefined,

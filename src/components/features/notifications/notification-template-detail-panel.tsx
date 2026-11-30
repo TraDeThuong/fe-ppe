@@ -12,7 +12,6 @@ import {
   Eye,
   FileText,
   Lock,
-  Mail,
   RefreshCw,
   RotateCcw,
   Send,
@@ -23,7 +22,6 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { usePublicConfig } from "@/hooks/auth";
 import {
   useCreateNotificationTemplate,

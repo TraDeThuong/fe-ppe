@@ -1,4 +1,4 @@
-import { apiClient } from "@/lib/axios";
+import { apiClient, LONG_REQUEST_TIMEOUT_MS } from "@/lib/axios";
 import type {
   AuditLogDetail,
   AuditLogItem,
@@ -300,6 +300,7 @@ export const auditService = {
     const res = await apiClient.get("/audit-logs/export", {
       params: mapAuditQueryParams(params),
       responseType: "blob",
+      timeout: LONG_REQUEST_TIMEOUT_MS,
     });
     return unwrapData<Blob>(res);
   },

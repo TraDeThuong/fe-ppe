@@ -3,7 +3,6 @@
 import Link from "next/link";
 import {
   Archive,
-  Camera,
   CheckCircle2,
   CheckSquare,
   ExternalLink,

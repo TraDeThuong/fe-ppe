@@ -10,7 +10,7 @@ import {
   useCreateNotificationTemplate,
   useUpdateNotificationTemplate,
 } from "@/hooks/notifications/use-notification-templates";
-import { SOUND_PRESET_NAMES, type SoundPreset } from "@/services/sound.service";
+import { type SoundPreset } from "@/services/sound.service";
 import {
   COMMON_TEMPLATE_PLACEHOLDERS,
   resolveTemplateSoundPreset,

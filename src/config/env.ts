@@ -16,10 +16,13 @@ const REQUIRED_VARS = [
 
 // Lưu ý: phải tham chiếu tĩnh (process.env.X, không phải process.env[key]) —
 // Turbopack chỉ inline tham chiếu tĩnh vào client bundle, key động luôn undefined trên browser.
+// Chặn hẳn ở production: "test" cũng khớp các đường dẫn như ".../latest/...", khi đó thiếu biến
+// môi trường sẽ lặng lẽ trỏ về localhost thay vì báo lỗi.
 const isTestRuntime =
-  process.env.NODE_ENV === "test" ||
-  Boolean(process.env.NODE_TEST_CONTEXT) ||
-  process.argv.some((a) => a.includes("test"));
+  process.env.NODE_ENV !== "production" &&
+  (process.env.NODE_ENV === "test" ||
+    Boolean(process.env.NODE_TEST_CONTEXT) ||
+    process.argv.some((a) => a.includes("test")));
 
 // Test chạy không nạp .env.local: dùng bucket MinIO dev công khai như .env.example (chỉ khi chưa đặt).
 if (isTestRuntime && process.env.NEXT_PUBLIC_EVIDENCE_PUBLIC_BASE_URL === undefined) {

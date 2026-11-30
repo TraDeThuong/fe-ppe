@@ -14,8 +14,6 @@ import {
   WifiOff,
   X,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { NM } from "@/components/features/ai-test/nm-styles";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import { useLocale } from "@/providers/locale-provider";

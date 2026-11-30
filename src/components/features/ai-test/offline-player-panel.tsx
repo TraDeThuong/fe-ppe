@@ -14,14 +14,10 @@ import {
   Upload,
   Users,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { RefreshIconButton } from "@/components/ui/refresh-action";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, type SelectOption } from "@/components/ui/form/selection-controls/select";
 import { Loader } from "@/components/ui/loader";
 import {
-  SegmentedControl,
   type SegmentedControlOption,
 } from "@/components/ui/segmented-control";
 import { useLocale } from "@/providers/locale-provider";

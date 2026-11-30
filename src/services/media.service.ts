@@ -1,5 +1,5 @@
 import axios from "axios";
-import { apiClient } from "@/lib/axios";
+import { apiClient, LONG_REQUEST_TIMEOUT_MS } from "@/lib/axios";
 import type {
   CleanupFilesPayload,
   CleanupFilesResponse,
@@ -113,6 +113,7 @@ export const mediaService = {
     formData: FormData,
   ): Promise<MediaFileItemDto> {
     const res = await apiClient.post<unknown>("/files/upload-image", formData, {
+      timeout: LONG_REQUEST_TIMEOUT_MS,
       headers: { "Content-Type": "multipart/form-data" },
     });
     return unwrapData<MediaFileItemDto>(res);
@@ -176,7 +177,9 @@ export const mediaService = {
   async cleanupOrphanFiles(
     payload?: CleanupFilesPayload,
   ): Promise<CleanupFilesResponse> {
-    const res = await apiClient.post<unknown>("/files/cleanup", payload || {});
+    const res = await apiClient.post<unknown>("/files/cleanup", payload || {}, {
+      timeout: LONG_REQUEST_TIMEOUT_MS,
+    });
     return unwrapData<CleanupFilesResponse>(res);
   },
 };

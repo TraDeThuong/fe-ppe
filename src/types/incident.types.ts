@@ -6,7 +6,6 @@
  * - Routes: smart-ppe-incident-service/src/modules/incident/incident.route.ts
  */
 
-import type { PaginationMeta } from "./rbac.types";
 
 // ============================================================================
 // 1. CONSTANTS & ENUMS

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { Activity, AlertTriangle, CheckCircle, Clock, Loader2, Wifi, Zap } from "lucide-react";
+import { Activity, AlertTriangle, CheckCircle, Clock, Loader2, Zap } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { useCan } from "@/hooks/use-can";

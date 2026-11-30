@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -28,7 +27,6 @@ import {
 } from "@/lib/system-config";
 import { useLocale } from "@/providers/locale-provider";
 import {
-  SOUND_PRESET_NAMES,
   type SoundPreset,
 } from "@/services/sound.service";
 import type {

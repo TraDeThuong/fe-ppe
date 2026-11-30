@@ -6,7 +6,7 @@ import type { MeDto } from "@/types/auth.types";
 import { authService } from "@/services/auth.service";
 import { ApiError, ensureFreshAccessToken, purgeSessionCookies } from "@/lib/axios";
 import { decodeJwtPayload } from "@/lib/jwt";
-import { getAccessTokenSiteIds, tokenStore } from "@/lib/token";
+import { getAccessTokenScope, tokenStore } from "@/lib/token";
 import { queryClient } from "@/lib/query-client";
 import { eventBus } from "@/lib/event-bus";
 import { authKeys } from "@/hooks/auth/auth.query-keys";
@@ -18,11 +18,31 @@ import {
   shouldRestoreSession,
 } from "@/lib/session-manager";
 
-function haveSameSiteIds(a?: readonly string[] | null, b?: readonly string[] | null): boolean {
-  if (!a || !b) return false;
-  if (a.length !== b.length) return false;
+/** Khoảng chờ trước khi thử khôi phục phiên lại sau lỗi tạm thời (mất mạng, 5xx, 429) */
+const RESTORE_RETRY_MS = 10_000;
+
+function haveSameItems(a: readonly string[], b: readonly string[]): boolean {
+  const setA = new Set(a);
   const setB = new Set(b);
-  return a.every((id) => setB.has(id));
+  return setA.size === setB.size && [...setB].every((item) => setA.has(item));
+}
+
+/**
+ * JWT đang dùng có còn khớp với GET /auth/me không. Các service vệ tinh (site, camera,
+ * incident, media…) kiểm tra quyền và công trường theo claim trong JWT, nên lệch ở bất kỳ
+ * trường nào cũng phải refresh, nếu không UI mở nút mà API trả 403.
+ * ADMIN: JWT luôn mang toàn bộ quyền còn /auth/me trả quyền theo role → không so quyền.
+ */
+function isTokenInSync(me: MeDto): boolean {
+  const scope = getAccessTokenScope();
+  return (
+    scope !== null &&
+    scope.id === me.id &&
+    scope.role === me.role &&
+    scope.mustChangePassword === Boolean(me.mustChangePassword) &&
+    haveSameItems(scope.siteIds, me.siteIds ?? []) &&
+    (me.role === "ADMIN" || haveSameItems(scope.permissions, me.permissions ?? []))
+  );
 }
 
 interface AccessTokenClaims {
@@ -133,9 +153,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     let sessionExpiredDuringRestore = false;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
     const unsubscribe = eventBus.on("auth:session-expired", () => {
       sessionExpiredDuringRestore = true;
+      if (retryTimer) clearTimeout(retryTimer);
       handleSessionExpired();
     });
 
@@ -164,25 +186,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           queryKey: authKeys.me(),
           queryFn: () => authService.getMe(),
         });
-        // Đồng bộ JWT accessToken nếu memory trống hoặc siteIds trong JWT cũ lệch với DB (GET /auth/me)
-        const tokenSiteIds = getAccessTokenSiteIds();
-        if (!haveSameSiteIds(tokenSiteIds, me.siteIds ?? [])) {
+        // Chỉ làm mới JWT khi claim lệch với DB (GET /auth/me) hoặc chưa biết claim
+        if (!isTokenInSync(me)) {
           const refreshed = await ensureFreshAccessToken();
           // Nếu POST /auth/refresh thất bại (ví dụ refreshToken đã hết hạn hoặc bị thu hồi),
           // tuyệt đối KHÔNG được setStatus("authenticated") ghi đè lên trạng thái đã hết hạn,
           // tránh gây vòng lặp vô hạn /login -> / -> /dashboard -> /login với proxy.ts.
-          if (
-            !refreshed &&
-            (sessionExpiredDuringRestore || !tokenStore.getAccessToken())
-          ) {
+          // Lỗi tạm thời (429/5xx/mất mạng) thì giữ phiên: access token trong cookie vừa
+          // được GET /auth/me xác nhận là còn hiệu lực.
+          if (!refreshed && sessionExpiredDuringRestore) {
             await purgeSessionCookies();
-            if (!cancelled) {
-              tokenStore.clear();
-              queryClient.clear();
-              clearLoginPersistence();
-              setUser(null);
-              setStatus("unauthenticated");
-            }
             return;
           }
         }
@@ -213,12 +226,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (!cancelled) {
           tokenStore.clear();
           setUser(null);
-          if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+          const status = error instanceof ApiError ? error.status : undefined;
+          const transient =
+            error instanceof ApiError &&
+            (error.sessionUncertain || status === 0 || status === 429 || error.status >= 500);
+          const rejected = !transient && (status === 401 || status === 403);
+          if (rejected) {
             clearLoginPersistence();
             await purgeSessionCookies();
           }
           if (!cancelled) {
             setStatus("unauthenticated");
+            if (transient && !sessionExpiredDuringRestore) {
+              // Phiên còn sống nhưng BE tạm không trả lời → tự khôi phục, không bắt F5
+              retryTimer = setTimeout(() => void restoreSession(), RESTORE_RETRY_MS);
+            }
           }
         }
       }
@@ -227,6 +249,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     void restoreSession();
     return () => {
       cancelled = true;
+      if (retryTimer) clearTimeout(retryTimer);
       unsubscribe();
     };
   }, [handleSessionExpired]);
@@ -242,24 +265,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         const me = await authService.getMe();
         queryClient.setQueryData(authKeys.me(), me);
-        const tokenSiteIds = getAccessTokenSiteIds();
-        const meSiteIds = me.siteIds ?? [];
-        const userSiteIds = user?.siteIds ?? [];
-        const siteScopeChanged =
-          !haveSameSiteIds(tokenSiteIds, meSiteIds) ||
-          !haveSameSiteIds(userSiteIds, meSiteIds);
-        const permissionsChanged =
+        const tokenStale = !isTokenInSync(me);
+        const userChanged =
           user?.role !== me.role ||
-          !haveSameSiteIds(user?.permissions ?? [], me.permissions ?? []);
+          !haveSameItems(user?.siteIds ?? [], me.siteIds ?? []) ||
+          !haveSameItems(user?.permissions ?? [], me.permissions ?? []);
 
-        if (siteScopeChanged) {
-          const refreshed = await ensureFreshAccessToken();
-          if (!refreshed && !tokenStore.getAccessToken()) {
-            return;
-          }
-          setUser(me);
-          void queryClient.invalidateQueries();
-        } else if (permissionsChanged) {
+        if (tokenStale && !(await ensureFreshAccessToken())) {
+          return;
+        }
+        if (tokenStale || userChanged) {
           setUser(me);
           void queryClient.invalidateQueries();
         }

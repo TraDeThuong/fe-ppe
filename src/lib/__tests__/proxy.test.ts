@@ -131,3 +131,23 @@ describe("proxy route guard (Layer 1)", () => {
   });
 });
 
+
+describe("development-only assets", () => {
+  it("are only served to signed-in users in production", () => {
+    const env = process.env as Record<string, string | undefined>;
+    const previous = env.NODE_ENV;
+    env.NODE_ENV = "production";
+    try {
+      for (const asset of ["/videos/cameras/a.mp4", "/data/log.json", "/images/evidence/x.jpg"]) {
+        assert.equal(proxy(new NextRequest(`http://localhost:3000${asset}`)).status, 404, asset);
+        const signedIn = new NextRequest(`http://localhost:3000${asset}`, {
+          headers: { cookie: "accessToken=jwt; ppe_session_active=1" },
+        });
+        assert.equal(proxy(signedIn).status, 200, asset);
+      }
+    } finally {
+      env.NODE_ENV = previous;
+    }
+    assert.equal(proxy(new NextRequest("http://localhost:3000/videos/a.mp4")).status, 200);
+  });
+});

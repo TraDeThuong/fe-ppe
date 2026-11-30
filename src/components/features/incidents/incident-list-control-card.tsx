@@ -51,47 +51,6 @@ export interface IncidentListControlCardProps {
   children?: ReactNode;
 }
 
-const SELECT_CLASS =
-  "h-9 min-w-[130px] flex-1 rounded-lg border border-border/50 bg-background px-2.5 text-xs font-medium text-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary sm:flex-initial";
-
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4 sm:px-5">
-      <span className="w-24 shrink-0 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-        {label}
-      </span>
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">{children}</div>
-    </div>
-  );
-}
-
-function Pill({
-  active,
-  onClick,
-  icon,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  icon?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border px-3.5 text-xs font-semibold transition-colors ${active
-        ? "border-primary/40 bg-primary/10 text-primary"
-        : "border-transparent text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-        }`}
-    >
-      {icon}
-      <span>{children}</span>
-    </button>
-  );
-}
-
 export function IncidentListControlCard({
   scope,
   queue,

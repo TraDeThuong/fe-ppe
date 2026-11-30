@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Shield, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { Shield, AlertTriangle } from "lucide-react";
 import { SculptedModal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { useRoles, useAssignUserRole } from "@/hooks/rbac";

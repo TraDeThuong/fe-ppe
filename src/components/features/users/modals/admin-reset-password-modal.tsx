@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { KeyRound, Lock, Copy, Check, Sparkles, AlertCircle } from "lucide-react";
+import { KeyRound, Lock, Copy, Check, Sparkles } from "lucide-react";
 import { SculptedModal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { useAdminResetPassword } from "@/hooks/users";

@@ -5,6 +5,7 @@ import { FileCode2, FileSpreadsheet, FileText, Loader2, Send } from "lucide-reac
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { useLocale } from "@/providers/locale-provider";
+import { addCalendarDays, vietnamToday } from "@/lib/dashboard-data";
 import type { GenerateReportDto, ReportTemplateDto, SiteItem } from "@/types";
 
 export interface GenerateReportModalProps {
@@ -57,12 +58,9 @@ export function GenerateReportModal({
   );
   const [siteId, setSiteId] = useState(defaultSiteId || sites[0]?.id || "");
   const [reportType, setReportType] = useState("DAILY");
-  const [startDate, setStartDate] = useState(
-    new Date(Date.now() - 7 * 86400000).toISOString().split("T")[0]
-  );
-  const [endDate, setEndDate] = useState(
-    new Date().toISOString().split("T")[0]
-  );
+  // Ngày theo giờ Việt Nam (BE tính kỳ theo múi giờ này); toISOString lùi 1 ngày trước 7h sáng.
+  const [startDate, setStartDate] = useState(() => addCalendarDays(vietnamToday(), -7));
+  const [endDate, setEndDate] = useState(() => vietnamToday());
   const [submitError, setSubmitError] = useState<string | null>(null);
   const validPeriod = !validatePeriod || validatePeriod(startDate, endDate);
 

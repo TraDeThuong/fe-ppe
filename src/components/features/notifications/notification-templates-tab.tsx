@@ -9,7 +9,6 @@ import {
   FileText,
   Lock,
   Plus,
-  RefreshCw,
   Search,
   Send,
   Table2,

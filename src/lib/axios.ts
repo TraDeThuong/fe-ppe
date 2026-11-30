@@ -14,6 +14,11 @@ export class ApiError extends Error {
   readonly code: string;
   readonly errors?: ApiErrorBody["errors"];
   readonly retryAfter?: number;
+  /**
+   * true khi 401 đến từ việc refresh tạm thời thất bại (429, mất mạng, 5xx) —
+   * phiên có thể vẫn còn hiệu lực nên KHÔNG được coi là đã bị BE từ chối.
+   */
+  sessionUncertain = false;
 
   constructor(
     status: number,
@@ -39,6 +44,12 @@ type RetryableConfig = InternalAxiosRequestConfig & {
   _tokenGeneration?: number;
   suppressToast?: boolean;
 };
+
+/**
+ * Thời gian chờ cho thao tác nặng (tải tệp lên/xuống, xuất báo cáo, xử lý hàng loạt ≤ 100 mục).
+ * Mặc định 15s sẽ hủy request trên mạng di động yếu dù BE vẫn đang xử lý và hoàn tất.
+ */
+export const LONG_REQUEST_TIMEOUT_MS = 120_000;
 
 /** Các endpoint đăng nhập không được trigger refresh khi 401 */
 const REFRESH_EXEMPT_PATHS = ["/auth/login", "/auth/refresh", "/auth/2fa/verify", "/auth/google"];
@@ -77,25 +88,33 @@ export function purgeSessionCookies(): Promise<void> {
   return purgePromise;
 }
 
+/** Chỉ các mã này nghĩa là BE thực sự từ chối refresh token (429/408/404/5xx là lỗi tạm thời) */
+const REFRESH_REJECTED_STATUSES = new Set([400, 401, 403, 422]);
+
+let lastRefreshRejected = false;
+
 async function doRefresh(): Promise<boolean> {
+  lastRefreshRejected = false;
   try {
     const { data: body } = await refreshClient.post<{
       success: boolean;
       data?: { accessToken: string; refreshToken: string };
-    }>("/auth/refresh", {
-      // Ưu tiên token mới nhất trong memory; sau reload memory trống
-      // thì server tự lấy refresh token từ cookie (route middleware bơm body)
-      refreshToken: tokenStore.getRefreshToken() ?? undefined,
-    });
+    }>(
+      "/auth/refresh",
+      // KHÔNG gửi refreshToken trong body: BE ưu tiên body hơn cookie, mà bản trong bộ nhớ
+      // của tab này có thể đã bị tab khác xoay vòng → BE coi là dùng lại token và thu hồi
+      // TOÀN BỘ phiên. Cookie httpOnly luôn là bản mới nhất, dùng chung mọi tab.
+      {},
+    );
     const tokens = body.data;
     if (!tokens?.accessToken || !tokens?.refreshToken) return false;
     tokenStore.setTokens(tokens.accessToken, tokens.refreshToken);
     return true;
   } catch (error) {
-    // Mất mạng hoặc lỗi 5xx gateway chỉ là lỗi tạm thời — giữ phiên để lần tải sau phục hồi.
-    // Chỉ xóa phiên khi backend thực sự từ chối refresh token (401/4xx).
+    // Mất mạng, 429 hoặc lỗi 5xx gateway chỉ là lỗi tạm thời — giữ phiên để lần sau phục hồi.
     const status = axios.isAxiosError(error) ? error.response?.status : undefined;
-    if (status !== undefined && status >= 400 && status < 500) {
+    if (status !== undefined && REFRESH_REJECTED_STATUSES.has(status)) {
+      lastRefreshRejected = true;
       tokenStore.clear();
       eventBus.emit(AUTH_SESSION_EXPIRED_EVENT);
     }
@@ -103,9 +122,17 @@ async function doRefresh(): Promise<boolean> {
   }
 }
 
+/** Xếp hàng refresh giữa các tab: 2 tab gửi cùng 1 refresh token cũng bị BE coi là dùng lại. */
+async function refreshAcrossTabs(): Promise<boolean> {
+  // navigator.locks chỉ có ở secure context (HTTPS hoặc localhost)
+  const locks = typeof navigator !== "undefined" ? navigator.locks : undefined;
+  if (!locks) return doRefresh();
+  return await locks.request("ppe-auth-refresh", () => doRefresh());
+}
+
 function refreshTokens(): Promise<boolean> {
   if (!refreshPromise) {
-    refreshPromise = doRefresh().finally(() => {
+    refreshPromise = refreshAcrossTabs().finally(() => {
       refreshPromise = null;
     });
   }
@@ -189,6 +216,24 @@ function formatRateLimitMessage(retryAfter?: number): string {
   );
 }
 
+/**
+ * Request tải tệp (responseType: "blob") nhận lỗi JSON của BE dưới dạng Blob. Phải đọc ra trước,
+ * nếu không sẽ mất mã lỗi → 401 không được refresh và thông báo của BE không hiển thị được.
+ */
+async function readErrorBody(
+  data: ApiErrorBody | Blob | undefined,
+): Promise<ApiErrorBody | undefined> {
+  if (typeof Blob === "undefined" || !(data instanceof Blob)) {
+    return data as ApiErrorBody | undefined;
+  }
+  try {
+    const parsed: unknown = JSON.parse(await data.text());
+    return parsed && typeof parsed === "object" ? (parsed as ApiErrorBody) : undefined;
+  } catch {
+    return undefined; // Lỗi từ gateway dạng HTML/text
+  }
+}
+
 // ── Factory ────────────────────────────────────────────────────────────
 // Mỗi backend microservice = 1 client với baseURL riêng, dùng CHUNG interceptor
 // (auth header + refresh single-flight + chuẩn hóa lỗi).
@@ -236,7 +281,7 @@ export function createApiClient(baseURL: string): AxiosInstance {
       if (axios.isCancel(error)) return Promise.reject(error);
       const config = error.config as RetryableConfig | undefined;
       const status = error.response?.status ?? 0;
-      const body = error.response?.data;
+      const body = await readErrorBody(error.response?.data);
       const code = body?.code ?? (status === 0 ? "NETWORK_ERROR" : "UNKNOWN_ERROR");
       const message =
         body?.message ??
@@ -284,6 +329,9 @@ export function createApiClient(baseURL: string): AxiosInstance {
           }
           return client.request(config);
         }
+        // Refresh bị từ chối thật sự thì doRefresh đã phát auth:session-expired; ở đây chỉ
+        // đánh dấu để nơi gọi không xóa phiên khi nguyên nhân là lỗi tạm thời.
+        apiError.sessionUncertain = !lastRefreshRejected;
       }
 
       if (status === 503 || code === ErrorCode.SYSTEM_MAINTENANCE) {

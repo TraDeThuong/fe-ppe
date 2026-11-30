@@ -52,8 +52,9 @@ function isAllowedUploadUrl(rawUrl: string): boolean {
     return true;
   }
 
-  // Cho phép local MinIO dev (port 9000) khi không cấu hình biến môi trường
+  // Cho phép local MinIO dev (port 9000); production phải khai báo host qua biến môi trường ở trên
   if (
+    process.env.NODE_ENV !== "production" &&
     (parsed.protocol === "http:" || parsed.protocol === "https:") &&
     (hostname === "localhost" || hostname === "127.0.0.1" || hostname === "ppe-minio") &&
     parsed.port === "9000"
@@ -66,10 +67,11 @@ function isAllowedUploadUrl(rawUrl: string): boolean {
     return false;
   }
 
+  // Chỉ S3, không phải mọi dịch vụ AWS (API Gateway, EC2… cũng nằm dưới amazonaws.com)
   return (
     hostname.endsWith(".r2.cloudflarestorage.com") ||
-    hostname.endsWith(".amazonaws.com") ||
-    hostname.endsWith(".r2.dev")
+    hostname.endsWith(".r2.dev") ||
+    /(^|\.)s3([.-][a-z0-9-]+)*\.amazonaws\.com$/.test(hostname)
   );
 }
 
@@ -147,6 +149,8 @@ export async function PUT(req: NextRequest) {
           "Content-Type": rawContentType,
         },
         body: arrayBuffer,
+        // Không theo redirect: URL đích sau redirect không qua allowlist ở trên
+        redirect: "error",
         signal: controller.signal,
       });
     } finally {

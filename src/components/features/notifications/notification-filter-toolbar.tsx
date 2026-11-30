@@ -7,8 +7,6 @@ import {
   Clock,
   Filter,
   List,
-  Loader2,
-  RefreshCw,
   Search,
   Users,
   X,

@@ -55,8 +55,13 @@ async function main(): Promise<void> {
   // Set env TRƯỚC khi import lib (env.ts đọc process.env lúc module load)
   process.env.NEXT_PUBLIC_API_BASE_URL = "http://localhost:80/api/v1";
   process.env.NEXT_PUBLIC_APP_URL = "http://localhost:3000";
-  const { apiClient, ApiError } = await import("@/lib/axios");
+  const { apiClient, ApiError, refreshClient } = await import("@/lib/axios");
   const { tokenStore } = await import("@/lib/token");
+  // Node không có cookie jar: giả lập cookie httpOnly refreshToken mà trình duyệt tự gửi
+  refreshClient.interceptors.request.use((config) => {
+    config.headers.set("Cookie", `refreshToken=${tokenStore.getRefreshToken() ?? ""}`);
+    return config;
+  });
 
   // ── 1. Login bằng seed user ────────────────────────────────────────────
   console.log("1. Login bằng seed user");
@@ -76,6 +81,8 @@ async function main(): Promise<void> {
   assert(me.id === login.user.id, "GET /auth/me thành công, đúng user");
 
   // ── 3. Core: 3 request song song với access token HẾT HẠN ────────────────
+  // Access token RS256 không có jti: cấp lại trong cùng 1 giây sẽ ra chuỗi giống hệt
+  await new Promise((resolve) => setTimeout(resolve, 1_100));
   console.log("3. 3 request song song với access token hết hạn");
   tokenStore.setTokens(
     signExpiredAccessToken(accessSecret, login.user),

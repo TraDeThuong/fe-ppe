@@ -15,7 +15,6 @@ import {
   Loader2,
   XCircle,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { RefreshIconButton } from "@/components/ui/refresh-action";
 import { NM } from "@/components/features/ai-test/nm-styles";
 import { useLocale } from "@/providers/locale-provider";

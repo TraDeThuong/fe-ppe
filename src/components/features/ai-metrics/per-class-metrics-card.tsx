@@ -5,9 +5,7 @@ import Link from "next/link";
 import {
   ArrowDownUp,
   BarChart3,
-  CheckCircle2,
   Filter,
-  Info,
   Search,
   ShieldAlert,
   ShieldCheck,

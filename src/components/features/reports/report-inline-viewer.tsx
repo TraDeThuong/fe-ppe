@@ -29,7 +29,6 @@ import {
   TrendingUp,
   XCircle,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { NM } from "@/components/features/ai-test/nm-styles";
 import { useLocale } from "@/providers/locale-provider";
 import { reportingService } from "@/services/reporting.service";
@@ -185,21 +184,29 @@ export function ReportInlineViewer({
       endDate,
     };
 
+    // strict: lỗi thống kê (vd kỳ > 90 ngày bị BE từ chối) phải là lỗi, không hiển thị thành số 0.
+    const statsOptions = { strict: true, suppressToast: true };
     const loadPeriodSnapshot = Promise.all([
-      reportingService.getSummary(filter),
-      reportingService.getViolationDistribution(filter),
-      reportingService.getCameraRankings({ ...filter, limit: 8 }),
+      reportingService.getSummary(filter, statsOptions),
+      reportingService.getViolationDistribution(filter, statsOptions),
+      reportingService.getCameraRankings({ ...filter, limit: 8 }, statsOptions),
     ]);
 
     if (format === "PDF") {
-      Promise.all([
+      // Một phía lỗi vẫn hiện phía còn lại; chỉ báo lỗi khi cả hai cùng thất bại.
+      Promise.allSettled([
         loadPeriodSnapshot,
-        reportingService.getReportContentBlob(report.id).catch(() => null),
+        reportingService.getReportContentBlob(report.id),
       ])
-        .then(([[summary, distribution, rankings], blob]) => {
+        .then(([snapshot, content]) => {
           if (!active) return;
-          setPeriodData({ summary, distribution, rankings });
-          if (blob) {
+          if (snapshot.status === "rejected" && content.status === "rejected") throw content.reason;
+          if (snapshot.status === "fulfilled") {
+            const [summary, distribution, rankings] = snapshot.value;
+            setPeriodData({ summary, distribution, rankings });
+          }
+          if (content.status === "fulfilled") {
+            const blob = content.value;
             objectUrl = URL.createObjectURL(blob);
             setPdfBlobUrl(objectUrl);
           }

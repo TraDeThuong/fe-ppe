@@ -10,7 +10,6 @@ import {
   Edit2,
   Play,
   Radio,
-  RefreshCw,
   Square,
   Trash2,
 } from "lucide-react";

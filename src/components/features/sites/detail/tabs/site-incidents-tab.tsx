@@ -17,7 +17,6 @@ import {
   Eye,
   Layers,
   LayoutList,
-  RefreshCw,
   RotateCcw,
   Search,
   SlidersHorizontal,
@@ -381,7 +380,9 @@ export function SiteIncidentsTab({
         },
       },
     ];
-  }, [canReview, isVietnamese, pendingSelectedIds.length, batchReviewMutation.isPending]);
+    // Phụ thuộc cả danh sách (không chỉ length): nếu không, nút duyệt có thể gửi bộ id cũ cùng số lượng.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canReview, isVietnamese, pendingSelectedIds, batchReviewMutation.isPending]);
 
   const formatViolation = (type: string) => {
     switch (type) {

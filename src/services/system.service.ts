@@ -4,10 +4,8 @@ import { tokenStore } from "@/lib/token";
 import { env } from "@/config/env";
 import type {
   CreateSystemConfigPayload,
-  PublicConfigsResponse,
   ServiceHealthItem,
   ServiceProbeFailureKind,
-  SystemConfigDetailResponse,
   SystemConfigItem,
   SystemConfigQueryParams,
   SystemConfigsListResponse,

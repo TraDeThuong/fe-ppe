@@ -7,7 +7,6 @@ import {
   type MouseEventHandler,
 } from "react";
 import {
-  Check,
   X,
   AlertCircle,
   Info,

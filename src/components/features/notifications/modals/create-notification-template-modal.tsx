@@ -8,7 +8,6 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { useLocale } from "@/providers/locale-provider";
 import { useNotificationSound } from "@/hooks/notifications/use-notification-sound";
 import {
@@ -21,7 +20,6 @@ import {
   sanitizeManualCode,
 } from "@/lib/code-generator";
 import {
-  SOUND_PRESET_NAMES,
   type SoundPreset,
 } from "@/services/sound.service";
 import { PREDEFINED_SYSTEM_TEMPLATES } from "../notification-predefined-data";

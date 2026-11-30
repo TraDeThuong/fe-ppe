@@ -13,10 +13,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { RefreshIconButton } from "@/components/ui/refresh-action";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Switch } from "@/components/ui/form";
 import { Select, type SelectOption } from "@/components/ui/form/selection-controls/select";
 import { Loader } from "@/components/ui/loader";

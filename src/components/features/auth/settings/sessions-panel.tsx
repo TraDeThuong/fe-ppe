@@ -21,7 +21,6 @@ import {
   useRevokeSession,
   useSessions,
 } from "@/hooks/auth";
-import { tokenStore } from "@/lib/token";
 import { useLocale } from "@/providers/locale-provider";
 
 const SESSIONS_PER_PAGE = 5;
@@ -66,9 +65,9 @@ export function SessionsPanel() {
 
   function handleRevokeAll() {
     if (confirmRevokeAll) {
-      revokeOthers.mutate({
-        refreshToken: tokenStore.getRefreshToken() ?? undefined,
-      });
+      // Không gửi token trong body: bản trong bộ nhớ có thể đã bị tab khác xoay vòng,
+      // khi đó BE sẽ thu hồi luôn phiên hiện tại. BE tự lấy từ cookie (populateRefreshToken).
+      revokeOthers.mutate({});
       setConfirmRevokeAll(false);
     } else {
       setConfirmRevokeAll(true);

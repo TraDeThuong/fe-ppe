@@ -11,15 +11,20 @@ export function resolveAiEngineUrl(path: string): string {
   return `${aiBase}${normalizedPath}`;
 }
 
-/** Copies auth, cookie, and content-type headers from the incoming NextRequest. */
+/**
+ * Chỉ chuyển tiếp thông tin AI Engine cần để xác thực (Authorization, cookie accessToken) và
+ * content-type — không đẩy refreshToken cùng các cookie khác của trình duyệt sang service khác.
+ */
 export function buildAiUpstreamHeaders(req: NextRequest): Headers {
   const headers = new Headers();
-  for (const name of ["authorization", "cookie", "content-type"] as const) {
+  for (const name of ["authorization", "content-type"] as const) {
     const val = req.headers.get(name);
     if (val) {
       headers.set(name, val);
     }
   }
+  const accessToken = req.cookies.get("accessToken")?.value;
+  if (accessToken) headers.set("cookie", `accessToken=${accessToken}`);
   return headers;
 }
 

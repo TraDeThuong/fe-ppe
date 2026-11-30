@@ -16,7 +16,6 @@ import { isIncidentAssignedToUser } from "@/lib/incident-workflow";
 import { useLocale } from "@/providers/locale-provider";
 import type { IncidentItem } from "@/types";
 import { IncidentListStatus } from "./table/incident-list-status";
-import { getIncidentEvidenceUrl } from "./viewer/evidence-media-utils";
 import { IncidentTelemetryChips } from "./table/incident-thumbnail";
 
 export interface IncidentCardListProps {

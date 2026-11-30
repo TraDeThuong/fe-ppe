@@ -7,7 +7,6 @@ import {
   Info,
   Layers,
   Loader2,
-  Plus,
   Save,
   ShieldAlert,
 } from "lucide-react";

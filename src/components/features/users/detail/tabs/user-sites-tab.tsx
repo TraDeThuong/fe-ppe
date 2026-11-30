@@ -16,7 +16,6 @@ import { Button } from "@/components/ui/button";
 import { PhoneReveal } from "@/components/ui/phone-reveal";
 import { useLocale } from "@/providers/locale-provider";
 import { useAssignUserSites } from "@/hooks/users";
-import { toast } from "@/lib/toast";
 import { getSiteRoleDetails } from "../user-detail-utils";
 import type { UserResponseDto, SiteItem } from "@/types";
 

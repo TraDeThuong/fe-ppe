@@ -7,16 +7,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
   ArrowLeft,
-  Download,
   ExternalLink,
-  FilePlus2,
   Layers,
   RefreshCw,
-  Trash2,
 } from "lucide-react";
 import { NM } from "@/components/features/ai-test/nm-styles";
 import { ResourceAuditTrailCard } from "@/components/features/audit-logs";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -48,7 +44,6 @@ import {
   type IncidentItem,
   type IncidentCommentItem,
   type IncidentAssignmentItem,
-  type IncidentStatusHistoryItem,
   type NotificationSeverity,
   type ReviewIncidentPayload,
 } from "@/types";
@@ -74,8 +69,6 @@ import {
   useAddIncidentComment,
   useUpdateIncident,
   useReviewIncident,
-  useAssignOfficer,
-  useResolveIncident,
   useCloseIncident,
   useEvidenceMutations,
 } from "@/hooks";

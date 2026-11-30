@@ -1,5 +1,5 @@
 import axios from "axios";
-import { apiClient } from "@/lib/axios";
+import { apiClient, LONG_REQUEST_TIMEOUT_MS } from "@/lib/axios";
 import type { StatusCountsSupportedFilters } from "@/lib/incident-counts";
 import type {
   BatchAssignIncidentsResult,
@@ -178,7 +178,9 @@ export const incidentService = {
     newStatus: string;
     updatedIds: string[];
   }> {
-    const res = await apiClient.post<unknown>("/incidents/batch-review", payload);
+    const res = await apiClient.post<unknown>("/incidents/batch-review", payload, {
+      timeout: LONG_REQUEST_TIMEOUT_MS,
+    });
     return unwrapData(res);
   },
 
@@ -194,6 +196,7 @@ export const incidentService = {
   }): Promise<BatchAssignIncidentsResult> {
     const res = await apiClient.post<unknown>("/incidents/batch-assign", payload, {
       suppressToast: true,
+      timeout: LONG_REQUEST_TIMEOUT_MS,
     } as Record<string, unknown>);
     return unwrapData(res);
   },
@@ -209,6 +212,7 @@ export const incidentService = {
   }): Promise<BatchResolveIncidentsResult> {
     const res = await apiClient.post<unknown>("/incidents/batch-resolve", payload, {
       suppressToast: true,
+      timeout: LONG_REQUEST_TIMEOUT_MS,
     } as Record<string, unknown>);
     return unwrapData(res);
   },
@@ -222,6 +226,7 @@ export const incidentService = {
   }): Promise<BatchCloseIncidentsResult> {
     const res = await apiClient.post<unknown>("/incidents/batch-close", payload, {
       suppressToast: true,
+      timeout: LONG_REQUEST_TIMEOUT_MS,
     } as Record<string, unknown>);
     return unwrapData(res);
   },
@@ -402,8 +407,10 @@ export const incidentService = {
     id: string,
     payload: CreateAssignmentPayload,
   ): Promise<IncidentAssignmentItem> {
+    const note = payload.note?.trim();
     const finalPayload = {
       assignedTo: payload.assignedTo || payload.assignedToUserId,
+      ...(note ? { note } : {}),
     };
     const res = await apiClient.post<unknown>(
       `/incidents/${id}/assignments`,
@@ -570,7 +577,9 @@ export const incidentService = {
    * ngoài phạm vi công trường hoặc thuộc sự cố đã CLOSED.
    */
   async batchDeleteEvidences(ids: string[]): Promise<BatchDeleteEvidencesResult> {
-    const res = await apiClient.post<unknown>("/evidences/batch-delete", { ids });
+    const res = await apiClient.post<unknown>("/evidences/batch-delete", { ids }, {
+      timeout: LONG_REQUEST_TIMEOUT_MS,
+    });
     const data = unwrapData<Partial<BatchDeleteEvidencesResult> | null>(res) ?? {};
     const deletedIds = Array.isArray(data.deletedIds) ? data.deletedIds : [];
     const skippedIds = Array.isArray(data.skippedIds) ? data.skippedIds : [];
@@ -623,6 +632,7 @@ export const incidentService = {
     formData.append("file", finalFile);
 
     const res = await apiClient.post<unknown>("/evidences/direct-upload", formData, {
+      timeout: LONG_REQUEST_TIMEOUT_MS,
       headers: { "Content-Type": "multipart/form-data" },
     });
     return unwrapData<EvidenceItem>(res);

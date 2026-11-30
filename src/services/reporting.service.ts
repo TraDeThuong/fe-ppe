@@ -1,4 +1,4 @@
-import { apiClient } from "@/lib/axios";
+import { apiClient, LONG_REQUEST_TIMEOUT_MS } from "@/lib/axios";
 import { downloadBlob } from "@/lib/file-download";
 import type {
   AggregateDailyPayload,
@@ -285,14 +285,8 @@ export const reportingService = {
    * GET /api/v1/reports/templates
    */
   async getTemplates(): Promise<ReportTemplateDto[]> {
-    try {
-      const res = await apiClient.get<unknown>(
-        "/reports/templates"
-      );
-      return unwrapArray<ReportTemplateDto>(res);
-    } catch {
-      return [];
-    }
+    const res = await apiClient.get<unknown>("/reports/templates");
+    return unwrapArray<ReportTemplateDto>(res);
   },
 
   /**
@@ -322,7 +316,8 @@ export const reportingService = {
   async generateReport(dto: GenerateReportDto): Promise<ReportGenerationDto> {
     const res = await apiClient.post<unknown>(
       "/reports/generate",
-      dto
+      dto,
+      { timeout: LONG_REQUEST_TIMEOUT_MS }
     );
     return unwrapData<ReportGenerationDto>(res);
   },
@@ -368,64 +363,41 @@ export const reportingService = {
   async getReportContentBlob(id: string): Promise<Blob> {
     const res = await apiClient.get<Blob>(`/reports/${id}/content`, {
       responseType: "blob",
+      timeout: LONG_REQUEST_TIMEOUT_MS,
     });
     return unwrapData<Blob>(res);
   },
 
   /**
    * Tải tệp báo cáo hoàn chỉnh về máy người dùng (PDF / Excel)
-   * Tự động giải quyết tên tệp, phần mở rộng và xử lý lỗi phản hồi nếu BE trả về JSON dạng Blob.
+   * Tự động giải quyết tên tệp, phần mở rộng (lỗi JSON dạng Blob đã được apiClient chuẩn hóa).
    */
   async downloadReportFile(
     report:
       | ReportGenerationDto
       | { id: string; fileName?: string; template?: { fileType?: string } }
   ): Promise<void> {
-    try {
-      const blob = await this.getReportContentBlob(report.id);
+    const blob = await this.getReportContentBlob(report.id);
 
-      // Xác định tên tệp và phần mở rộng chuẩn
-      let filename = report.fileName?.trim();
-      const rawFileType = (report.template?.fileType || "").toUpperCase();
-      const ext =
-        rawFileType === "EXCEL"
-          ? "xlsx"
-          : rawFileType === "CSV"
-          ? "csv"
-          : rawFileType === "JSON"
-          ? "json"
-          : "pdf";
+    // Xác định tên tệp và phần mở rộng chuẩn
+    let filename = report.fileName?.trim();
+    const rawFileType = (report.template?.fileType || "").toUpperCase();
+    const ext =
+      rawFileType === "EXCEL"
+        ? "xlsx"
+        : rawFileType === "CSV"
+        ? "csv"
+        : rawFileType === "JSON"
+        ? "json"
+        : "pdf";
 
-      if (!filename) {
-        filename = `report_${report.id.slice(0, 8)}.${ext}`;
-      } else if (!filename.includes(".")) {
-        filename = `${filename}.${ext}`;
-      }
-
-      downloadBlob(blob, filename);
-    } catch (error: any) {
-      // Trường hợp BE trả về lỗi (403 BOLA Guard, 404, 500) khi responseType="blob",
-      // Axios sẽ gói payload JSON của Backend vào một đối tượng Blob.
-      if (error?.response?.data instanceof Blob) {
-        try {
-          const text = await error.response.data.text();
-          const json = JSON.parse(text);
-          if (json.message) {
-            throw new Error(json.message);
-          }
-        } catch (parseErr) {
-          if (
-            parseErr instanceof Error &&
-            parseErr !== error &&
-            parseErr.message &&
-            !parseErr.message.includes("JSON")
-          ) {
-            throw parseErr;
-          }
-        }
-      }
-      throw error;
+    if (!filename) {
+      filename = `report_${report.id.slice(0, 8)}.${ext}`;
+    } else if (!filename.includes(".")) {
+      filename = `${filename}.${ext}`;
     }
+
+    downloadBlob(blob, filename);
   },
 
   /**
@@ -434,7 +406,8 @@ export const reportingService = {
   async aggregateDaily(payload: AggregateDailyPayload): Promise<{ message: string }> {
     const res = await apiClient.post<unknown, any>(
       "/statistics/aggregate-daily",
-      payload
+      payload,
+      { timeout: LONG_REQUEST_TIMEOUT_MS }
     );
     return { message: res?.message || "Daily aggregation completed successfully" };
   },

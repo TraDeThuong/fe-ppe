@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { Eye, FileCode, CheckCircle, RefreshCw, Layers } from "lucide-react";
+import { Eye, FileCode, RefreshCw } from "lucide-react";
 import { SculptedModal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { usePreviewNotificationTemplate } from "@/hooks/notifications";

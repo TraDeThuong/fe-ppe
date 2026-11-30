@@ -5,9 +5,7 @@ import Link from "next/link";
 import {
   CheckCircle2,
   ExternalLink,
-  Shield,
   ShieldAlert,
-  ShieldCheck,
   XCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";

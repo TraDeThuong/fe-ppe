@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 import {
-  Check,
   CheckCircle2,
   GitCompare,
   Lock,
@@ -10,9 +9,7 @@ import {
   Search,
   Shield,
   X,
-  XCircle,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { useLocale } from "@/providers/locale-provider";
 import {
   RESOURCE_CATEGORY_MAP,

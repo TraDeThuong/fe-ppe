@@ -17,8 +17,6 @@ import {
   ShieldAlert,
   X,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { isFeatureFlagEnabled } from "@/lib/system-config";
 import { useLocale } from "@/providers/locale-provider";
 import type { SystemConfigItem, SystemHealthReport } from "@/types";

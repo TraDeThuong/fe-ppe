@@ -14,7 +14,6 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useLocale } from "@/providers/locale-provider";
 import { AnimatedMetricValue } from "@/components/ui/animated-number";
