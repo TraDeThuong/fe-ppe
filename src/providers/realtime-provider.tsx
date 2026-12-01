@@ -90,7 +90,7 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
         if (signal.aborted) return;
 
         source = new EventSource(
-          `${env.apiBaseUrl}/notifications/stream?ticket=${encodeURIComponent(ticket)}`,
+          `${env.streamBaseUrl}/notifications/stream?ticket=${encodeURIComponent(ticket)}`,
         );
 
         source.onopen = () => {

@@ -1,6 +1,11 @@
 export interface AppEnv {
   /** Base URL qua Traefik Gateway — mọi microservice đi qua cổng này */
   apiBaseUrl: string;
+  /**
+   * Gốc API cho kênh SSE. Nền tảng như Vercel cắt kết nối dài đi qua rewrite, mà SSE xác thực bằng
+   * vé dùng một lần (không cần cookie) nên có thể nối thẳng tới BE; mặc định dùng apiBaseUrl.
+   */
+  streamBaseUrl: string;
   /** URL identity-service trực tiếp (dev), fallback về apiBaseUrl */
   identityUrl: string;
   /** URL frontend — dùng cho redirectUri social login, link email */
@@ -53,6 +58,9 @@ export const env: AppEnv = {
   apiBaseUrl: stripTrailingSlash(process.env.NEXT_PUBLIC_API_BASE_URL as string),
   identityUrl: stripTrailingSlash(
     (process.env.NEXT_PUBLIC_IDENTITY_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL) as string,
+  ),
+  streamBaseUrl: stripTrailingSlash(
+    (process.env.NEXT_PUBLIC_STREAM_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL) as string,
   ),
   appUrl: stripTrailingSlash(process.env.NEXT_PUBLIC_APP_URL as string),
   turnstileSiteKey: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY as string | undefined,
