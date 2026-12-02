@@ -10,6 +10,7 @@ import type {
   LiveSessionInfo,
   LiveStartPayload,
   LiveStatsResponse,
+  LiveSyncTriggerPayload,
   LiveSyncTriggerResponse,
   LiveVideoItem,
   ModelInfo,
@@ -258,9 +259,12 @@ function createAiTestService(studio = false) {
       });
     },
 
-    async triggerLiveSync(): Promise<LiveSyncTriggerResponse> {
+    async triggerLiveSync(payload?: LiveSyncTriggerPayload): Promise<LiveSyncTriggerResponse> {
       return requestJson<LiveSyncTriggerResponse>(`${live}/sync`, {
         method: "POST",
+        ...(payload
+          ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }
+          : {}),
       });
     },
 

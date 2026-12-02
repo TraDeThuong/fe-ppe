@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Camera, Loader2, Plus, RefreshCw } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,10 @@ import {
 import { useLocale } from "@/providers/locale-provider";
 import { hasMaskedCredentials } from "./camera-live-helpers";
 import type { CameraSourceType, CreateCameraPayload } from "@/types";
+
+/** Chỗ giữ IP LAN của máy chạy MediaMTX — user phải gõ đè trước khi lưu. */
+const WEBCAM_IP_PLACEHOLDER = "<IP-LAN>";
+const WEBCAM_RTSP_TEMPLATE = `rtsp://${WEBCAM_IP_PLACEHOLDER}:8554/webcam`;
 
 export interface CreateCameraModalProps {
   open: boolean;
@@ -62,6 +66,7 @@ export function CreateCameraModal({
   const [zoneId, setZoneId] = useState(defaultZoneId || "");
   const [sourceType, setSourceType] = useState<CameraSourceType>("RTSP");
   const [streamUrl, setStreamUrl] = useState("");
+  const streamUrlInputRef = useRef<HTMLInputElement>(null);
   const [location, setLocation] = useState("");
   const [description, setDescription] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -158,6 +163,15 @@ export function CreateCameraModal({
         isVietnamese
           ? "Địa chỉ URL không được chứa mật khẩu che giấu (***). Vui lòng nhập mật khẩu thực tế."
           : "Stream URL cannot contain masked credentials (***). Please enter the actual password.",
+      );
+      return;
+    }
+
+    if (streamUrl.includes(WEBCAM_IP_PLACEHOLDER)) {
+      setError(
+        isVietnamese
+          ? `Vui lòng thay ${WEBCAM_IP_PLACEHOLDER} bằng IP LAN của máy chạy MediaMTX (vd 192.168.1.193).`
+          : `Please replace ${WEBCAM_IP_PLACEHOLDER} with the LAN IP of the machine running MediaMTX (e.g. 192.168.1.193).`,
       );
       return;
     }
@@ -410,6 +424,7 @@ export function CreateCameraModal({
             </span>
           </div>
           <input
+            ref={streamUrlInputRef}
             type="text"
             value={streamUrl}
             onChange={(e) => setStreamUrl(e.target.value)}
@@ -469,7 +484,37 @@ export function CreateCameraModal({
             >
               {isVietnamese ? "Luồng RTSP thực" : "Real RTSP Stream"}
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                setStreamUrl(WEBCAM_RTSP_TEMPLATE);
+                setSourceType("RTSP");
+                const nextName = name.trim() || (isVietnamese ? "Webcam laptop (test)" : "Laptop webcam (test)");
+                if (!name.trim()) setName(nextName);
+                if (!isCodeManual || !code.trim() || isCodeTaken(code, existingCameraCodes)) {
+                  handleRandomizeCode("WEBCAM");
+                }
+                // Bôi đen sẵn <IP-LAN> để gõ đè IP ngay
+                requestAnimationFrame(() => {
+                  const input = streamUrlInputRef.current;
+                  if (!input) return;
+                  const start = WEBCAM_RTSP_TEMPLATE.indexOf(WEBCAM_IP_PLACEHOLDER);
+                  input.focus();
+                  input.setSelectionRange(start, start + WEBCAM_IP_PLACEHOLDER.length);
+                });
+              }}
+              className="rounded-lg border border-border/50 bg-surface px-2 py-0.5 text-[10px] text-foreground/80 hover:bg-surface-elevated transition"
+            >
+              {isVietnamese ? "Test bằng webcam" : "Test with webcam"}
+            </button>
           </div>
+          {streamUrl.includes(":8554/webcam") && (
+            <p className="text-[10px] leading-relaxed text-muted-foreground">
+              {isVietnamese
+                ? "Cần chạy MediaMTX + ffmpeg trên máy có webcam. Thay <IP-LAN> bằng IP LAN (lệnh: ipconfig getifaddr en0). Không dùng localhost."
+                : "Run MediaMTX + ffmpeg on the machine with the webcam. Replace <IP-LAN> with its LAN IP (ipconfig getifaddr en0). Do not use localhost."}
+            </p>
+          )}
         </div>
 
         {/* Description */}

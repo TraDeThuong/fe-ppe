@@ -169,6 +169,22 @@ export function useCameraLiveSessions(options?: {
         }
       }
 
+      // AI mất kết nối Reporting thì tự rơi về weights mặc định không có trên đĩa
+      // (vd `models/yolo11m-best.pt`) → mọi phiên auto-sync báo "Failed to load detector".
+      // Căn lại weights đang chạy về model có thật trên AI trước khi khởi chạy.
+      if (defaultModel) {
+        const activeModelPath = runtimeConfigQuery.data?.sync?.active_model_path;
+        const fileName = (path?: string | null) =>
+          (path ?? "").replace(/\\/g, "/").split("/").pop()?.toLowerCase() ?? "";
+        const activeFile = fileName(activeModelPath);
+        const isActiveOnDisk = Boolean(activeFile) && models.some((m) => fileName(m.path) === activeFile);
+        if (activeModelPath !== undefined && !isActiveOnDisk) {
+          await aiTestService
+            .triggerLiveSync({ trigger: "fe_model_align", modelPath: defaultModel })
+            .catch(() => undefined);
+        }
+      }
+
       const payload = buildCameraStartPayload(
         camera,
         {

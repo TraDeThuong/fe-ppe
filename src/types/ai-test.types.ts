@@ -339,6 +339,14 @@ export interface LiveSyncStatus {
   dynamic_max_sessions: number | null;
   max_sessions: number;
   dispatch_enabled: boolean;
+  /** Weights AI đang dùng cho phiên auto-sync (vd `/app/models/best.pt`). */
+  active_model_path?: string | null;
+  active_model_sync_status?: string | null;
+}
+
+export interface LiveSyncTriggerPayload {
+  trigger?: string;
+  modelPath?: string;
 }
 
 export interface LiveRuntimeConfigResponse {
