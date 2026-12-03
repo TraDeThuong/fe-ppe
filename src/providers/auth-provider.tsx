@@ -96,6 +96,27 @@ async function resolveMustChangePasswordUser(): Promise<MeDto | null> {
   };
 }
 
+const SITE_STORAGE_KEY = "ppe_site";
+
+/**
+ * Xóa lựa chọn công trường lưu trong localStorage để tránh rò rỉ giữa các phiên hoặc tài khoản.
+ */
+export function clearStoredSiteSelection(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(SITE_STORAGE_KEY);
+  } catch {
+    // Bỏ qua nếu storage không khả dụng
+  }
+}
+
+function clearLocalSessionArtifacts(): void {
+  tokenStore.clear();
+  queryClient.clear();
+  clearLoginPersistence();
+  clearStoredSiteSelection();
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<MeDto | null>(null);
   const [status, setStatus] = useState<AuthStatus>("loading");
@@ -103,21 +124,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // setUser phải đồng bộ CẢ status — nếu chỉ set user, status vẫn
   // "unauthenticated" (sau lần thăm dò 401 đầu) và guard redirect nhầm.
   const updateUser = useCallback((u: MeDto | null) => {
-    setUser(u);
+    setUser((prev) => {
+      if (prev && u && prev.id !== u.id) {
+        clearStoredSiteSelection();
+      }
+      return u;
+    });
     setStatus(u ? "authenticated" : "unauthenticated");
   }, []);
 
   const clearClientSession = useCallback(() => {
-    tokenStore.clear();
-    queryClient.clear();
-    clearLoginPersistence();
-    if (typeof window !== "undefined") {
-      try {
-        window.localStorage.removeItem("ppe_site");
-      } catch {
-        // Bỏ qua nếu storage không khả dụng
-      }
-    }
+    clearLocalSessionArtifacts();
     setUser(null);
     setStatus("unauthenticated");
   }, []);
@@ -168,9 +185,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!shouldRestoreSession()) {
         const shouldPurgeCookies = hasStaleSessionTrace();
         if (!cancelled) {
-          tokenStore.clear();
+          clearLocalSessionArtifacts();
           setUser(null);
-          clearLoginPersistence();
           if (shouldPurgeCookies) {
             await purgeSessionCookies();
           }
@@ -232,7 +248,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             (error.sessionUncertain || status === 0 || status === 429 || error.status >= 500);
           const rejected = !transient && (status === 401 || status === 403);
           if (rejected) {
-            clearLoginPersistence();
+            clearLocalSessionArtifacts();
             await purgeSessionCookies();
           }
           if (!cancelled) {

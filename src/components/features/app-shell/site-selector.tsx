@@ -5,7 +5,7 @@ import { Building2, Check, ChevronDown } from "lucide-react";
 import { BottomSheet } from "@ui/bottom-sheet";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSite } from "@/contexts/SiteContext";
-import { useSites } from "@/hooks/sites";
+import { useSitesCatalog } from "@/hooks/sites";
 import { useLocale } from "@/providers/locale-provider";
 import type { SiteItem } from "@/types";
 
@@ -28,12 +28,11 @@ export function SiteSelector({ variant = "default" }: SiteSelectorProps = {}) {
       user?.role === "SUPER_ADMIN" ||
       user?.permissions.includes("PPE_SITE_READ"),
   );
-  const { data: sitesData, isSuccess: sitesLoaded } = useSites(
-    { limit: 100 },
-    { enabled: canReadSites }
-  );
+  const { data: sitesData, isSuccess: sitesLoaded } = useSitesCatalog({
+    enabled: canReadSites,
+  });
 
-  const sites: SiteItem[] = useMemo(() => sitesData?.items ?? [], [sitesData]);
+  const sites: SiteItem[] = useMemo(() => sitesData ?? [], [sitesData]);
 
   // Find currently selected site
   const currentSite = useMemo(() => {

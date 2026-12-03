@@ -6,6 +6,7 @@ import { AlertTriangle, Database, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { incidentKeys } from "@/hooks/incidents/incident.query-keys";
+import { escapeEvidenceCsvCell } from "@/lib/evidence-utils";
 import { toast } from "@/lib/toast";
 import { useLocale } from "@/providers/locale-provider";
 import { FEEDBACK_EXPORT_MAX_SAMPLES, incidentService } from "@/services/incident.service";
@@ -32,16 +33,6 @@ const CSV_HEADERS = [
   "aiDetections",
 ] as const;
 
-function escapeCsvCell(raw: unknown): string {
-  if (raw === null || raw === undefined) return "";
-  const value = String(raw);
-  const str = typeof raw === "string" && /^\s*[=+\-@]/.test(value) ? `'${value}` : value;
-  if (/[",\r\n]/.test(str)) {
-    return `"${str.replace(/"/g, '""')}"`;
-  }
-  return str;
-}
-
 /**
  * Chuyển đổi mảng FeedbackDatasetItem sang chuỗi CSV chuẩn RFC-4180 (kèm UTF-8 BOM cho Excel).
  */
@@ -66,7 +57,7 @@ export function serializeFeedbackDatasetToCsv(
       item.snapshotStorageKey ?? "",
       item.aiDetections == null ? "" : JSON.stringify(item.aiDetections),
     ]
-      .map(escapeCsvCell)
+      .map(escapeEvidenceCsvCell)
       .join(","),
   );
   return `\uFEFF${[headerLine, ...rows].join("\r\n")}`;

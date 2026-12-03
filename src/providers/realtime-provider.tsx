@@ -7,6 +7,7 @@ import { RealtimeContext, type PpeAlertEvent } from "@/contexts/RealtimeContext"
 import { env } from "@/config/env";
 import { ApiError, apiClient } from "@/lib/axios";
 import { pickLocaleText } from "@/lib/i18n-runtime";
+import { connectSseStream, SseStreamError, type SseEventFrame } from "@/lib/sse-stream";
 import { stripEmojis } from "@/lib/strip-emojis";
 import { toast } from "@/lib/toast";
 import { authKeys } from "@/hooks/auth/auth.query-keys";
@@ -28,7 +29,7 @@ const READ_SYNC_EVENTS = [
   "notification:read_all",
 ] as const;
 
-/** SSE không gửi được header/cookie an toàn → backend cấp ticket 1 lần qua REST */
+/** SSE dùng vé từ REST và gửi qua header Authorization (không đưa ?ticket= lên URL) */
 async function fetchStreamTicket(signal: AbortSignal): Promise<string> {
   const requestOptions = { signal, suppressToast: true };
   const data = await apiClient.post<unknown, { ticket: string }>(
@@ -48,7 +49,6 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (status !== "authenticated") return;
 
-    let source: EventSource | null = null;
     const controller = new AbortController();
     const { signal } = controller;
     let reconnectTimer: NodeJS.Timeout | null = null;
@@ -83,153 +83,158 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       }, Math.max(exponentialMs, retryAfterMs));
     };
 
+    const refreshZaloQueries = () => {
+      void queryClient.invalidateQueries({ queryKey: notificationKeys.zaloStatus() });
+      void queryClient.invalidateQueries({ queryKey: notificationKeys.preferences() });
+    };
+
+    const alertEventSet = new Set<string>(ALERT_EVENTS);
+    const readSyncEventSet = new Set<string>(READ_SYNC_EVENTS);
+
+    const handleSseEvent = ({ event: eventName, data: raw, lastEventId }: SseEventFrame) => {
+      if (signal.aborted) return;
+
+      if (alertEventSet.has(eventName)) {
+        const eventId =
+          lastEventId || `alert-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+            const record = parsed as Record<string, unknown>;
+            for (const key of ["title", "content", "description", "subject"]) {
+              if (typeof record[key] === "string") {
+                record[key] = stripEmojis(record[key] as string);
+              }
+            }
+          }
+          setLastAlert({ type: eventName, data: parsed, id: eventId });
+          scheduleInboxInvalidate();
+        } catch {
+          setLastAlert({
+            type: eventName,
+            data: typeof raw === "string" ? stripEmojis(raw) : raw,
+            id: eventId,
+          });
+          scheduleInboxInvalidate();
+        }
+        return;
+      }
+
+      if (readSyncEventSet.has(eventName)) {
+        void queryClient.invalidateQueries({ queryKey: notificationKeys.all });
+        return;
+      }
+
+      if (eventName === "notification:zalo_linked") {
+        try {
+          const parsed = raw ? (JSON.parse(raw) as Partial<ZaloLinkedEventPayload>) : null;
+          if (parsed?.binding && typeof parsed.binding === "object") {
+            const binding = parsed.binding;
+            // Cập nhật lạc quan để card chuyển ngay sang "Đã liên kết", sau đó vẫn tải lại từ BE
+            queryClient.setQueryData<ZaloBotStatusDto>(
+              notificationKeys.zaloStatus(),
+              (prev) => (prev ? { ...prev, linked: true, binding } : prev),
+            );
+          }
+        } catch {
+          // Payload lỗi vẫn làm mới query bên dưới
+        }
+        refreshZaloQueries();
+        toast.success(
+          pickLocaleText(
+            "Đã liên kết Zalo Bot thành công. Cảnh báo sẽ được gửi tới hội thoại Zalo này.",
+            "Zalo Bot linked successfully. Alerts will be delivered to this Zalo conversation.",
+          ),
+          { id: "zalo-bot-linked" },
+        );
+        return;
+      }
+
+      if (eventName === "notification:zalo_unlinked") {
+        queryClient.setQueryData<ZaloBotStatusDto>(
+          notificationKeys.zaloStatus(),
+          (prev) => (prev ? { ...prev, linked: false, binding: null } : prev),
+        );
+        refreshZaloQueries();
+        // Cùng id với toast của useUnlinkZalo để không hiện 2 lần khi hủy từ Web
+        toast.success(
+          pickLocaleText("Đã hủy liên kết Zalo Bot.", "Zalo Bot has been unlinked."),
+          { id: "zalo-bot-unlinked" },
+        );
+        return;
+      }
+
+      if (eventName === "system:maintenance") {
+        void queryClient.invalidateQueries({ queryKey: maintenanceQueryKeys.all });
+        return;
+      }
+
+      if (eventName === "system:feature_toggle") {
+        try {
+          if (raw) {
+            const parsed = JSON.parse(raw) as {
+              key?: unknown;
+              enabled?: unknown;
+            };
+            if (
+              parsed &&
+              typeof parsed.key === "string" &&
+              typeof parsed.enabled === "boolean"
+            ) {
+              queryClient.setQueryData<Record<string, unknown>>(
+                authKeys.config(),
+                (prev) =>
+                  prev
+                    ? { ...prev, [parsed.key as string]: parsed.enabled }
+                    : prev,
+              );
+            }
+          }
+        } catch {
+          // Bỏ qua lỗi parse payload SSE và luôn invalidate query bên dưới
+        }
+        void queryClient.invalidateQueries({ queryKey: authKeys.config() });
+        void queryClient.invalidateQueries({
+          queryKey: systemQueryKeys.featureFlags(),
+        });
+        void queryClient.invalidateQueries({ queryKey: systemQueryKeys.all });
+      }
+    };
+
     const connect = async () => {
       if (signal.aborted) return;
       try {
         const ticket = await fetchStreamTicket(signal);
         if (signal.aborted) return;
 
-        source = new EventSource(
-          `${env.streamBaseUrl}/notifications/stream?ticket=${encodeURIComponent(ticket)}`,
-        );
+        await connectSseStream({
+          url: `${env.streamBaseUrl}/notifications/stream`,
+          ticket,
+          signal,
+          onOpen: () => {
+            retryAttempt = 0;
+            setIsConnected(true);
+          },
+          onEvent: handleSseEvent,
+        });
 
-        source.onopen = () => {
-          retryAttempt = 0;
-          setIsConnected(true);
-        };
-
-        source.onerror = () => {
+        if (!signal.aborted) {
           setIsConnected(false);
-          // Đóng kết nối ngay để chặn browser EventSource tự retry vô tận với ticket cũ đã hết hạn
-          source?.close();
-
-          // Thử kết nối lại với backoff tăng dần nếu người dùng vẫn đang đăng nhập và chưa unmount
           scheduleReconnect(5000);
-        };
-
-        for (const eventName of ALERT_EVENTS) {
-          source.addEventListener(eventName, (event) => {
-            const msg = event as MessageEvent<string>;
-            const raw = msg.data;
-            const eventId = msg.lastEventId || `alert-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-            try {
-              const parsed = JSON.parse(raw);
-              if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-                const record = parsed as Record<string, unknown>;
-                for (const key of ["title", "content", "description", "subject"]) {
-                  if (typeof record[key] === "string") {
-                    record[key] = stripEmojis(record[key] as string);
-                  }
-                }
-              }
-              setLastAlert({ type: eventName, data: parsed, id: eventId });
-              scheduleInboxInvalidate();
-            } catch {
-              setLastAlert({
-                type: eventName,
-                data: typeof raw === "string" ? stripEmojis(raw) : raw,
-                id: eventId,
-              });
-              scheduleInboxInvalidate();
-            }
-          });
         }
-
-        for (const eventName of READ_SYNC_EVENTS) {
-          source.addEventListener(eventName, () => {
-            void queryClient.invalidateQueries({ queryKey: notificationKeys.all });
-          });
-        }
-
-        // Liên kết / hủy liên kết Zalo Bot (gửi /link hoặc /unlink trên Zalo, hoặc DELETE /zalo/binding)
-        const refreshZaloQueries = () => {
-          void queryClient.invalidateQueries({ queryKey: notificationKeys.zaloStatus() });
-          void queryClient.invalidateQueries({ queryKey: notificationKeys.preferences() });
-        };
-
-        source.addEventListener("notification:zalo_linked", (event) => {
-          try {
-            const msg = event as MessageEvent<string>;
-            const parsed = msg.data ? (JSON.parse(msg.data) as Partial<ZaloLinkedEventPayload>) : null;
-            if (parsed?.binding && typeof parsed.binding === "object") {
-              const binding = parsed.binding;
-              // Cập nhật lạc quan để card chuyển ngay sang "Đã liên kết", sau đó vẫn tải lại từ BE
-              queryClient.setQueryData<ZaloBotStatusDto>(
-                notificationKeys.zaloStatus(),
-                (prev) => (prev ? { ...prev, linked: true, binding } : prev),
-              );
-            }
-          } catch {
-            // Payload lỗi vẫn làm mới query bên dưới
-          }
-          refreshZaloQueries();
-          toast.success(
-            pickLocaleText(
-              "Đã liên kết Zalo Bot thành công. Cảnh báo sẽ được gửi tới hội thoại Zalo này.",
-              "Zalo Bot linked successfully. Alerts will be delivered to this Zalo conversation.",
-            ),
-            { id: "zalo-bot-linked" },
-          );
-        });
-
-        source.addEventListener("notification:zalo_unlinked", () => {
-          queryClient.setQueryData<ZaloBotStatusDto>(
-            notificationKeys.zaloStatus(),
-            (prev) => (prev ? { ...prev, linked: false, binding: null } : prev),
-          );
-          refreshZaloQueries();
-          // Cùng id với toast của useUnlinkZalo để không hiện 2 lần khi hủy từ Web
-          toast.success(
-            pickLocaleText("Đã hủy liên kết Zalo Bot.", "Zalo Bot has been unlinked."),
-            { id: "zalo-bot-unlinked" },
-          );
-        });
-
-        source.addEventListener("system:maintenance", () => {
-          void queryClient.invalidateQueries({ queryKey: maintenanceQueryKeys.all });
-        });
-
-        source.addEventListener("system:feature_toggle", (event) => {
-          try {
-            const msg = event as MessageEvent<string>;
-            if (msg.data) {
-              const parsed = JSON.parse(msg.data) as {
-                key?: unknown;
-                enabled?: unknown;
-              };
-              if (
-                parsed &&
-                typeof parsed.key === "string" &&
-                typeof parsed.enabled === "boolean"
-              ) {
-                queryClient.setQueryData<Record<string, unknown>>(
-                  authKeys.config(),
-                  (prev) =>
-                    prev
-                      ? { ...prev, [parsed.key as string]: parsed.enabled }
-                      : prev,
-                );
-              }
-            }
-          } catch {
-            // Bỏ qua lỗi parse payload SSE và luôn invalidate query bên dưới
-          }
-          void queryClient.invalidateQueries({ queryKey: authKeys.config() });
-          void queryClient.invalidateQueries({
-            queryKey: systemQueryKeys.featureFlags(),
-          });
-          void queryClient.invalidateQueries({ queryKey: systemQueryKeys.all });
-        });
       } catch (err: unknown) {
         if (signal.aborted) return;
         setIsConnected(false);
         // User không có quyền SSE (403) -> dừng retry vô hạn
-        if (err instanceof ApiError && err.status === 403) return;
+        if ((err instanceof ApiError || err instanceof SseStreamError) && err.status === 403) {
+          return;
+        }
 
-        const retryAfterMs = err instanceof ApiError && err.status === 429
-          ? (err.retryAfter ?? 60) * 1000
-          : 0;
-        scheduleReconnect(10_000, retryAfterMs);
+        const retryAfterMs =
+          (err instanceof ApiError || err instanceof SseStreamError) && err.status === 429
+            ? (err.retryAfter ?? 60) * 1000
+            : 0;
+        scheduleReconnect(err instanceof SseStreamError ? 5000 : 10_000, retryAfterMs);
       }
     };
 
@@ -244,7 +249,6 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       if (inboxInvalidateTimer) {
         clearTimeout(inboxInvalidateTimer);
       }
-      source?.close();
       setIsConnected(false);
     };
   }, [status, queryClient]);

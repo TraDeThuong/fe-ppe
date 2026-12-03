@@ -26,7 +26,7 @@ import { useRealtime } from "@/contexts/RealtimeContext";
 import { incidentKeys } from "@/hooks/incidents/incident.query-keys";
 import { reportingKeys } from "@/hooks/reporting/reporting.query-keys";
 import { toast } from "@/lib/toast";
-import { isSignedInternalMinioUrl, resolveEvidenceUrl } from "@/lib/evidence-url";
+import { resolveEvidenceDownloadTarget } from "@/lib/evidence-url";
 import {
   dispatchIncidentsWithSignal,
   getTrustedEvidenceDownloadPath,
@@ -479,9 +479,7 @@ function IncidentDetailBody({ id }: IncidentDetailContentProps) {
       const res = await incidentService.getEvidenceDownloadUrl(ev.id, {
         action: "DOWNLOAD",
       });
-      const targetUrl = isSignedInternalMinioUrl(res.downloadUrl)
-        ? resolveEvidenceUrl(ev.storageKey)
-        : resolveEvidenceUrl(res.downloadUrl) || res.downloadUrl;
+      const targetUrl = resolveEvidenceDownloadTarget(res.downloadUrl, ev.storageKey);
       if (!targetUrl) {
         throw new Error(
           isVietnamese ? "BE chưa trả đường dẫn tải tệp." : "No download URL was returned.",

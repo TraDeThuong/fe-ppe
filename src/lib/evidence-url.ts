@@ -3,6 +3,17 @@ import { env } from "@/config/env";
 const VIRTUAL_EVIDENCE_API_PATH_RE =
   /\/api\/v1\/(?:incidents\/)?evidences\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/download(?:-url)?(?:\?.*)?$/i;
 
+const SAFE_RASTER_IMAGE_DATA_URL_RE = /^data:image\/(?:png|jpeg|jpg|webp|gif)(?:[;,]|$)/i;
+
+/**
+ * Chỉ chấp nhận data: URL dạng ảnh raster an toàn (png, jpeg, jpg, webp, gif);
+ * chặn các dạng chủ động như data:text/html hoặc data:image/svg+xml.
+ */
+export function isSafeEvidenceDataUrl(url?: string | null): boolean {
+  if (!url || typeof url !== "string") return false;
+  return SAFE_RASTER_IMAGE_DATA_URL_RE.test(url.trim());
+}
+
 /**
  * Trích xuất evidenceId nếu BE truyền đường dẫn tải ảo qua SSE/notification
  * (VD: `/api/v1/incidents/evidences/:id/download`), vì route thực tế trên BE là
@@ -88,13 +99,11 @@ export function resolveEvidenceUrl(keyOrUrl?: string | null): string {
       : trimmed;
   }
 
-  // 1b. URL tuyệt đối hoặc base64 / blob
-  if (
-    trimmed.startsWith("http://") ||
-    trimmed.startsWith("https://") ||
-    trimmed.startsWith("blob:") ||
-    trimmed.startsWith("data:")
-  ) {
+  // 1b. URL tuyệt đối hoặc blob / data:image raster an toàn
+  if (/^data:/i.test(trimmed)) {
+    return isSafeEvidenceDataUrl(trimmed) ? trimmed : "";
+  }
+  if (/^(?:https?:\/\/|blob:)/i.test(trimmed)) {
     return trimmed;
   }
 
@@ -133,4 +142,17 @@ export function resolveEvidenceUrl(keyOrUrl?: string | null): string {
   // 4. Storage key thô: chỉ ghép khi bucket công khai được cấu hình rõ ràng
   const publicBase = getEvidencePublicBaseUrl();
   return publicBase ? `${publicBase}/${trimmed.replace(/^\/+/, "")}` : "";
+}
+
+/**
+ * Chuẩn hóa URL đích trước khi mở hoặc tải bằng chứng ở tab mới (`window.open`),
+ * không fallback về URL thô chưa qua kiểm duyệt scheme/data:.
+ */
+export function resolveEvidenceDownloadTarget(
+  downloadUrl?: string | null,
+  storageKey?: string | null,
+): string {
+  return isSignedInternalMinioUrl(downloadUrl)
+    ? resolveEvidenceUrl(storageKey)
+    : resolveEvidenceUrl(downloadUrl);
 }
