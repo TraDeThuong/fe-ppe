@@ -41,7 +41,7 @@ import type {
 export interface LiveStreamPanelProps {
   models: ModelInfo[];
   maxSessions?: number | null;
-  offlineUploadSupported?: boolean;
+  liveUploadSupported?: boolean;
   activeCameraId: string | null;
   onActiveCameraChange: (cameraId: string | null) => void;
   onLiveEvidencesChange: (items: EvidenceItem[]) => void;
@@ -53,7 +53,7 @@ export interface LiveStreamPanelProps {
 export function LiveStreamPanel({
   models,
   maxSessions = null,
-  offlineUploadSupported = true,
+  liveUploadSupported = true,
   activeCameraId,
   onActiveCameraChange,
   onLiveEvidencesChange,
@@ -417,11 +417,11 @@ export function LiveStreamPanel({
 
               <button
                 type="button"
-                disabled={isUploading || isStarting || !offlineUploadSupported}
+                disabled={isUploading || isStarting || !liveUploadSupported}
                 onClick={() => fileInputRef.current?.click()}
                 title={
-                  !offlineUploadSupported
-                    ? "Endpoint /api/upload chỉ khả dụng ở chế độ test-ui/server.py sandbox"
+                  !liveUploadSupported
+                    ? t("aiTest.errors.connectFailed")
                     : undefined
                 }
                 className="group inline-flex items-center gap-2 rounded-xl bg-background px-3.5 py-2 text-xs font-bold text-foreground shadow-[4px_4px_8px_rgba(0,0,0,0.1),-4px_-4px_8px_rgba(255,255,255,0.75)] dark:shadow-[4px_4px_8px_rgba(0,0,0,0.45),-3px_-3px_6px_rgba(255,255,255,0.03)] hover:text-primary active:shadow-[inset_3px_3px_6px_rgba(0,0,0,0.14),inset_-3px_-3px_6px_rgba(255,255,255,0.7)] border border-white/50 dark:border-white/[0.05] transition-all duration-200 disabled:pointer-events-none disabled:opacity-45 cursor-pointer"

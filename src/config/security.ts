@@ -98,6 +98,7 @@ export function buildContentSecurityPolicy(
     envObj.NEXT_PUBLIC_IDENTITY_URL,
     envObj.NEXT_PUBLIC_EVIDENCE_PUBLIC_BASE_URL,
     envObj.AI_ENGINE_URL,
+    envObj.NEXT_PUBLIC_AI_ENGINE_URL,
     envObj.MINIO_ENDPOINT,
     envObj.NEXT_PUBLIC_MINIO_PUBLIC_URL,
     envObj.R2_PUBLIC_URL,

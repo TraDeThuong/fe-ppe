@@ -421,6 +421,7 @@ export function useCameraStudioController(cameraId: string) {
         const uploaded = await aiTestService.uploadVideo(file);
         const uploadedSource =
           uploaded.filename ||
+          uploaded.job_id ||
           uploaded.path ||
           uploaded.video_name ||
           file.name;

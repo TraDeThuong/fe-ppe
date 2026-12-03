@@ -140,6 +140,19 @@ function createAiTestService(studio = false) {
     async uploadVideo(file: File): Promise<UploadJobResponse> {
       const formData = new FormData();
       formData.append("file", file);
+      const directBase = (process.env.NEXT_PUBLIC_AI_ENGINE_URL || "")
+        .trim()
+        .replace(/\/+$/, "");
+      if (directBase) {
+        // Sau F5, token trong memory trống; refresh trước để không gửi 2 lần file lớn khi gặp 401.
+        if (!tokenStore.getAccessToken()) {
+          await ensureFreshAccessToken().catch(() => false);
+        }
+        return requestJson<UploadJobResponse>(`${directBase}/api/upload`, {
+          method: "POST",
+          body: formData,
+        });
+      }
       return requestJson<UploadJobResponse>(`${catalog}/upload`, {
         method: "POST",
         body: formData,

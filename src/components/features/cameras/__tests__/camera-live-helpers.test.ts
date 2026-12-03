@@ -50,8 +50,12 @@ test("isSupportedLiveSource validates strictly against BE _resolve_live_source a
   assert.equal(isSupportedLiveSource("0"), true);
   assert.equal(isSupportedLiveSource("rtsp://user:pass@10.0.0.1:554/ch1"), true);
   assert.equal(isSupportedLiveSource("https://www.youtube.com/watch?v=dQw4w9WgXcQ"), true);
+  assert.equal(isSupportedLiveSource("https://pub-1234.r2.dev/videos/site-demo.mp4"), true);
+  assert.equal(isSupportedLiveSource("https://cdn.example.com/live/stream.m3u8?token=abc"), true);
+  assert.equal(isSupportedLiveSource("http://cdn.example.com/clip.mkv"), true);
   assert.equal(isSupportedLiveSource("abc123def456.mp4", uploadedVideos), true);
   assert.equal(isSupportedLiveSource("/videos/cameras/old-mock.mp4", uploadedVideos), false);
+  assert.equal(isSupportedLiveSource("https://example.com/not-a-video", uploadedVideos), false);
   assert.equal(isSupportedLiveSource(""), false);
 });
 
@@ -292,7 +296,7 @@ test("computeSyncedLiveFps adapts target_fps and ai_fps to backend inference lat
   );
 });
 
-test("hasMaskedCredentials, canAutoStartCameraSource & resolveCameraSourceIssue reject masked RTSP and HTTPS .mp4", () => {
+test("hasMaskedCredentials, canAutoStartCameraSource & resolveCameraSourceIssue handle masked RTSP and HTTPS .mp4", () => {
   assert.equal(hasMaskedCredentials("rtsp://admin:***@10.0.0.1:554/stream"), true);
   assert.equal(hasMaskedCredentials("rtsp://admin:pass@10.0.0.1:554/stream"), false);
 
@@ -313,7 +317,18 @@ test("hasMaskedCredentials, canAutoStartCameraSource & resolveCameraSourceIssue 
       },
       uploadedVideos,
     ),
-    false,
+    true,
+  );
+  assert.equal(
+    resolveCameraSourceIssue(
+      {
+        sourceType: "FILE",
+        streamUrl: "https://pub-demo.r2.dev/ppe/site-a.mp4",
+      },
+      uploadedVideos,
+      { productionMode: true },
+    ),
+    null,
   );
   // Dead DB sourceType "WEBCAM" with empty streamUrl is no longer treated as auto-runnable
   assert.equal(

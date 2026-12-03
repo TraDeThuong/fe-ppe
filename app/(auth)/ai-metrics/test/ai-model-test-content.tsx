@@ -166,7 +166,7 @@ function AiSandboxStudio() {
         <LiveStreamPanel
           models={models}
           maxSessions={maxSessions}
-          offlineUploadSupported={offlineJobsSupported}
+          liveUploadSupported={backendOnline}
           activeCameraId={activeLiveCameraId}
           refreshNonce={liveRefreshNonce}
           onActiveCameraChange={setActiveLiveCameraId}

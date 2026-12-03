@@ -406,14 +406,12 @@ export const CameraDeviceDiagnosticsTab = memo(
 
                       <button
                         type="button"
-                        disabled={isUploading || isStarting || productionMode}
+                        disabled={isUploading || isStarting}
                         onClick={() => fileInputRef.current?.click()}
                         title={
-                          productionMode
-                            ? isVietnamese
-                              ? "Endpoint upload video offline chỉ có ở test-ui/server.py sandbox"
-                              : "Offline video upload is only available in test-ui/server.py sandbox"
-                            : undefined
+                          isVietnamese
+                            ? "Tải lên video (.mp4/.mov/.avi/.mkv) và chạy AI Live ngay"
+                            : "Upload a video (.mp4/.mov/.avi/.mkv) and start AI Live"
                         }
                         className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold text-foreground hover:text-primary disabled:opacity-45 ${NM.tactileBtn}`}
                       >

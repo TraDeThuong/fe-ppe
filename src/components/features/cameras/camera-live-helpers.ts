@@ -26,6 +26,7 @@ const YOUTUBE_HOSTS = new Set([
   "youtu.be",
 ]);
 const HTML5_VIDEO_EXT_REGEX = /\.(mp4|webm|mov|m4v)(\?.*)?$/i;
+const LIVE_HTTP_VIDEO_EXT_REGEX = /\.(mp4|webm|mov|m4v|mkv|avi|m3u8)(\?.*)?$/i;
 
 /**
  * Normalize camera code/id to a backend-safe Live Engine `camera_id`
@@ -60,13 +61,30 @@ export function isYouTubeLiveUrl(raw: string): boolean {
   }
 }
 
+/** Checks whether a string is a direct HTTP/HTTPS video or HLS stream URL (`.mp4`, `.mov`, `.m4v`, `.mkv`, `.webm`, `.avi`, `.m3u8`). */
+export function isHttpVideoStreamUrl(raw?: string | null): boolean {
+  const value = (raw ?? "").trim();
+  if (!value) return false;
+  try {
+    const parsed = new URL(value);
+    const protocol = parsed.protocol.toLowerCase();
+    return (
+      (protocol === "http:" || protocol === "https:") &&
+      Boolean(parsed.hostname) &&
+      LIVE_HTTP_VIDEO_EXT_REGEX.test(parsed.pathname)
+    );
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Validates whether `raw` matches the 4 allowlisted live source forms
- * supported by `smart-ppe-ai-service/test-ui/server.py` `_resolve_live_source`:
+ * Validates whether `raw` matches the live source forms supported by Live AI Engine:
  * 1) Webcam index ("0".."9")
- * 2) Uploaded video filename / job_id (from `/api/live/videos` or `/api/ai-test/upload`)
+ * 2) Uploaded video filename / job_id (from `/api/live/videos` or `/api/upload`)
  * 3) YouTube URL
  * 4) `rtsp://` or `rtsps://` URL with hostname
+ * 5) Direct `http://` / `https://` video or HLS stream URL (when `LIVE_ALLOW_HTTP_STREAMS=true`)
  */
 export function isSupportedLiveSource(
   raw: string | undefined | null,
@@ -96,6 +114,10 @@ export function isSupportedLiveSource(
   }
 
   if (isYouTubeLiveUrl(src)) {
+    return true;
+  }
+
+  if (isHttpVideoStreamUrl(src)) {
     return true;
   }
 
