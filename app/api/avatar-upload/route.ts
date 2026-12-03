@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { guardApiRequest } from "@/lib/server-api-auth";
 
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024; // 5MB
 const ALLOWED_IMAGE_MIME_TYPES = new Set([
@@ -77,13 +78,8 @@ function isAllowedUploadUrl(rawUrl: string): boolean {
 
 export async function PUT(req: NextRequest) {
   try {
-    const hasAuthCookie = Boolean(
-      req.cookies.get("accessToken") ?? req.cookies.get("refreshToken"),
-    );
-    const hasAuthHeader = Boolean(req.headers.get("authorization"));
-    if (!hasAuthCookie && !hasAuthHeader) {
-      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
-    }
+    const rejected = await guardApiRequest(req);
+    if (rejected) return rejected;
 
     const uploadUrl = req.headers.get("x-upload-url");
     const rawContentType = (

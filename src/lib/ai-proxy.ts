@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import {
+  AI_READ_POLICY,
+  type CallerAuthPolicy,
+  guardApiRequest,
+} from "./server-api-auth";
 
 const DEFAULT_AI_PROXY_TIMEOUT_MS = 5000;
+export const UPLOAD_AI_PROXY_TIMEOUT_MS = 120_000;
 
 /** Resolves a target path against AI_ENGINE_URL (defaults to local :8000). */
 export function resolveAiEngineUrl(path: string): string {
@@ -17,7 +23,7 @@ export function resolveAiEngineUrl(path: string): string {
  */
 export function buildAiUpstreamHeaders(req: NextRequest): Headers {
   const headers = new Headers();
-  for (const name of ["authorization", "content-type"] as const) {
+  for (const name of ["authorization", "content-type", "range", "if-range"] as const) {
     const val = req.headers.get(name);
     if (val) {
       headers.set(name, val);
@@ -51,34 +57,94 @@ function formatProxyFailureMessage(error: unknown): string {
   return "AI Engine connection failed";
 }
 
+export interface ProxyAiRequestOptions {
+  method?: string;
+  policy?: CallerAuthPolicy;
+  forwardHeaders?: readonly string[];
+  timeoutMs?: number | null;
+  streamResponse?: boolean;
+  includeQuery?: boolean;
+  mapNotFoundOrMethodNotAllowed?: () => NextResponse;
+}
+
 /**
- * Proxies a GET request to the AI Engine and converts transport failures into
- * structured 503 JSON responses instead of letting Next.js rewrites emit 500.
+ * Proxy request đã được xác thực JWT + RBAC + CSRF tới AI Engine nội bộ.
  */
-export async function proxyAiGet(
+export async function proxyAiRequest(
   req: NextRequest,
   upstreamPath: string,
-  forwardHeaders: readonly string[] = [],
-): Promise<NextResponse> {
+  options: ProxyAiRequestOptions = {},
+): Promise<Response> {
+  const rejected = await guardApiRequest(req, options.policy);
+  if (rejected) return rejected;
+
+  const method = (options.method || req.method).toUpperCase();
+  const hasBody = method !== "GET" && method !== "HEAD";
+  const timeoutMs =
+    options.timeoutMs === undefined ? DEFAULT_AI_PROXY_TIMEOUT_MS : options.timeoutMs;
+
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), DEFAULT_AI_PROXY_TIMEOUT_MS);
+  const onRequestAbort = () => controller.abort();
+  req.signal.addEventListener("abort", onRequestAbort, { once: true });
+  const timer =
+    timeoutMs !== null ? setTimeout(() => controller.abort(), timeoutMs) : null;
 
   try {
-    const upstream = await fetch(resolveAiEngineUrl(upstreamPath), {
-      method: "GET",
+    const target = resolveAiEngineUrl(upstreamPath);
+    const fullUrl =
+      options.includeQuery && req.nextUrl.search ? `${target}${req.nextUrl.search}` : target;
+
+    const init: RequestInit & { duplex?: "half" } = {
+      method,
       headers: buildAiUpstreamHeaders(req),
       cache: "no-store",
+      redirect: "manual",
       signal: controller.signal,
-    });
+    };
+    if (hasBody && req.body) {
+      init.body = req.body;
+      init.duplex = "half";
+    }
+
+    const upstream = await fetch(fullUrl, init);
+    if (
+      options.mapNotFoundOrMethodNotAllowed &&
+      (upstream.status === 404 || upstream.status === 405)
+    ) {
+      return options.mapNotFoundOrMethodNotAllowed();
+    }
+    if (upstream.status >= 300 && upstream.status < 400) {
+      return NextResponse.json(
+        { detail: "AI Engine connection failed" },
+        { status: 503 },
+      );
+    }
 
     const headers = new Headers({
+      "cache-control": "private, no-store",
       "content-type": upstream.headers.get("content-type") || "application/json",
     });
-    for (const headerName of forwardHeaders) {
+    for (const headerName of options.forwardHeaders ?? []) {
       const value = upstream.headers.get(headerName);
       if (value !== null) {
         headers.set(headerName, value);
       }
+    }
+
+    if (options.streamResponse) {
+      for (const headerName of ["content-range", "accept-ranges", "last-modified", "etag"] as const) {
+        const value = upstream.headers.get(headerName);
+        if (value !== null) headers.set(headerName, value);
+      }
+      const encoding = upstream.headers.get("content-encoding");
+      const length = upstream.headers.get("content-length");
+      if (length && (!encoding || encoding === "identity")) {
+        headers.set("content-length", length);
+      }
+      return new Response(upstream.body, {
+        status: upstream.status,
+        headers,
+      });
     }
 
     const text = await upstream.text();
@@ -92,6 +158,24 @@ export async function proxyAiGet(
       { status: 503 },
     );
   } finally {
-    clearTimeout(timer);
+    if (timer) clearTimeout(timer);
+    req.signal.removeEventListener("abort", onRequestAbort);
   }
+}
+
+/**
+ * Proxies a guarded GET request to the AI Engine and converts transport failures into
+ * structured 503 JSON responses instead of letting Next.js rewrites emit 500.
+ */
+export async function proxyAiGet(
+  req: NextRequest,
+  upstreamPath: string,
+  forwardHeaders: readonly string[] = [],
+  policy: CallerAuthPolicy = AI_READ_POLICY,
+): Promise<Response> {
+  return proxyAiRequest(req, upstreamPath, {
+    method: "GET",
+    forwardHeaders,
+    policy,
+  });
 }
