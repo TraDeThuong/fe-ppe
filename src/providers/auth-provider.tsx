@@ -7,6 +7,7 @@ import { authService } from "@/services/auth.service";
 import { ApiError, ensureFreshAccessToken, purgeSessionCookies } from "@/lib/axios";
 import { decodeJwtPayload } from "@/lib/jwt";
 import { getAccessTokenScope, tokenStore } from "@/lib/token";
+import { isAdminRole } from "@/lib/roles";
 import { queryClient } from "@/lib/query-client";
 import { eventBus } from "@/lib/event-bus";
 import { authKeys } from "@/hooks/auth/auth.query-keys";
@@ -41,7 +42,7 @@ function isTokenInSync(me: MeDto): boolean {
     scope.role === me.role &&
     scope.mustChangePassword === Boolean(me.mustChangePassword) &&
     haveSameItems(scope.siteIds, me.siteIds ?? []) &&
-    (me.role === "ADMIN" || haveSameItems(scope.permissions, me.permissions ?? []))
+    (isAdminRole(me.role) || haveSameItems(scope.permissions, me.permissions ?? []))
   );
 }
 

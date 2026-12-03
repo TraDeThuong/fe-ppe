@@ -18,6 +18,8 @@ import {
   CalendarClock,
   Webhook,
 } from "lucide-react";
+import { isAdminRole } from "@/lib/roles";
+import { SYSTEM_ROLES } from "@/types/rbac.types";
 
 export type NavGroupKey = "monitoring" | "analytics" | "admin" | "personal";
 
@@ -204,9 +206,7 @@ export interface VisibleNavOptions {
   role?: string;
 }
 
-export function isAdminRole(role?: string | null): boolean {
-  return role === "ADMIN" || role === "SUPER_ADMIN";
-}
+export { isAdminRole };
 
 export function isMaintenanceBypassed(
   user?: { role?: string | null; permissions?: readonly string[] } | null,
@@ -321,7 +321,7 @@ export function canAccessAiSandbox(
   permissions: readonly string[] = [],
   role?: string,
 ): boolean {
-  return role === "ADMIN" || role === "SUPER_ADMIN" ||
+  return isAdminRole(role) ||
     (permissions.includes("PPE_AI_METRICS_READ") &&
       permissions.includes("PPE_MODEL_MANAGE"));
 }
@@ -335,7 +335,7 @@ export function hasRouteAccess(
   if (pathname === "/ai-metrics/test" || pathname.startsWith("/ai-metrics/test/")) {
     return canAccessAiSandbox(permissions, role);
   }
-  if (role === "ADMIN" || role === "SUPER_ADMIN") return true;
+  if (isAdminRole(role)) return true;
 
   const anyCandidates = Object.keys(ROUTE_ANY_PERMISSIONS).filter(
     (route) => pathname === route || pathname.startsWith(`${route}/`),
@@ -352,11 +352,11 @@ export function hasRouteAccess(
 
 /** Map role → i18n key hiển thị badge */
 export const ROLE_LABELS: Record<string, string> = {
-  ADMIN: "roles.ADMIN",
-  SAFETY_MANAGER: "roles.SAFETY_MANAGER",
-  SAFETY_OFFICER: "roles.SAFETY_OFFICER",
-  MANAGER: "roles.MANAGER",
-  USER: "roles.USER",
+  [SYSTEM_ROLES.ADMIN]: "roles.ADMIN",
+  [SYSTEM_ROLES.SAFETY_MANAGER]: "roles.SAFETY_MANAGER",
+  [SYSTEM_ROLES.SAFETY_OFFICER]: "roles.SAFETY_OFFICER",
+  [SYSTEM_ROLES.MANAGER]: "roles.MANAGER",
+  [SYSTEM_ROLES.USER]: "roles.USER",
 };
 
 /* -------------------------------------------------------------------------- */

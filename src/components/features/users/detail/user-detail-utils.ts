@@ -1,3 +1,4 @@
+import { isAdminRole } from "@/lib/roles";
 import type {
   SiteContactOfficer,
   SiteItem,
@@ -65,7 +66,7 @@ export function getSiteRoleDetails(
   }
 
   let fallbackTitle: string;
-  if (roleName === "ADMIN" || roleName === "SUPER_ADMIN") {
+  if (isAdminRole(roleName)) {
     fallbackTitle = isVietnamese ? "Quản trị viên toàn quyền hệ thống" : "Full System Administrator";
   } else if (roleName === "SAFETY_MANAGER") {
     fallbackTitle = isVietnamese ? "Chỉ huy trưởng an toàn công trường" : "Site Safety Manager";

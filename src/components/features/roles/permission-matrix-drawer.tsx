@@ -25,6 +25,7 @@ import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useCan } from "@/hooks/use-can";
+import { isAdminRole as checkIsAdminRole } from "@/lib/roles";
 import { useLocale } from "@/providers/locale-provider";
 import type { PermissionDto, RoleDto, ResourceCategory } from "@/types";
 import { RESOURCE_CATEGORY_ORDER, getPermissionCategory } from "@/types";
@@ -67,7 +68,7 @@ export function PermissionMatrixDrawer({
     new Set(),
   );
 
-  const isAdminRole = role?.name?.toUpperCase() === "ADMIN";
+  const isAdminRole = checkIsAdminRole(role?.name);
 
   // Core permissions that cannot be removed from ADMIN to prevent accidental lockout
   const lockedPermissionNames = useMemo(

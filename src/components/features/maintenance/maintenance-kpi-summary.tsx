@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/form/selection-controls/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLocale } from "@/providers/locale-provider";
+import { SYSTEM_ROLES } from "@/lib/roles";
 import type { MaintenanceConfig } from "@/types";
 
 export interface MaintenanceKpiSummaryProps {
@@ -124,7 +125,7 @@ export function MaintenanceKpiSummary({
   }, [config?.startAt, config?.estimatedEndAt, isEnabled, isVietnamese, locale, nowMs]);
 
   const bypassRoles = useMemo(() => {
-    if (!Array.isArray(config?.bypassRoles)) return ["ADMIN"];
+    if (!Array.isArray(config?.bypassRoles)) return [SYSTEM_ROLES.ADMIN];
     return config.bypassRoles.filter(Boolean);
   }, [config?.bypassRoles]);
 

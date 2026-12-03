@@ -24,6 +24,7 @@ import type { AssignmentIncidentTotals } from "@/hooks/incidents/use-assignment-
 import { reportingKeys } from "@/hooks/reporting/reporting.query-keys";
 import { useCan } from "@/hooks/use-can";
 import { useEntityLookup } from "@/hooks/use-entity-lookup";
+import { isAdminRole as checkIsAdminRole, normalizeRoleName, SYSTEM_ROLES } from "@/lib/roles";
 import { useLocale } from "@/providers/locale-provider";
 import { IncidentDispatchResultPanel } from "@/components/features/incidents/incident-dispatch-result-panel";
 import {
@@ -69,14 +70,14 @@ export default function IncidentAssignmentsContent() {
   const { siteId: globalSiteId, setSiteId: setGlobalSiteId } = useSite();
   const can = useCan();
 
-  const role = (user?.role || "").toUpperCase();
-  const isAdminRole = role === "ADMIN" || role === "SUPER_ADMIN";
-  const isOfficerRole = role === "SAFETY_OFFICER";
+  const role = normalizeRoleName(user?.role);
+  const isAdminRole = checkIsAdminRole(role);
+  const isOfficerRole = role === SYSTEM_ROLES.SAFETY_OFFICER;
   const roleView: AssignmentRoleView = isAdminRole
-    ? "ADMIN"
+    ? SYSTEM_ROLES.ADMIN
     : isOfficerRole
-      ? "SAFETY_OFFICER"
-      : "SAFETY_MANAGER";
+      ? SYSTEM_ROLES.SAFETY_OFFICER
+      : SYSTEM_ROLES.SAFETY_MANAGER;
   // Quyền thao tác lấy từ permission, không suy ra từ tên role: role lạ chỉ có PPE_INCIDENT_READ
   // vẫn xem được bàn điều phối nhưng không thấy nút Duyệt / Giao / Bác bỏ / Đóng.
   const canReview = can("PPE_INCIDENT_REVIEW");

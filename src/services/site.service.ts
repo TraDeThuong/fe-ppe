@@ -1,4 +1,5 @@
 import { apiClient, ensureFreshAccessToken } from "@/lib/axios";
+import { unwrapArray, unwrapData, unwrapPaginated } from "@/lib/api-unwrap";
 import { getAccessTokenSiteIds } from "@/lib/token";
 import { authService } from "./auth.service";
 import type {
@@ -25,25 +26,11 @@ import type {
   ZoneQueryParams,
 } from "@/types";
 
-interface ApiResponse<T> {
-  success: boolean;
-  message?: string;
-  data: T;
-  meta?: PaginationMeta;
-}
-
-function unwrapData<T>(res: any): T {
-  if (res && typeof res === "object" && "data" in res && !("success" in res)) {
-    return res.data as T;
-  }
-  return res as T;
-}
-
 /**
  * site-service không quản lý camera nên /sites và /sites/:id thường không có số camera.
  * Giữ undefined khi BE không gửi để UI hiển thị "--" thay vì báo nhầm 0 camera.
  */
-function resolveCameraCount(s: any): number | undefined {
+function resolveCameraCount(s: Record<string, any>): number | undefined {
   return (
     s.cameraCount ??
     s._count?.cameras ??
@@ -51,28 +38,19 @@ function resolveCameraCount(s: any): number | undefined {
   );
 }
 
-function mapSiteResponse(res: any): { items: SiteItem[]; meta?: PaginationMeta } {
-  if (res && typeof res === "object") {
-    const rawItems = Array.isArray(res.data)
-      ? res.data
-      : Array.isArray(res.items)
-        ? res.items
-        : Array.isArray(res.data?.data)
-          ? res.data.data
-          : Array.isArray(res)
-            ? res
-            : [];
-    const items: SiteItem[] = rawItems.map((s: any) => ({
-      ...s,
-      zoneCount: s.zoneCount ?? s._count?.zones ?? (s.zones?.length || 0),
-      restrictedAreaCount:
-        s.restrictedAreaCount ?? s._count?.restrictedAreas ?? (s.restrictedAreas?.length || 0),
-      cameraCount: resolveCameraCount(s),
-    }));
-    const meta = res.meta ?? res.data?.meta;
-    return { items, meta };
-  }
-  return { items: [], meta: undefined };
+function normalizeSiteItem(raw: unknown): SiteItem {
+  const s = (raw && typeof raw === "object" ? raw : {}) as Record<string, any>;
+  return {
+    ...s,
+    zoneCount: s.zoneCount ?? s._count?.zones ?? (s.zones?.length || 0),
+    restrictedAreaCount:
+      s.restrictedAreaCount ?? s._count?.restrictedAreas ?? (s.restrictedAreas?.length || 0),
+    cameraCount: resolveCameraCount(s),
+  } as SiteItem;
+}
+
+function mapSiteResponse(res: unknown): { items: SiteItem[]; meta?: PaginationMeta } {
+  return unwrapPaginated<SiteItem>(res, normalizeSiteItem);
 }
 
 export const siteService = {
@@ -121,13 +99,7 @@ export const siteService = {
    */
   async getSiteById(id: string): Promise<SiteItem> {
     const res = await apiClient.get<unknown, any>(`/sites/${id}`);
-    const s = unwrapData<any>(res);
-    return {
-      ...s,
-      zoneCount: s.zoneCount ?? s._count?.zones ?? (s.zones?.length || 0),
-      restrictedAreaCount: s.restrictedAreaCount ?? s._count?.restrictedAreas ?? (s.restrictedAreas?.length || 0),
-      cameraCount: resolveCameraCount(s),
-    };
+    return normalizeSiteItem(unwrapData<unknown>(res));
   },
 
   /**
@@ -248,14 +220,10 @@ export const siteService = {
    * Lấy danh sách toàn bộ phân khu trong hệ thống (kèm thông tin site).
    */
   async getAllZones(params?: ZoneQueryParams): Promise<ZoneItem[]> {
-    const res = await apiClient.get<unknown, any>("/zones", {
+    const res = await apiClient.get<unknown>("/zones", {
       params: { limit: 100, ...params },
     });
-    const data = unwrapData<any>(res);
-    if (Array.isArray(data)) return data;
-    if (Array.isArray(data?.data)) return data.data;
-    if (Array.isArray(data?.items)) return data.items;
-    return [];
+    return unwrapArray<ZoneItem>(res);
   },
 
   /**
@@ -263,11 +231,10 @@ export const siteService = {
    * Lấy danh sách phân khu thuộc công trường.
    */
   async getSiteZones(siteId: string, params?: ZoneQueryParams): Promise<ZoneItem[]> {
-    const res = await apiClient.get<unknown, any>(`/sites/${siteId}/zones`, {
+    const res = await apiClient.get<unknown>(`/sites/${siteId}/zones`, {
       params: { limit: 100, ...params },
     });
-    const data = unwrapData<ZoneItem[]>(res);
-    return Array.isArray(data) ? data : [];
+    return unwrapArray<ZoneItem>(res);
   },
 
   /**
@@ -278,11 +245,10 @@ export const siteService = {
     zoneId: string,
     params?: RestrictedAreaQueryParams,
   ): Promise<RestrictedAreaItem[]> {
-    const res = await apiClient.get<unknown, any>(`/zones/${zoneId}/restricted-areas`, {
+    const res = await apiClient.get<unknown>(`/zones/${zoneId}/restricted-areas`, {
       params: { limit: 100, ...params },
     });
-    const data = unwrapData<RestrictedAreaItem[]>(res);
-    return Array.isArray(data) ? data : [];
+    return unwrapArray<RestrictedAreaItem>(res);
   },
 
   /**
@@ -319,14 +285,10 @@ export const siteService = {
   async getAllRestrictedAreas(
     params?: RestrictedAreaQueryParams,
   ): Promise<RestrictedAreaItem[]> {
-    const res = await apiClient.get<unknown, any>("/restricted-areas", {
+    const res = await apiClient.get<unknown>("/restricted-areas", {
       params: { limit: 100, ...params },
     });
-    const data = unwrapData<any>(res);
-    if (Array.isArray(data)) return data;
-    if (Array.isArray(data?.data)) return data.data;
-    if (Array.isArray(data?.items)) return data.items;
-    return [];
+    return unwrapArray<RestrictedAreaItem>(res);
   },
 
   /**
@@ -337,12 +299,11 @@ export const siteService = {
     siteId: string,
     params?: RestrictedAreaQueryParams,
   ): Promise<RestrictedAreaItem[]> {
-    const res = await apiClient.get<unknown, any>(
+    const res = await apiClient.get<unknown>(
       `/sites/${siteId}/restricted-areas`,
       { params: { limit: 100, ...params } },
     );
-    const data = unwrapData<RestrictedAreaItem[]>(res);
-    return Array.isArray(data) ? data : [];
+    return unwrapArray<RestrictedAreaItem>(res);
   },
 
   /**

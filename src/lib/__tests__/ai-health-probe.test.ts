@@ -218,14 +218,18 @@ describe("AI health compatibility in the frontend proxy", () => {
     assert.equal(res.status, 403);
   });
 
-  for (const role of ["ADMIN", "SUPER_ADMIN"]) {
-    it(`lets ${role} through without an explicit permission (same rule as useCan)`, async () => {
-      meStub = { role, permissions: [] };
-      globalThis.fetch = async () => json({ status: "ok" });
-      const res = await GET(new NextRequest("http://localhost:3000/api/system/health-probe?target=minio", { headers: authHeaders }));
-      assert.equal(res.status, 200);
-    });
-  }
+  it("lets ADMIN through without an explicit permission (same rule as useCan)", async () => {
+    meStub = { role: "ADMIN", permissions: [] };
+    globalThis.fetch = async () => json({ status: "ok" });
+    const res = await GET(new NextRequest("http://localhost:3000/api/system/health-probe?target=minio", { headers: authHeaders }));
+    assert.equal(res.status, 200);
+  });
+
+  it("rejects unsupported legacy SUPER_ADMIN without explicit permission", async () => {
+    meStub = { role: "SUPER_ADMIN", permissions: [] };
+    const res = await GET(new NextRequest("http://localhost:3000/api/system/health-probe?target=minio", { headers: authHeaders }));
+    assert.equal(res.status, 403);
+  });
 
   it("fails closed with 503 when the identity service is unreachable", async () => {
     let calls = 0;

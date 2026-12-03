@@ -24,6 +24,7 @@ import { ThemeToggle } from "@ui/theme-toggle";
 import { EnglishFlag, VietnamFlag } from "@ui/flag-icons";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLocale } from "@/providers/locale-provider";
+import { isAdminRole } from "@/lib/roles";
 import { toast } from "@/lib/toast";
 
 export interface NotFoundViewProps {
@@ -115,7 +116,7 @@ export function NotFoundView({ mode = "auto" }: NotFoundViewProps) {
   const visibleQuickLinks = isAuthenticated
     ? quickLinks.filter((item) => {
         if (!user) return false;
-        if (user.role === "ADMIN" || user.role === "SUPER_ADMIN") return true;
+        if (isAdminRole(user.role)) return true;
         if (item.href === "/cameras") return user.permissions?.includes("PPE_CAMERA_READ");
         if (item.href === "/incidents") return user.permissions?.includes("PPE_INCIDENT_READ");
         if (item.href === "/sites") return user.permissions?.includes("PPE_SITE_READ");

@@ -1,4 +1,5 @@
 import { apiClient } from "@/lib/axios";
+import { unwrapArray, unwrapData, unwrapPaginated } from "@/lib/api-unwrap";
 import type {
   CameraConfigItem,
   CameraHealthLogItem,
@@ -16,20 +17,6 @@ import type {
   UpdateCameraStreamPayload,
 } from "@/types";
 
-interface ApiResponse<T> {
-  success: boolean;
-  message?: string;
-  data: T;
-  meta?: PaginationMeta;
-}
-
-function unwrapData<T>(res: any): T {
-  if (res && typeof res === "object" && "data" in res && !("success" in res)) {
-    return res.data as T;
-  }
-  return res as T;
-}
-
 export const cameraService = {
   /**
    * GET /api/v1/cameras
@@ -39,24 +26,11 @@ export const cameraService = {
     params?: CameraQueryParams,
     options?: { signal?: AbortSignal },
   ): Promise<{ items: CameraItem[]; meta?: PaginationMeta }> {
-    const res = await apiClient.get<unknown, any>("/cameras", {
+    const res = await apiClient.get<unknown>("/cameras", {
       params,
       signal: options?.signal,
     });
-    if (res && typeof res === "object") {
-      const items = Array.isArray(res.data)
-        ? res.data
-        : Array.isArray(res.items)
-          ? res.items
-          : Array.isArray(res.data?.data)
-            ? res.data.data
-            : Array.isArray(res)
-              ? res
-              : [];
-      const meta = res.meta ?? res.data?.meta;
-      return { items, meta };
-    }
-    return { items: [], meta: undefined };
+    return unwrapPaginated<CameraItem>(res);
   },
 
   /**
@@ -142,9 +116,8 @@ export const cameraService = {
    * Lấy danh sách luồng stream (RTSP/HLS/WebRTC) của camera.
    */
   async getCameraStreams(id: string): Promise<CameraStreamItem[]> {
-    const res = await apiClient.get<unknown, any>(`/cameras/${id}/streams`);
-    const data = unwrapData<CameraStreamItem[]>(res);
-    return Array.isArray(data) ? data : [];
+    const res = await apiClient.get<unknown>(`/cameras/${id}/streams`);
+    return unwrapArray<CameraStreamItem>(res);
   },
 
   /**
@@ -231,8 +204,7 @@ export const cameraService = {
       signal: options?.signal,
       ...(options?.suppressToast ? { suppressToast: true } : {}),
     } as Record<string, unknown>);
-    const data = unwrapData<CameraSiteCountItem[]>(res);
-    if (!Array.isArray(data)) return [];
+    const data = unwrapArray<CameraSiteCountItem>(res);
     return data.map((item) => ({
       siteId: String(item.siteId),
       total: Number(item.total ?? 0),
@@ -250,11 +222,10 @@ export const cameraService = {
     id: string,
     params?: { page?: number; limit?: number; status?: string; sortOrder?: "asc" | "desc" },
   ): Promise<CameraHealthLogItem[]> {
-    const res = await apiClient.get<unknown, any>(
+    const res = await apiClient.get<unknown>(
       `/cameras/${id}/health-logs`,
       { params },
     );
-    const data = unwrapData<CameraHealthLogItem[]>(res);
-    return Array.isArray(data) ? data : [];
+    return unwrapArray<CameraHealthLogItem>(res);
   },
 };

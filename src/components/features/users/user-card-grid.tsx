@@ -21,6 +21,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { PhoneReveal } from "@/components/ui/phone-reveal";
 import { useLocale } from "@/providers/locale-provider";
+import { isAdminRole } from "@/lib/roles";
 import type { UserResponseDto } from "@/types";
 import {
   getRoleBadgeStyle,
@@ -394,7 +395,7 @@ export function UserCardGrid({
                     </span>
                   )}
 
-                  {roleName !== "ADMIN" && siteCount > 0 && (
+                  {!isAdminRole(roleName) && siteCount > 0 && (
                     <span className="inline-flex items-center gap-1.5 rounded-xl border border-accent/30 bg-accent/10 px-2.5 py-1 text-[10.5px] font-semibold text-accent-foreground shadow-[2px_2px_4px_var(--shadow-dark),-2px_-2px_4px_var(--shadow-light)]">
                       <Building2 size={11} className="shrink-0 text-primary" />
                       <span>

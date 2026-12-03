@@ -5,6 +5,7 @@ import { AlertCircle, Lock, MessageSquare, RefreshCw, Send } from "lucide-react"
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLocale } from "@/providers/locale-provider";
+import { isAdminRole, normalizeRoleName, SYSTEM_ROLES } from "@/lib/roles";
 import type { IncidentCommentItem } from "@/types";
 
 export interface IncidentCommentsTimelineProps {
@@ -24,15 +25,15 @@ function formatRoleBadge(
   role: string | undefined,
   isVietnamese: boolean,
 ): { label: string; className: string } | null {
-  const normalized = (role || "").toUpperCase().trim();
+  const normalized = normalizeRoleName(role);
   if (!normalized) return null;
-  if (normalized === "ADMIN") {
+  if (isAdminRole(normalized)) {
     return {
       label: isVietnamese ? "Quản trị viên" : "Admin",
       className: "border-rose-500/25 bg-rose-500/10 text-rose-700 dark:text-rose-300",
     };
   }
-  if (normalized === "SAFETY_MANAGER" || normalized === "MANAGER") {
+  if (normalized === SYSTEM_ROLES.SAFETY_MANAGER || normalized === SYSTEM_ROLES.MANAGER) {
     return {
       label: isVietnamese ? "Quản lý AT" : "Safety Mgr",
       className: "border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300",

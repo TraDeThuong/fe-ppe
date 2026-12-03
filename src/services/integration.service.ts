@@ -1,6 +1,7 @@
 import axios from "axios";
 import { env } from "@/config/env";
 import { apiClient } from "@/lib/axios";
+import { unwrapArray, unwrapData, unwrapPaginated } from "@/lib/api-unwrap";
 import type {
   ApiKeyItemDto,
   CreateApiKeyPayload,
@@ -17,36 +18,6 @@ import type {
   WebhookDeliveryDto,
   WebhookEndpointDto,
 } from "@/types";
-
-function unwrapData<T>(res: unknown): T {
-  if (res && typeof res === "object" && "data" in res && !("status" in res && "headers" in res)) {
-    return ((res as { data?: T }).data ?? res) as T;
-  }
-  return res as T;
-}
-
-function unwrapArray<T>(res: unknown): T[] {
-  if (!res) return [];
-  if (Array.isArray(res)) return res as T[];
-  if (typeof res === "object") {
-    const obj = res as { data?: unknown; items?: unknown };
-    if (Array.isArray(obj.data)) return obj.data as T[];
-    if (Array.isArray(obj.items)) return obj.items as T[];
-  }
-  return [];
-}
-
-function unwrapPaginated<T>(res: unknown): { items: T[]; meta?: PaginationMeta } {
-  if (!res) return { items: [] };
-  if (Array.isArray(res)) return { items: res as T[] };
-  const raw = res as { data?: unknown; items?: unknown; meta?: PaginationMeta };
-  const items = Array.isArray(raw.data)
-    ? (raw.data as T[])
-    : Array.isArray(raw.items)
-      ? (raw.items as T[])
-      : [];
-  return { items, meta: raw.meta };
-}
 
 export const integrationService = {
   // ── API Keys ───────────────────────────────────────────────────────────────

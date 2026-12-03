@@ -1,3 +1,4 @@
+import { isAdminRole, SYSTEM_ROLES } from "@/lib/roles";
 import type { RoleDto, UserResponseDto } from "@/types";
 
 export type UserAccountStatus = "deleted" | "locked" | "active" | "inactive";
@@ -15,12 +16,11 @@ export interface RoleFilterItem {
 
 /** Thứ tự phân cấp chuẩn của các vai trò hệ thống trên thanh lọc nhanh */
 export const SYSTEM_ROLE_ORDER: readonly string[] = [
-  "ADMIN",
-  "SUPER_ADMIN",
-  "SAFETY_MANAGER",
-  "SAFETY_OFFICER",
-  "MANAGER",
-  "USER",
+  SYSTEM_ROLES.ADMIN,
+  SYSTEM_ROLES.SAFETY_MANAGER,
+  SYSTEM_ROLES.SAFETY_OFFICER,
+  SYSTEM_ROLES.MANAGER,
+  SYSTEM_ROLES.USER,
 ];
 
 const ADMIN_ROLE_STYLE: RoleBadgeStyle = {
@@ -33,8 +33,7 @@ const NEUTRAL_ROLE_STYLE: RoleBadgeStyle = {
 
 /** Trả về style tối giản, đồng nhất theo tông Neumorphic (chỉ nhấn nhẹ primary cho ADMIN) */
 export function getRoleBadgeStyle(roleName?: string | null): RoleBadgeStyle {
-  const normalized = (roleName || "USER").trim().toUpperCase();
-  if (normalized === "ADMIN" || normalized === "SUPER_ADMIN") {
+  if (isAdminRole(roleName)) {
     return ADMIN_ROLE_STYLE;
   }
   return NEUTRAL_ROLE_STYLE;

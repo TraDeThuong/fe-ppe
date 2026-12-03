@@ -23,6 +23,11 @@ import { useLocale } from "@/providers/locale-provider";
 import { notificationIncidentTarget } from "@/lib/incident-group";
 import { getAwaitingAcceptanceCount } from "@/lib/incident-list-scope";
 import {
+  isAdminRole as checkIsAdminRole,
+  normalizeRoleName,
+  SYSTEM_ROLES,
+} from "@/lib/roles";
+import {
   groupIncidentsByCamera,
   groupIncidentsByResponsibility,
   groupIncidentsBySiteResponsibility,
@@ -68,9 +73,9 @@ export function IncidentAssignmentOverviewCard({
   const isVietnamese = locale === "vi-VN";
   const { getSiteName, getCameraCode, getCameraName } = useEntityLookup();
 
-  const role = (userRole || "").toUpperCase();
-  const isAdminRole = role === "ADMIN" || role === "SUPER_ADMIN";
-  const isOfficerRole = role === "SAFETY_OFFICER";
+  const role = normalizeRoleName(userRole);
+  const isAdminRole = checkIsAdminRole(role);
+  const isOfficerRole = role === SYSTEM_ROLES.SAFETY_OFFICER;
 
   const responsibilityContext = useMemo(
     () => ({

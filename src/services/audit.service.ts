@@ -1,4 +1,5 @@
 import { apiClient, LONG_REQUEST_TIMEOUT_MS } from "@/lib/axios";
+import { unwrapData, unwrapPaginated } from "@/lib/api-unwrap";
 import type {
   AuditLogDetail,
   AuditLogItem,
@@ -9,14 +10,7 @@ import type {
   PaginationMeta,
 } from "@/types";
 
-function unwrapData<T>(res: any): T {
-  if (res && typeof res === "object") {
-    if ("data" in res && !("status" in res && "headers" in res)) {
-      return (res.data as T) ?? (res as T);
-    }
-  }
-  return res as T;
-}
+const DEFAULT_AUDIT_META: PaginationMeta = { page: 1, limit: 20, total: 0, totalPages: 0 };
 
 const FAILED_ACTION_REGEX = /(^|_)(FAIL|FAILED|ERROR|DENIED|REJECTED)$/i;
 
@@ -214,31 +208,6 @@ function mapAuditQueryParams<
   };
 }
 
-function unwrapPaginated<T>(res: any, normalizer?: (item: any) => T): { items: T[]; meta: PaginationMeta } {
-  const defaultMeta: PaginationMeta = { page: 1, limit: 20, total: 0, totalPages: 0 };
-  if (!res) return { items: [], meta: defaultMeta };
-  if (Array.isArray(res)) {
-    const items = normalizer ? res.map(normalizer) : res;
-    return {
-      items,
-      meta: {
-        page: 1,
-        limit: items.length || 20,
-        total: items.length,
-        totalPages: items.length > 0 ? 1 : 0,
-      },
-    };
-  }
-  const rawItems = Array.isArray(res.data)
-    ? res.data
-    : Array.isArray(res.items)
-      ? res.items
-      : [];
-  const items = normalizer ? rawItems.map(normalizer) : rawItems;
-  const meta = res.meta ?? res.data?.meta ?? defaultMeta;
-  return { items, meta };
-}
-
 export const auditService = {
   /**
    * GET /api/v1/audit-logs
@@ -248,10 +217,13 @@ export const auditService = {
     params?: AuditLogQueryParams,
   ): Promise<{ items: AuditLogItem[]; meta: PaginationMeta }> {
     // Mọi bộ lọc (kể cả status) và phân trang đều do server xử lý.
-    const res = await apiClient.get<any>("/audit-logs", {
+    const res = await apiClient.get<unknown>("/audit-logs", {
       params: mapAuditQueryParams(params),
     });
-    return unwrapPaginated<AuditLogItem>(res, normalizeAuditItem);
+    return unwrapPaginated<AuditLogItem>(res, {
+      normalizer: normalizeAuditItem,
+      defaultMeta: DEFAULT_AUDIT_META,
+    });
   },
 
   /**
@@ -285,11 +257,14 @@ export const auditService = {
     targetId: string,
     params?: { page?: number; limit?: number },
   ): Promise<{ items: AuditLogItem[]; meta: PaginationMeta }> {
-    const res = await apiClient.get<any>(
+    const res = await apiClient.get<unknown>(
       `/audit-logs/resource/${targetType}/${targetId}`,
       { params },
     );
-    return unwrapPaginated<AuditLogItem>(res, normalizeAuditItem);
+    return unwrapPaginated<AuditLogItem>(res, {
+      normalizer: normalizeAuditItem,
+      defaultMeta: DEFAULT_AUDIT_META,
+    });
   },
 
   /**

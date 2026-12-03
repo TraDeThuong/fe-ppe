@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCan } from "@/hooks/use-can";
+import { isAdminRole } from "@/lib/roles";
 import { useLocale } from "@/providers/locale-provider";
 import { toast } from "@/lib/toast";
 import {
@@ -59,7 +60,7 @@ export function RoleDetailHero({
   const isVietnamese = locale === "vi-VN";
   const [copiedId, setCopiedId] = useState(false);
 
-  const isAdmin = role.name.toUpperCase() === "ADMIN";
+  const isAdmin = isAdminRole(role.name);
   const profile = useMemo(() => getRoleKnowledgeProfile(role, locale), [role, locale]);
 
   // Calculate permissions breakdown across 8 categories

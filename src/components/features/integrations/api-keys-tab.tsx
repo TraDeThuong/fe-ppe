@@ -16,6 +16,7 @@ import { Checkbox, Input } from "@/components/ui/form";
 import { AuthContext } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/rbac";
 import { useCan } from "@/hooks/use-can";
+import { isAdminRole } from "@/lib/roles";
 import { toast } from "@/lib/toast";
 import { useLocale } from "@/providers/locale-provider";
 import type { ApiKeyItemDto, CreateApiKeyResponseDto } from "@/types";
@@ -50,8 +51,7 @@ export function ApiKeysTab({
   const { locale } = useLocale();
   const isVi = locale === "vi-VN";
   const authUser = useContext(AuthContext)?.user;
-  const isAdmin =
-    authUser?.role === "ADMIN" || authUser?.role === "SUPER_ADMIN";
+  const isAdmin = isAdminRole(authUser?.role);
   const userPermissions = useMemo(
     () => authUser?.permissions ?? [],
     [authUser?.permissions],

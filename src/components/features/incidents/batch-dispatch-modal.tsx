@@ -11,6 +11,7 @@ import { useSiteStaff } from "@/hooks/users/use-site-staff";
 import { userService } from "@/services/user.service";
 import { useEntityLookup } from "@/hooks/use-entity-lookup";
 import { useLocale } from "@/providers/locale-provider";
+import { isAdminRole, SYSTEM_ROLES } from "@/lib/roles";
 import { summarizeIncidentGroup } from "@/lib/incident-assignment-groups";
 import { formatViolationTypeLabel } from "@/lib/notification-display";
 import type { IncidentItem, UserResponseDto } from "@/types";
@@ -63,7 +64,8 @@ export function BatchDispatchModal({
     siteStaff.isLoading || (useLegacyDirectory && canReadUsers && usersQueryLoading);
   const allUsers: UserResponseDto[] = useMemo(() => {
     const isEligibleRole = (roleName: string) =>
-      !roleName.includes("ADMIN") &&
+      !isAdminRole(roleName) &&
+      !roleName.includes(SYSTEM_ROLES.ADMIN) &&
       (roleName.includes("SAFETY") ||
         roleName.includes("OFFICER") ||
         roleName.includes("MANAGER") ||
@@ -167,9 +169,9 @@ export function BatchDispatchModal({
 
     for (const u of allUsers) {
       const roleName = (u.role?.name || "").toUpperCase();
-      if (configuredContactOrder.has(u.id) && roleName !== "ADMIN") {
+      if (configuredContactOrder.has(u.id) && !isAdminRole(roleName)) {
         configuredList.push(u);
-      } else if (siteMemberIds.has(u.id) && roleName !== "ADMIN") {
+      } else if (siteMemberIds.has(u.id) && !isAdminRole(roleName)) {
         siteLinkedList.push(u);
       } else if (
         roleName === "SAFETY_OFFICER" ||

@@ -1,3 +1,4 @@
+import { isAdminRole, normalizeRoleName, SYSTEM_ROLES } from "./roles";
 import type { IncidentAssignmentItem, IncidentItem, NotificationSeverity } from "@/types";
 
 export const DISPATCH_SIGNAL_PREFIX = "[ĐIỀU PHỐI]";
@@ -29,9 +30,12 @@ export function classifyIncidentAlert(
   userRole?: string | null,
   currentUserId?: string | null,
 ): ClassifiedIncidentAlert {
-  const role = (userRole || "").toUpperCase();
-  const isOfficer = role === "SAFETY_OFFICER";
-  const isManagerOrAdmin = role === "SAFETY_MANAGER" || role === "ADMIN" || role === "MANAGER";
+  const role = normalizeRoleName(userRole);
+  const isOfficer = role === SYSTEM_ROLES.SAFETY_OFFICER;
+  const isManagerOrAdmin =
+    role === SYSTEM_ROLES.SAFETY_MANAGER ||
+    isAdminRole(role) ||
+    role === SYSTEM_ROLES.MANAGER;
 
   const payload =
     data && typeof data === "object" ? (data as Record<string, unknown>) : {};

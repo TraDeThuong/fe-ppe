@@ -165,9 +165,9 @@ describe("navigation helpers (activePrefix, maintenance bypass, MAINTENANCE_READ
     assert.ok(items.some((i) => i.route === "/maintenance"));
   });
 
-  it("checks isMaintenanceBypassed for ADMIN, SUPER_ADMIN, and MAINTENANCE_MANAGE", () => {
+  it("checks isMaintenanceBypassed for ADMIN and MAINTENANCE_MANAGE, rejecting legacy SUPER_ADMIN", () => {
     assert.equal(isMaintenanceBypassed({ role: "ADMIN", permissions: [] }), true);
-    assert.equal(isMaintenanceBypassed({ role: "SUPER_ADMIN", permissions: [] }), true);
+    assert.equal(isMaintenanceBypassed({ role: "SUPER_ADMIN", permissions: [] }), false);
     assert.equal(
       isMaintenanceBypassed({ role: "MANAGER", permissions: ["MAINTENANCE_MANAGE"] }),
       true,

@@ -1,5 +1,6 @@
 import axios from "axios";
 import { apiClient, LONG_REQUEST_TIMEOUT_MS } from "@/lib/axios";
+import { unwrapData, unwrapPaginated } from "@/lib/api-unwrap";
 import type {
   CleanupFilesPayload,
   CleanupFilesResponse,
@@ -13,28 +14,6 @@ import type {
   PaginationMeta,
   RequestMediaUploadUrlPayload,
 } from "@/types";
-
-function unwrapData<T>(res: any): T {
-  if (res && typeof res === "object") {
-    if ("data" in res && !("status" in res && "headers" in res)) {
-      return (res.data as T) ?? (res as T);
-    }
-  }
-  return res as T;
-}
-
-function unwrapPaginated<T>(res: any): { items: T[]; meta?: PaginationMeta } {
-  if (!res) return { items: [] };
-  if (Array.isArray(res)) return { items: res };
-  const raw = res as any;
-  const items = Array.isArray(raw.data)
-    ? raw.data
-    : Array.isArray(raw.items)
-      ? raw.items
-      : [];
-  const meta = raw.meta ?? raw.data?.meta;
-  return { items, meta };
-}
 
 /**
  * Service Quản lý Tệp tin & Media Storage (Media Service - Cổng 8890).

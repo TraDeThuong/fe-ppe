@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { resolveApiProxyBaseUrl } from "@/config/security";
+import { isAdminRole } from "@/lib/roles";
 
-const PRIVILEGED_ROLES = new Set(["ADMIN", "SUPER_ADMIN"]);
 const AUTH_TIMEOUT_MS = 1500;
 const AUTH_CACHE_TTL_MS = 30_000;
 const AUTH_CACHE_MAX = 200;
@@ -63,9 +64,11 @@ export type CallerAuthResult =
 const authCache = new Map<string, { result: CachedIdentity; expiresAt: number }>();
 
 function resolveIdentityBaseUrl(): string {
+  const apiProxyBase = resolveApiProxyBaseUrl();
   return (
     process.env.IDENTITY_INTERNAL_URL ||
     process.env.API_INTERNAL_BASE_URL ||
+    (apiProxyBase ? `${apiProxyBase}/api/v1` : undefined) ||
     process.env.NEXT_PUBLIC_API_BASE_URL ||
     "http://127.0.0.1:80/api/v1"
   ).replace(/\/+$/, "");
@@ -176,7 +179,7 @@ function hasRequiredPermissions(
   permissions: readonly string[],
   policy?: CallerAuthPolicy,
 ): boolean {
-  if (PRIVILEGED_ROLES.has(role)) return true;
+  if (isAdminRole(role)) return true;
   if (policy?.allPermissions?.length) {
     return policy.allPermissions.every((perm) => permissions.includes(perm));
   }

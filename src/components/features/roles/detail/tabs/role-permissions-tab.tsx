@@ -17,6 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useCan } from "@/hooks/use-can";
+import { isAdminRole as checkIsAdminRole } from "@/lib/roles";
 import { useLocale } from "@/providers/locale-provider";
 import { toast } from "@/lib/toast";
 import {
@@ -57,7 +58,7 @@ export function RolePermissionsTab({
   const isVietnamese = locale === "vi-VN";
   const can = useCan();
   const canAssign = can("ROLE_PERMISSION_ASSIGN");
-  const isAdminRole = role.name.toUpperCase() === "ADMIN";
+  const isAdminRole = checkIsAdminRole(role.name);
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | "GRANTED" | "UNGRANTED">(

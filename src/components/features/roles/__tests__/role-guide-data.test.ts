@@ -64,10 +64,10 @@ describe("role guide route capabilities", () => {
     assert.equal(getCapabilities(["WEBHOOK_MANAGE"]).get("/integrations"), "none");
   });
 
-  it("uses the same admin role names as the navigation guard", () => {
-    for (const name of ["ADMIN", "SUPER_ADMIN"]) {
+  it("uses the same normalized admin role as the navigation guard", () => {
+    for (const name of ["ADMIN", "admin"]) {
       assert.ok([...getCapabilities([], name).values()].every((level) => level === "full"));
     }
-    assert.equal(getCapabilities([], "admin").get("/reports"), "none");
+    assert.equal(getCapabilities([], "SUPER_ADMIN").get("/reports"), "none");
   });
 });

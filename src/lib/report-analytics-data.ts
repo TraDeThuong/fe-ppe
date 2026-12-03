@@ -3,6 +3,7 @@ import {
   resolveIncidentResponsibility,
   type ResponsiblePersonRef,
 } from "@/lib/incident-workflow";
+import { isAdminRole, normalizeRoleName, SYSTEM_ROLES } from "@/lib/roles";
 import type {
   IncidentItem,
   ReportGenerationDto,
@@ -314,7 +315,7 @@ export interface ReportAccessOptions {
 
 /**
  * Site-tenancy & report access check aligned with Backend Issue #4:
- * - ADMIN / SUPER_ADMIN can view/download all reports.
+ * - ADMIN can view/download all reports.
  * - Report creator (`generatedBy === currentUserId`) can view/download their own report.
  * - Users with `PPE_REPORTING_READ` (e.g. Viewer, Safety Manager) can view/download reports
  *   scoped to their assigned site(s) (`siteIds` / `siteId`).
@@ -748,14 +749,13 @@ export function computePersonnelPerformanceStats(
   if (allUsers.length > 0) {
     for (const u of allUsers) {
       if (u.deletedAt || u.isActive === false) continue;
-      const roleName = (u.role?.name || "USER").toUpperCase();
+      const roleName = normalizeRoleName(u.role?.name) || SYSTEM_ROLES.USER;
       const userSiteIds = Array.isArray(u.siteIds) ? u.siteIds : [];
       if (
         selectedSiteId &&
         userSiteIds.length > 0 &&
         !userSiteIds.includes(selectedSiteId) &&
-        roleName !== "ADMIN" &&
-        roleName !== "SUPER_ADMIN"
+        !isAdminRole(roleName)
       ) {
         continue;
       }
@@ -1221,7 +1221,7 @@ export function computeRoleSegmentedPersonnelStats(
       userId: params.id,
       name: params.name,
       email: params.email,
-      role: (params.role || "ADMIN").toUpperCase(),
+      role: normalizeRoleName(params.role) || SYSTEM_ROLES.ADMIN,
       siteNames,
       reviewAndCloseCount: 0,
       directResolveCount: 0,
@@ -1233,7 +1233,7 @@ export function computeRoleSegmentedPersonnelStats(
 
   for (const u of allUsers) {
     if (u.deletedAt || u.isActive === false) continue;
-    const roleName = (u.role?.name || "ADMIN").toUpperCase();
+    const roleName = normalizeRoleName(u.role?.name) || SYSTEM_ROLES.ADMIN;
     const userSiteIds = Array.isArray(u.siteIds) ? u.siteIds : [];
     const bucket = classifyPersonnelRoleBucket(roleName);
 
@@ -1241,8 +1241,7 @@ export function computeRoleSegmentedPersonnelStats(
       selectedSiteId &&
       userSiteIds.length > 0 &&
       !userSiteIds.includes(selectedSiteId) &&
-      roleName !== "ADMIN" &&
-      roleName !== "SUPER_ADMIN"
+      !isAdminRole(roleName)
     ) {
       continue;
     }
@@ -1319,10 +1318,10 @@ export function computeRoleSegmentedPersonnelStats(
       const actorRole =
         userRef?.role ||
         (roleByUserId.get(actorId) === "admin"
-          ? "ADMIN"
+          ? SYSTEM_ROLES.ADMIN
           : roleByUserId.get(actorId) === "officer"
-            ? "SAFETY_OFFICER"
-            : "SAFETY_MANAGER");
+            ? SYSTEM_ROLES.SAFETY_OFFICER
+            : SYSTEM_ROLES.SAFETY_MANAGER);
       const bucket = roleByUserId.get(actorId) || classifyPersonnelRoleBucket(actorRole);
       const diffHrs = getDiffHours(inc.detectedAt || inc.createdAt, entry.changedAt);
 

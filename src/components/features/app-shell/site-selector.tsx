@@ -7,6 +7,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useSite } from "@/contexts/SiteContext";
 import { useSitesCatalog } from "@/hooks/sites";
 import { useLocale } from "@/providers/locale-provider";
+import { isAdminRole } from "@/lib/roles";
 import type { SiteItem } from "@/types";
 
 export interface SiteSelectorProps {
@@ -24,9 +25,7 @@ export function SiteSelector({ variant = "default" }: SiteSelectorProps = {}) {
 
   // Fetch sites for selector
   const canReadSites = Boolean(
-    user?.role === "ADMIN" ||
-      user?.role === "SUPER_ADMIN" ||
-      user?.permissions.includes("PPE_SITE_READ"),
+    isAdminRole(user?.role) || user?.permissions.includes("PPE_SITE_READ"),
   );
   const { data: sitesData, isSuccess: sitesLoaded } = useSitesCatalog({
     enabled: canReadSites,

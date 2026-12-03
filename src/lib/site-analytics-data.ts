@@ -16,6 +16,7 @@ import {
   trueViolationCount,
 } from "@/lib/metrics/incident-metrics";
 import type { DashboardCollection, DashboardPeriod } from "@/types/dashboard.types";
+import { isAdminRole } from "./roles";
 import { addCalendarDays, dashboardPeriod, vietnamToday } from "./dashboard-data";
 import {
   clusterIncidentsByPerson,
@@ -88,7 +89,7 @@ export function canAccessSiteReport(
   siteId: string,
 ): boolean {
   return canExport && report.siteId === siteId && report.status === "COMPLETED" && !!user?.id &&
-    (user.role === "ADMIN" || (!!report.generatedBy && report.generatedBy === user.id));
+    (isAdminRole(user.role) || (!!report.generatedBy && report.generatedBy === user.id));
 }
 
 function bucketKey(day: string, groupBy: AnalyticsGroupBy): string {

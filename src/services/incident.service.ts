@@ -1,5 +1,6 @@
 import axios from "axios";
 import { apiClient, LONG_REQUEST_TIMEOUT_MS } from "@/lib/axios";
+import { unwrapArray, unwrapData, unwrapPaginated } from "@/lib/api-unwrap";
 import type { StatusCountsSupportedFilters } from "@/lib/incident-counts";
 import type {
   BatchAssignIncidentsResult,
@@ -38,45 +39,6 @@ export const FEEDBACK_EXPORT_PAGE_SIZE = 100;
 export const FEEDBACK_EXPORT_MAX_PAGES = 10;
 /** Trần số mẫu trong một tệp xuất; vượt trần thì tệp chỉ gồm các mẫu mới nhất. */
 export const FEEDBACK_EXPORT_MAX_SAMPLES = FEEDBACK_EXPORT_PAGE_SIZE * FEEDBACK_EXPORT_MAX_PAGES;
-
-interface ApiResponse<T> {
-  success: boolean;
-  message?: string;
-  data: T;
-  meta?: PaginationMeta;
-}
-
-function unwrapData<T>(res: any): T {
-  if (res && typeof res === "object") {
-    if ("data" in res && !("status" in res && "headers" in res)) {
-      return (res.data as T) ?? (res as T);
-    }
-  }
-  return res as T;
-}
-
-function unwrapArray<T>(res: any): T[] {
-  if (!res) return [];
-  if (Array.isArray(res)) return res;
-  if (typeof res === "object") {
-    if (Array.isArray(res.data)) return res.data;
-    if (Array.isArray(res.items)) return res.items;
-  }
-  return [];
-}
-
-function unwrapPaginated<T>(res: any): { items: T[]; meta?: PaginationMeta } {
-  if (!res) return { items: [] };
-  if (Array.isArray(res)) return { items: res };
-  const raw = res as any;
-  const items = Array.isArray(raw.data)
-    ? raw.data
-    : Array.isArray(raw.items)
-      ? raw.items
-      : [];
-  const meta = raw.meta ?? raw.data?.meta;
-  return { items, meta };
-}
 
 function serializeCameraIdsParam(
   cameraIds?: string[] | string,

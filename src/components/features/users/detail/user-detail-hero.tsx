@@ -24,6 +24,7 @@ import { PhoneReveal } from "@/components/ui/phone-reveal";
 import { useCan } from "@/hooks/use-can";
 import { useLocale } from "@/providers/locale-provider";
 import { useAuth } from "@/contexts/AuthContext";
+import { isAdminRole, SYSTEM_ROLES } from "@/lib/roles";
 import { toast } from "@/lib/toast";
 import type { UserResponseDto } from "@/types";
 
@@ -117,7 +118,7 @@ export function UserDetailHero({
   const isDeleted = Boolean(user.deletedAt);
   const isActive = user.isActive && !isDeleted && !isLocked;
 
-  const roleName = user.role?.name || "USER";
+  const roleName = user.role?.name || SYSTEM_ROLES.USER;
   const initials = (user.fullName || user.email || "U").charAt(0).toUpperCase();
 
   const handleCopyId = () => {
@@ -128,13 +129,14 @@ export function UserDetailHero({
   };
 
   const roleColors: Record<string, string> = {
-    ADMIN: "border-primary/40 bg-primary/10 text-primary",
-    SUPER_ADMIN: "border-primary/40 bg-primary/10 text-primary",
-    SAFETY_MANAGER: "border-accent/40 bg-accent/10 text-accent",
-    SAFETY_OFFICER: "border-accent/30 bg-accent/10 text-accent",
-    MANAGER: "border-accent/30 bg-accent/10 text-accent",
+    [SYSTEM_ROLES.ADMIN]: "border-primary/40 bg-primary/10 text-primary",
+    [SYSTEM_ROLES.SAFETY_MANAGER]: "border-accent/40 bg-accent/10 text-accent",
+    [SYSTEM_ROLES.SAFETY_OFFICER]: "border-accent/30 bg-accent/10 text-accent",
+    [SYSTEM_ROLES.MANAGER]: "border-accent/30 bg-accent/10 text-accent",
   };
-  const roleBadgeClass = roleColors[roleName] || "border-border/60 bg-muted/40 text-muted-foreground";
+  const roleBadgeClass = isAdminRole(roleName)
+    ? roleColors[SYSTEM_ROLES.ADMIN]
+    : roleColors[roleName] || "border-border/60 bg-muted/40 text-muted-foreground";
 
   return (
     <div className="space-y-4">

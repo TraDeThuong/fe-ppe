@@ -8,6 +8,7 @@ import { useRoles, useAssignUserRole } from "@/hooks/rbac";
 import { useCan } from "@/hooks/use-can";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLocale } from "@/providers/locale-provider";
+import { isAdminRole } from "@/lib/roles";
 import { toast } from "@/lib/toast";
 import type { UserResponseDto } from "@/types";
 
@@ -64,7 +65,7 @@ export function AssignUserRoleModal({ open, onOpenChange, user }: AssignUserRole
   };
 
   const selectedRole = roles.find((r) => r.id === selectedRoleId);
-  const isAssigningAdmin = selectedRole?.name === "ADMIN";
+  const isAssigningAdmin = isAdminRole(selectedRole?.name);
 
   return (
     <SculptedModal

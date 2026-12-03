@@ -17,6 +17,7 @@ import { useCreateUser } from "@/hooks/users";
 import { useRoles } from "@/hooks/rbac";
 import { useSitesCatalog } from "@/hooks/sites";
 import { useLocale } from "@/providers/locale-provider";
+import { isAdminRole } from "@/lib/roles";
 import { toast } from "@/lib/toast";
 
 export interface CreateUserModalProps {
@@ -153,7 +154,7 @@ export function CreateUserModal({ open, onOpenChange }: CreateUserModalProps) {
         fullName: fullName.trim() || undefined,
         phoneNumber: phoneNumber.trim() || undefined,
         siteIds:
-          selectedRoleName !== "ADMIN" && siteIds.length > 0 ? siteIds : undefined,
+          !isAdminRole(selectedRoleName) && siteIds.length > 0 ? siteIds : undefined,
         mustChangePassword,
       });
 
@@ -339,7 +340,7 @@ export function CreateUserModal({ open, onOpenChange }: CreateUserModalProps) {
         </FormField>
 
         {/* Chọn Công trường phụ trách (tùy chọn cho non-Admin) */}
-        {canReadSites && selectedRoleName !== "ADMIN" && (
+        {canReadSites && !isAdminRole(selectedRoleName) && (
           <div className="rounded-xl border border-border/50 bg-background p-3.5 shadow-[inset_1px_1px_2px_var(--shadow-dark),inset_-1px_-1px_2px_var(--shadow-light)] space-y-2">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">

@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useRoles } from "@/hooks/rbac";
 import { useCan } from "@/hooks/use-can";
+import { isAdminRole, SYSTEM_ROLES } from "@/lib/roles";
 import { toast } from "@/lib/toast";
 import { useLocale } from "@/providers/locale-provider";
 import type {
@@ -39,7 +40,13 @@ export interface MaintenanceControlPanelProps {
   onDraftChange?: (draft: Partial<MaintenanceConfig>) => void;
 }
 
-const DEFAULT_ROLES = ["ADMIN", "MANAGER", "SAFETY_MANAGER", "SAFETY_OFFICER", "USER"];
+const DEFAULT_ROLES = [
+  SYSTEM_ROLES.ADMIN,
+  SYSTEM_ROLES.MANAGER,
+  SYSTEM_ROLES.SAFETY_MANAGER,
+  SYSTEM_ROLES.SAFETY_OFFICER,
+  SYSTEM_ROLES.USER,
+];
 const MAX_TITLE_LENGTH = 200;
 const MAX_MESSAGE_LENGTH = 2000;
 
@@ -120,7 +127,7 @@ export function MaintenanceControlPanel({
   const [status, setStatus] = useState<MaintenanceModeStatus>("MAINTENANCE");
   const [startAt, setStartAt] = useState("");
   const [estimatedEndAt, setEstimatedEndAt] = useState("");
-  const [bypassRoles, setBypassRoles] = useState<string[]>(["ADMIN"]);
+  const [bypassRoles, setBypassRoles] = useState<string[]>([SYSTEM_ROLES.ADMIN]);
   const [bypassIpsStr, setBypassIpsStr] = useState("");
 
   // Dialog states
@@ -142,7 +149,7 @@ export function MaintenanceControlPanel({
             ? "READ_ONLY"
             : "MAINTENANCE",
       );
-      setBypassRoles(config.bypassRoles || ["ADMIN"]);
+      setBypassRoles(config.bypassRoles || [SYSTEM_ROLES.ADMIN]);
       setBypassIpsStr(config.bypassIps?.join(", ") || "");
 
       if (config.startAt) {
@@ -371,7 +378,7 @@ export function MaintenanceControlPanel({
   };
 
   const toggleRole = (role: string) => {
-    if (!canManage || role === "ADMIN") return; // Admin is permanently locked
+    if (!canManage || isAdminRole(role)) return; // Admin is permanently locked
     setBypassRoles((prev) =>
       prev.includes(role) ? prev.filter((r) => r !== role) : [...prev, role],
     );
@@ -780,7 +787,7 @@ export function MaintenanceControlPanel({
               <div className="flex flex-wrap gap-2">
                 {AVAILABLE_ROLES.map((role) => {
                   const isSelected = bypassRoles.includes(role);
-                  const isAdmin = role === "ADMIN";
+                  const isAdmin = isAdminRole(role);
 
                   return (
                     <button

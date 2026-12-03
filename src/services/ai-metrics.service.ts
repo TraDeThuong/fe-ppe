@@ -1,4 +1,5 @@
 import { apiClient } from "@/lib/axios";
+import { unwrapData, unwrapPaginated } from "@/lib/api-unwrap";
 import { collectCatalog } from "@/lib/table-utils";
 import type {
   AiModelDto,
@@ -11,47 +12,8 @@ import type {
   AiPerformanceStatDto,
   CreateAiModelDto,
   CreateAiModelVersionDto,
-  PaginationMeta,
   RecordAiPerformanceDto,
 } from "@/types";
-
-interface ApiResponse<T> {
-  success: boolean;
-  message?: string;
-  data: T;
-}
-
-function unwrapData<T>(res: any): T {
-  if (res && typeof res === "object") {
-    if ("data" in res && !("status" in res && "headers" in res)) {
-      return (res.data as T) ?? (res as T);
-    }
-  }
-  return res as T;
-}
-
-function unwrapArray<T>(res: any): T[] {
-  if (!res) return [];
-  if (Array.isArray(res)) return res;
-  if (typeof res === "object") {
-    if (Array.isArray(res.data)) return res.data;
-    if (Array.isArray(res.items)) return res.items;
-  }
-  return [];
-}
-
-function unwrapPaginated<T>(res: any): { items: T[]; meta?: PaginationMeta } {
-  if (!res) return { items: [] };
-  if (Array.isArray(res)) return { items: res };
-  const raw = res as any;
-  const items = Array.isArray(raw.data)
-    ? raw.data
-    : Array.isArray(raw.items)
-      ? raw.items
-      : [];
-  const meta = raw.meta ?? raw.data?.meta;
-  return { items, meta };
-}
 
 export const aiMetricsService = {
   /**

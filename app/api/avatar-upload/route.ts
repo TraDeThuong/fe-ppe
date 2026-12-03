@@ -1,4 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import {
+  ALLOWED_GATEWAY_STORAGE_PREFIXES,
+  extractHttpOrigin,
+  resolveApiProxyBaseUrl,
+} from "@/config/security";
 import { guardApiRequest } from "@/lib/server-api-auth";
 
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024; // 5MB
@@ -36,19 +41,21 @@ function isAllowedUploadUrl(rawUrl: string): boolean {
     process.env.MINIO_ENDPOINT,
     process.env.NEXT_PUBLIC_MINIO_PUBLIC_URL,
   ]
-    .filter((v): v is string => Boolean(v && v.trim()))
-    .map((v) => {
-      try {
-        return new URL(v).host.toLowerCase();
-      } catch {
-        return "";
-      }
-    })
-    .filter(Boolean);
+    .map((v) => extractHttpOrigin(v))
+    .filter((v): v is string => Boolean(v));
 
+  if (configuredOrigins.includes(parsed.origin.toLowerCase())) {
+    return true;
+  }
+
+  // Nếu MinIO đứng sau API Gateway (API_PROXY_URL), chỉ cho phép đúng prefix storage của Traefik
+  const apiProxyOrigin = extractHttpOrigin(resolveApiProxyBaseUrl());
   if (
-    (parsed.protocol === "https:" || parsed.protocol === "http:") &&
-    configuredOrigins.includes(parsed.host.toLowerCase())
+    apiProxyOrigin &&
+    parsed.origin.toLowerCase() === apiProxyOrigin.toLowerCase() &&
+    ALLOWED_GATEWAY_STORAGE_PREFIXES.some((prefix) =>
+      parsed.pathname.startsWith(prefix),
+    )
   ) {
     return true;
   }

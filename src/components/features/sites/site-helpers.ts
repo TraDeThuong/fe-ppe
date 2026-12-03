@@ -4,6 +4,7 @@ import {
   generateRandomToken,
   generateUniqueEntityCode,
 } from "@/lib/code-generator";
+import { isAdminRole, SYSTEM_ROLES } from "@/lib/roles";
 import { userService } from "@/services/user.service";
 import type { SiteContactOfficer, SiteItem, UserResponseDto } from "@/types";
 
@@ -82,7 +83,11 @@ export function groupUsersBySafetyRole(allUsers: readonly UserResponseDto[]) {
 
   for (const u of allUsers) {
     const roleName = (u.role?.name || "").toUpperCase();
-    if (roleName === "SAFETY_MANAGER" || roleName === "MANAGER" || roleName === "ADMIN") {
+    if (
+      roleName === SYSTEM_ROLES.SAFETY_MANAGER ||
+      roleName === SYSTEM_ROLES.MANAGER ||
+      isAdminRole(roleName)
+    ) {
       managers.push(u);
     } else if (roleName === "SAFETY_OFFICER" || roleName.includes("SAFETY") || roleName.includes("OFFICER")) {
       officers.push(u);
@@ -222,10 +227,7 @@ export function toDateInputValue(value?: string | null): string {
 /**
  * Checks whether a user role has global administrative privileges.
  */
-export function isAdminRole(role?: string | null): boolean {
-  const normalized = (role || "").trim().toUpperCase();
-  return normalized === "ADMIN" || normalized === "SUPER_ADMIN";
-}
+export { isAdminRole };
 
 /**
  * Determines whether the current user is permitted to synchronize officer `User.siteIds`

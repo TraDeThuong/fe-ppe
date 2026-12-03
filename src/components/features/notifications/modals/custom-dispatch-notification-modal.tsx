@@ -23,6 +23,7 @@ import {
 } from "@/hooks/notifications/use-notification-mutations";
 import { useUsers } from "@/hooks/users";
 import { ApiError } from "@/lib/axios";
+import { isAdminRole, normalizeRoleName, SYSTEM_ROLES } from "@/lib/roles";
 import { toast } from "@/lib/toast";
 import { PREDEFINED_SYSTEM_TEMPLATES } from "../notification-predefined-data";
 import type { SoundPreset } from "@/services/sound.service";
@@ -71,15 +72,18 @@ export function CustomDispatchNotificationModal({
     }
     if (targetScope === "SAFETY_OFFICERS") {
       return availableUsers.filter(
-        (u) => (u.role?.name || "").toUpperCase() === "SAFETY_OFFICER",
+        (u) => normalizeRoleName(u.role?.name) === SYSTEM_ROLES.SAFETY_OFFICER,
       );
     }
     if (targetScope === "MANAGERS") {
-      return availableUsers.filter((u) =>
-        ["SAFETY_MANAGER", "MANAGER", "ADMIN"].includes(
-          (u.role?.name || "").toUpperCase(),
-        ),
-      );
+      return availableUsers.filter((u) => {
+        const roleName = normalizeRoleName(u.role?.name);
+        return (
+          isAdminRole(roleName) ||
+          roleName === SYSTEM_ROLES.SAFETY_MANAGER ||
+          roleName === SYSTEM_ROLES.MANAGER
+        );
+      });
     }
     return [];
   }, [availableUsers, selectedUserIds, targetScope]);

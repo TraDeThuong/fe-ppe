@@ -22,6 +22,7 @@ import { useCan } from "@/hooks/use-can";
 import { useDebounce } from "@/hooks/use-debounce";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLocale } from "@/providers/locale-provider";
+import { isAdminRole, SYSTEM_ROLES } from "@/lib/roles";
 import { toast } from "@/lib/toast";
 import type { UserResponseDto } from "@/types";
 
@@ -459,7 +460,7 @@ export function UserTable({
         accessorKey: "roleId",
         header: isVietnamese ? "Vai trò" : "Role",
         cell: ({ row }) => {
-          const rName = row.original.role?.name || "USER";
+          const rName = row.original.role?.name || SYSTEM_ROLES.USER;
           const colorClass = getRoleBadgeStyle(rName).badgeClass;
           const siteCount = Array.isArray(row.original.siteIds) ? row.original.siteIds.length : 0;
 
@@ -471,7 +472,7 @@ export function UserTable({
                 <Shield size={11} className="shrink-0" />
                 {rName}
               </span>
-              {rName !== "ADMIN" && siteCount > 0 && (
+              {!isAdminRole(rName) && siteCount > 0 && (
                 <span className="text-[10px] text-muted-foreground flex items-center gap-1 font-medium">
                   <Building2 size={10} className="text-primary shrink-0" />
                   {siteCount} {isVietnamese ? "công trường" : "sites"}

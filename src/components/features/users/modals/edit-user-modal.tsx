@@ -9,6 +9,7 @@ import { useAssignUserSites, useUpdateUser, useUserDetail } from "@/hooks/users"
 import { useSitesCatalog } from "@/hooks/sites";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLocale } from "@/providers/locale-provider";
+import { isAdminRole } from "@/lib/roles";
 import type { UserResponseDto } from "@/types";
 
 export interface EditUserModalProps {
@@ -77,7 +78,7 @@ export function EditUserModal({ open, onOpenChange, user }: EditUserModalProps) 
       });
 
       // Đồng bộ phân công công trường qua useAssignUserSites (tự invalidate cache + toast lỗi chuẩn)
-      if (canManageSites && user.role?.name !== "ADMIN") {
+      if (canManageSites && !isAdminRole(user.role?.name)) {
         const hasChanged =
           effectiveInitialSiteIds.length !== assignedSiteIds.length ||
           assignedSiteIds.some((id) => !effectiveInitialSiteIds.includes(id));
@@ -212,7 +213,7 @@ export function EditUserModal({ open, onOpenChange, user }: EditUserModalProps) 
           )}
         </div>
         {/* Phân công công trường phụ trách */}
-        {canReadSites && canManageSites && user?.role?.name !== "ADMIN" && (
+        {canReadSites && canManageSites && !isAdminRole(user?.role?.name) && (
           <div className="rounded-xl border border-border/50 bg-background p-3.5 shadow-[inset_1px_1px_2px_var(--shadow-dark),inset_-1px_-1px_2px_var(--shadow-light)] space-y-2">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">

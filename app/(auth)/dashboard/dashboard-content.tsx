@@ -26,6 +26,7 @@ import {
   useDashboardPeriod,
 } from "@/hooks/dashboard/use-dashboard-data";
 import { dashboardIncidentHref } from "@/lib/dashboard-data";
+import { isAdminRole } from "@/lib/roles";
 import type { IncidentAggregationMode } from "@/lib/incident-cluster-engine";
 import { Button } from "@/components/ui/button";
 import {
@@ -173,7 +174,7 @@ export default function DashboardContent() {
 
   const permissions = user?.permissions ?? [];
   const authenticated = status === "authenticated" && !!user;
-  const isAdmin = user?.role === "ADMIN";
+  const isAdmin = isAdminRole(user?.role);
 
   const canViewReports =
     authenticated && (isAdmin || permissions.includes("PPE_REPORTING_READ"));

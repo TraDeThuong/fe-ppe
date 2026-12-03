@@ -5,10 +5,18 @@ import { PUT as putAvatarUpload } from "../../../app/api/avatar-upload/route";
 import { GET as getJobsIndex } from "../../../app/api/ai-test/jobs/route";
 import { GET as getJobsPath } from "../../../app/api/jobs/[...path]/route";
 import nextConfig from "../../../next.config";
+import {
+  buildApiProxyRewrites,
+  buildSecurityHeaders,
+  resolveApiProxyBaseUrl,
+} from "@/config/security";
 import { __resetApiAuthCache } from "../server-api-auth";
 
 const originalFetch = globalThis.fetch;
 const originalApiBase = process.env.NEXT_PUBLIC_API_BASE_URL;
+const originalApiProxy = process.env.API_PROXY_URL;
+const originalIdentityInternal = process.env.IDENTITY_INTERNAL_URL;
+const originalApiInternal = process.env.API_INTERNAL_BASE_URL;
 const originalMinio = process.env.MINIO_ENDPOINT;
 const originalSandbox = process.env.AI_SANDBOX_URL;
 
@@ -54,6 +62,12 @@ afterEach(() => {
   __resetApiAuthCache();
   if (originalApiBase === undefined) delete process.env.NEXT_PUBLIC_API_BASE_URL;
   else process.env.NEXT_PUBLIC_API_BASE_URL = originalApiBase;
+  if (originalApiProxy === undefined) delete process.env.API_PROXY_URL;
+  else process.env.API_PROXY_URL = originalApiProxy;
+  if (originalIdentityInternal === undefined) delete process.env.IDENTITY_INTERNAL_URL;
+  else process.env.IDENTITY_INTERNAL_URL = originalIdentityInternal;
+  if (originalApiInternal === undefined) delete process.env.API_INTERNAL_BASE_URL;
+  else process.env.API_INTERNAL_BASE_URL = originalApiInternal;
   if (originalMinio === undefined) delete process.env.MINIO_ENDPOINT;
   else process.env.MINIO_ENDPOINT = originalMinio;
   if (originalSandbox === undefined) delete process.env.AI_SANDBOX_URL;
@@ -195,13 +209,148 @@ describe("API security guards (avatar-upload, jobs routes, next.config rewrites)
     );
   });
 
-  it("exposes no raw AI Engine or Studio rewrites in next.config.ts", async () => {
+  it("exposes no raw AI Engine, Studio, or /api/docs rewrites in next.config.ts", async () => {
     const rewrites = await nextConfig.rewrites?.();
     const list = Array.isArray(rewrites) ? rewrites : [];
     for (const rule of list) {
       assert.equal(rule.source.startsWith("/api/ai-test"), false, rule.source);
       assert.equal(rule.source.startsWith("/api/live"), false, rule.source);
       assert.equal(rule.source.startsWith("/api/jobs"), false, rule.source);
+      assert.equal(rule.source.startsWith("/api/docs"), false, rule.source);
     }
+  });
+
+  it("normalizes API_PROXY_URL rewrites and excludes unsafe or empty values", () => {
+    assert.equal(
+      resolveApiProxyBaseUrl({ API_PROXY_URL: "https://smart-ppe-api.eastasia.cloudapp.azure.com/" }),
+      "https://smart-ppe-api.eastasia.cloudapp.azure.com",
+    );
+    assert.equal(
+      resolveApiProxyBaseUrl({ API_PROXY_URL: "https://smart-ppe-api.eastasia.cloudapp.azure.com/api/v1/" }),
+      "https://smart-ppe-api.eastasia.cloudapp.azure.com",
+    );
+    assert.equal(resolveApiProxyBaseUrl({ API_PROXY_URL: "javascript:alert(1)" }), null);
+    assert.equal(resolveApiProxyBaseUrl({ API_PROXY_URL: "https://user:pass@example.com" }), null);
+    assert.deepEqual(buildApiProxyRewrites({ API_PROXY_URL: "" }), []);
+
+    const rewrites = buildApiProxyRewrites({
+      API_PROXY_URL: "https://smart-ppe-api.eastasia.cloudapp.azure.com/",
+    });
+    assert.deepEqual(
+      rewrites.map((r) => [r.source, r.destination]),
+      [
+        ["/api/v1/:path*", "https://smart-ppe-api.eastasia.cloudapp.azure.com/api/v1/:path*"],
+        ["/.well-known/:path*", "https://smart-ppe-api.eastasia.cloudapp.azure.com/.well-known/:path*"],
+        ["/ppe-evidences/:path*", "https://smart-ppe-api.eastasia.cloudapp.azure.com/ppe-evidences/:path*"],
+        ["/smart-ppe-evidence/:path*", "https://smart-ppe-api.eastasia.cloudapp.azure.com/smart-ppe-evidence/:path*"],
+      ],
+    );
+  });
+
+  it("hardens security headers and CSP with configured API origins and without secret leakage", async () => {
+    const devHeaders = buildSecurityHeaders({
+      NODE_ENV: "development",
+      NEXT_PUBLIC_API_BASE_URL: "http://localhost:80/api/v1",
+    });
+    const devMap = new Map(devHeaders.map((h) => [h.key, h.value]));
+    assert.equal(devMap.get("X-Content-Type-Options"), "nosniff");
+    assert.equal(devMap.get("X-Frame-Options"), "SAMEORIGIN");
+    assert.equal(devMap.get("Referrer-Policy"), "strict-origin-when-cross-origin");
+    assert.equal(
+      devMap.get("Permissions-Policy"),
+      "camera=(), microphone=(), geolocation=(), payment=()",
+    );
+    assert.equal(devMap.has("Strict-Transport-Security"), false);
+
+    const prodHeaders = buildSecurityHeaders({
+      NODE_ENV: "production",
+      API_PROXY_URL: "https://smart-ppe-api.eastasia.cloudapp.azure.com",
+      NEXT_PUBLIC_API_BASE_URL: "https://fe-ppe.vercel.app/api/v1",
+      NEXT_PUBLIC_STREAM_BASE_URL: "https://stream.ppe.example/api/v1",
+    });
+    const prodMap = new Map(prodHeaders.map((h) => [h.key, h.value]));
+    assert.equal(
+      prodMap.get("Strict-Transport-Security"),
+      "max-age=31536000; includeSubDomains",
+    );
+    const csp = prodMap.get("Content-Security-Policy") ?? "";
+    assert.match(csp, /frame-ancestors 'self'/);
+    assert.match(csp, /base-uri 'self'/);
+    assert.match(csp, /form-action 'self'/);
+    assert.match(csp, /https:\/\/challenges\.cloudflare\.com/);
+    assert.match(csp, /https:\/\/smart-ppe-api\.eastasia\.cloudapp\.azure\.com/);
+    assert.match(csp, /https:\/\/stream\.ppe\.example/);
+    assert.match(csp, /upgrade-insecure-requests/);
+    assert.equal(csp.includes("'unsafe-eval'"), false);
+
+    const nextHeaders = await nextConfig.headers?.();
+    assert.ok(Array.isArray(nextHeaders) && nextHeaders.length > 0);
+    for (const rule of nextHeaders) {
+      for (const h of rule.headers) {
+        assert.equal(h.key.toLowerCase().includes("gateway-secret"), false);
+      }
+    }
+  });
+
+  it("prefers API_PROXY_URL over NEXT_PUBLIC_API_BASE_URL in server-api-auth when internal URLs are unset", async () => {
+    const calledUrls: string[] = [];
+    globalThis.fetch = (async (url) => {
+      calledUrls.push(String(url));
+      return json({
+        success: true,
+        data: { id: "u1", role: "WORKER", permissions: [], isActive: true },
+      });
+    }) as typeof fetch;
+
+    process.env.NEXT_PUBLIC_API_BASE_URL = "https://fe-ppe.vercel.app/api/v1";
+    process.env.API_PROXY_URL = "https://smart-ppe-api.eastasia.cloudapp.azure.com";
+    delete process.env.IDENTITY_INTERNAL_URL;
+    delete process.env.API_INTERNAL_BASE_URL;
+    __resetApiAuthCache();
+
+    const res = await getJobsIndex(
+      new NextRequest("https://fe-ppe.vercel.app/api/ai-test/jobs", {
+        headers: { cookie: "accessToken=proxy-token" },
+      }),
+    );
+    assert.equal(res.status, 403);
+    assert.deepEqual(calledUrls, [
+      "https://smart-ppe-api.eastasia.cloudapp.azure.com/api/v1/auth/me",
+    ]);
+  });
+
+  it("allows gateway storage prefixes on API_PROXY_URL in /api/avatar-upload while rejecting API endpoints", async () => {
+    process.env.API_PROXY_URL = "https://smart-ppe-api.eastasia.cloudapp.azure.com";
+    delete process.env.MINIO_ENDPOINT;
+
+    const storageReq = new NextRequest("https://fe-ppe.vercel.app/api/avatar-upload", {
+      method: "PUT",
+      headers: {
+        cookie: "accessToken=valid-user",
+        origin: "https://fe-ppe.vercel.app",
+        "sec-fetch-site": "same-origin",
+        "x-upload-url":
+          "https://smart-ppe-api.eastasia.cloudapp.azure.com/ppe-evidences/avatars/u1.png?X-Amz-Signature=abc",
+        "content-type": "image/png",
+      },
+      body: "pngbytes",
+    });
+    assert.equal((await putAvatarUpload(storageReq)).status, 200);
+    assert.equal(uploadFetchCalls, 1);
+
+    const apiTargetReq = new NextRequest("https://fe-ppe.vercel.app/api/avatar-upload", {
+      method: "PUT",
+      headers: {
+        cookie: "accessToken=valid-user",
+        origin: "https://fe-ppe.vercel.app",
+        "sec-fetch-site": "same-origin",
+        "x-upload-url":
+          "https://smart-ppe-api.eastasia.cloudapp.azure.com/api/v1/users/me",
+        "content-type": "image/png",
+      },
+      body: "pngbytes",
+    });
+    assert.equal((await putAvatarUpload(apiTargetReq)).status, 400);
+    assert.equal(uploadFetchCalls, 1);
   });
 });

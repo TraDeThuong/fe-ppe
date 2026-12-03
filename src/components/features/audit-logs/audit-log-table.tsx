@@ -5,6 +5,7 @@ import type { TableProps } from "@/components/ui/table";
 import { ChevronRight, Clock, Globe, XCircle } from "lucide-react";
 import type { AuditLogItem, PaginationMeta } from "@/types";
 import { useLocale } from "@/providers/locale-provider";
+import { isAdminRole as checkIsAdminRole } from "@/lib/roles";
 
 import { AuditActionBadge } from "./audit-action-badge";
 import { diagnoseAuditFailure } from "./audit-error-diagnosis";
@@ -82,7 +83,7 @@ export function AuditLogTable({
             const primaryLabel =
               fullName || email || (isVietnamese ? "Hệ thống tự động" : "Automated System");
 
-            const isAdminRole = role?.toUpperCase() === "ADMIN";
+            const isAdminRole = checkIsAdminRole(role);
 
             return (
               <div className="min-w-0 max-w-[240px] space-y-1">

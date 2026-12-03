@@ -12,6 +12,7 @@ import { userKeys } from "@/hooks/users/user.query-keys";
 import { userService } from "@/services/user.service";
 import { useSiteStaff } from "@/hooks/users/use-site-staff";
 import { useEntityLookup } from "@/hooks/use-entity-lookup";
+import { isAdminRole, normalizeRoleName, SYSTEM_ROLES } from "@/lib/roles";
 import type { CreateAssignmentPayload, IncidentItem, UserResponseDto } from "@/types";
 
 export interface AssignIncidentModalProps {
@@ -80,13 +81,14 @@ export function AssignIncidentModal({
   // Chỉ cán bộ an toàn của công trường: bỏ tài khoản role USER / ADMIN và người không gắn công trường này.
   const { siteOfficers, safetyOfficers, generalOfficers } = useMemo(() => {
     const isEligibleRole = (roleName: string) =>
-      !roleName.includes("ADMIN") &&
+      !isAdminRole(roleName) &&
+      !roleName.includes(SYSTEM_ROLES.ADMIN) &&
       (roleName.includes("SAFETY") ||
         roleName.includes("OFFICER") ||
         roleName.includes("MANAGER") ||
         roleName.includes("SUPERVISOR"));
     const officerFirst = (u: UserResponseDto) =>
-      (u.role?.name || "").toUpperCase() === "SAFETY_OFFICER" ? 0 : 1;
+      normalizeRoleName(u.role?.name) === SYSTEM_ROLES.SAFETY_OFFICER ? 0 : 1;
 
     const siteAssigned = allUsers
       .filter((u) => u.isActive !== false)

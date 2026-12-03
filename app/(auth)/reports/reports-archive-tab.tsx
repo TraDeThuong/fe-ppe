@@ -12,6 +12,7 @@ import { useReportArchiveCounts, useReportHistory } from "@/hooks/reporting/use-
 import { useReportTemplates } from "@/hooks/reporting/use-report-templates";
 import { useCan } from "@/hooks/use-can";
 import { canAccessGeneratedReport } from "@/lib/report-analytics-data";
+import { isAdminRole } from "@/lib/roles";
 import {
   countReportTemplates,
   resolveReportTypeFilter,
@@ -161,7 +162,7 @@ export function useReportsArchive({
     refetchArchiveCounts,
   ]);
 
-  const isAdminUser = user?.role === "ADMIN" || user?.role === "SUPER_ADMIN";
+  const isAdminUser = isAdminRole(user?.role);
   const userSiteIds = useMemo(() => {
     const explicit = [
       ...(Array.isArray(user?.siteIds) ? user.siteIds : []),

@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { QueryClient } from "@tanstack/react-query";
 import { env } from "@/config/env";
+import { resolveApiProxyBaseUrl } from "@/config/security";
 import type { PaginationMeta } from "@/types";
 
 export function createServerQueryClient(): QueryClient {
@@ -42,10 +43,13 @@ function buildServerUrl(
   path: string,
   params?: Record<string, string | number | boolean | undefined>,
 ): string {
-  const baseUrl = (process.env.SERVER_API_BASE_URL || env.apiBaseUrl).replace(
-    /\/+$/,
-    "",
-  );
+  const apiProxyBase = resolveApiProxyBaseUrl();
+  const baseUrl = (
+    process.env.SERVER_API_BASE_URL ||
+    process.env.API_INTERNAL_BASE_URL ||
+    (apiProxyBase ? `${apiProxyBase}/api/v1` : undefined) ||
+    env.apiBaseUrl
+  ).replace(/\/+$/, "");
   const normalizedPath =
     baseUrl.endsWith("/api/v1") && path.startsWith("/api/v1")
       ? path.replace(/^\/api\/v1/, "") || "/"
