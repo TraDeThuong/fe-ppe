@@ -9,14 +9,18 @@ import { RefreshButton } from "@/components/ui/refresh-action";
 import { useLocale } from "@/providers/locale-provider";
 import { useAuth } from "@/contexts/AuthContext";
 import { canAccessAiSandbox } from "@/config/navigation";
-import { resolveAiPerformance } from "@/lib/ai-performance";
+import {
+  computeAlertQualitySummary,
+  resolveAiPerformance,
+  resolveCameraAiHealth,
+} from "@/lib/ai-performance";
 import { useCan } from "@/hooks/use-can";
 import {
   AiMetricsKpiSummary,
   ActiveModelBanner,
   AiMetricsToolbar,
-  PerClassMetricsCard,
-  ConfusionMatrixHeatmap,
+  AlertQualityCard,
+  CameraAiHealthCard,
   LatencyChartCard,
   ModelGovernanceTable,
   DeployModelDialog,
@@ -32,24 +36,29 @@ import {
   useAiPerformance,
   useActiveModelVersion,
   useAiModels,
+  useCameraRankings,
   useCameras,
   useCreateAiModel,
   useCreateAiModelVersion,
   useDeployModelVersion,
   useRecordAiPerformance,
+  useReportSummary,
+  useViolationDistribution,
 } from "@/hooks";
 import type { AiModelVersionDto, AiPerformanceFilter } from "@/types";
 
 const STAT_TO_URL: Record<AiMetricStatKey, string> = {
-  map50: "map50",
+  accuracy: "accuracy",
+  map50: "accuracy",
   latency: "latency",
   fps: "fps",
   samples: "samples",
 };
 
 const URL_TO_STAT: Record<string, AiMetricStatKey> = {
-  map50: "map50",
-  map: "map50",
+  accuracy: "accuracy",
+  map50: "accuracy",
+  map: "accuracy",
   latency: "latency",
   fps: "fps",
   samples: "samples",
@@ -100,6 +109,7 @@ export default function AiMetricsContent() {
   const can = useCan();
   const authenticated = status === "authenticated";
   const canReadMetrics = authenticated && can("PPE_AI_METRICS_READ");
+  const canReadReporting = canReadMetrics && can("PPE_REPORTING_READ");
   const canReadModels = canReadMetrics && can("PPE_MODEL_READ");
   const canReadCameras = canReadMetrics && can("PPE_CAMERA_READ");
   const canManageModels = canReadMetrics && can("PPE_MODEL_MANAGE");
@@ -109,7 +119,6 @@ export default function AiMetricsContent() {
   const [selectedModelId, setSelectedModelId] = useState("");
   const [selectedCameraId, setSelectedCameraId] = useState("");
   const [period, setPeriod] = useState("all");
-  const [selectedClass, setSelectedClass] = useState<string | null>(null);
 
   const dateRange = useMemo(() => {
     if (period === "all") {
@@ -154,6 +163,30 @@ export default function AiMetricsContent() {
     isRefetching: isPerfRefetching,
   } = useAiPerformance(filter, canReadMetrics);
 
+  const allCamerasPerfQuery = useAiPerformance(
+    { startDate: dateRange.startDate, endDate: dateRange.endDate },
+    canReadMetrics && Boolean(filter.cameraId),
+  );
+
+  const reportDateParams = useMemo(
+    () => ({
+      startDate: dateRange.startDate,
+      endDate: dateRange.endDate,
+    }),
+    [dateRange.startDate, dateRange.endDate],
+  );
+
+  const reportSummaryQuery = useReportSummary(reportDateParams, {
+    enabled: canReadReporting,
+  });
+  const violationDistQuery = useViolationDistribution(reportDateParams, {
+    enabled: canReadReporting,
+  });
+  const cameraRankingsQuery = useCameraRankings(
+    { ...reportDateParams, limit: 50 },
+    { enabled: canReadReporting },
+  );
+
   const {
     data: activeVersionData,
     isError: isActiveError,
@@ -183,6 +216,48 @@ export default function AiMetricsContent() {
     [canReadMetrics, performanceResponse, modelId, models, activeVersion],
   );
 
+  const alertQuality = useMemo(
+    () =>
+      canReadReporting
+        ? computeAlertQualitySummary(
+            reportSummaryQuery.data,
+            cameraRankingsQuery.data,
+            filter.cameraId,
+          )
+        : null,
+    [
+      canReadReporting,
+      reportSummaryQuery.data,
+      cameraRankingsQuery.data,
+      filter.cameraId,
+    ],
+  );
+
+  const allCameraPerfSource = filter.cameraId
+    ? (allCamerasPerfQuery.data ?? performanceResponse)
+    : performanceResponse;
+
+  const cameraHealthItems = useMemo(
+    () =>
+      resolveCameraAiHealth(
+        allCameraPerfSource,
+        cameras,
+        canReadReporting ? (cameraRankingsQuery.data ?? []) : [],
+        { modelId },
+        models,
+        activeVersion,
+      ),
+    [
+      allCameraPerfSource,
+      cameras,
+      canReadReporting,
+      cameraRankingsQuery.data,
+      modelId,
+      models,
+      activeVersion,
+    ],
+  );
+
   // Mutations
   const deployMutation = useDeployModelVersion();
   const createModelMutation = useCreateAiModel();
@@ -206,12 +281,24 @@ export default function AiMetricsContent() {
 
   const handleRefreshAll = () => Promise.all([
     ...(canReadMetrics ? [refetchPerf()] : []),
+    ...(canReadMetrics && Boolean(filter.cameraId) ? [allCamerasPerfQuery.refetch()] : []),
+    ...(canReadReporting
+      ? [
+          reportSummaryQuery.refetch(),
+          violationDistQuery.refetch(),
+          cameraRankingsQuery.refetch(),
+        ]
+      : []),
     ...(canReadCameras ? [camerasQuery.refetch()] : []),
     ...(canReadModels ? [refetchActive(), refetchModels()] : []),
   ]);
 
   const isRefetching =
-    (canReadMetrics && isPerfRefetching) ||
+    (canReadMetrics && (isPerfRefetching || allCamerasPerfQuery.isRefetching)) ||
+    (canReadReporting &&
+      (reportSummaryQuery.isFetching ||
+        violationDistQuery.isFetching ||
+        cameraRankingsQuery.isFetching)) ||
     (canReadCameras && camerasQuery.isFetching) ||
     (canReadModels && (isActiveFetching || isModelsFetching));
 
@@ -381,7 +468,8 @@ export default function AiMetricsContent() {
           {/* Bento Console KPI Summary với hiệu ứng sunken và Panel giải thích chi tiết */}
           <AiMetricsKpiSummary
             performance={performance}
-            loading={isPerfLoading}
+            alertQuality={alertQuality}
+            loading={isPerfLoading || (canReadReporting && reportSummaryQuery.isLoading)}
             selectedStat={selectedStat}
             onSelectStat={handleSelectStat}
             onNavigateToGovernance={() => handleTabChange("governance")}
@@ -392,10 +480,7 @@ export default function AiMetricsContent() {
             models={models}
             selectedModelId={filter.modelId ?? ""}
             canReadModels={canReadModels}
-            onModelChange={(nextModelId) => {
-              setSelectedModelId(nextModelId);
-              setSelectedClass(null);
-            }}
+            onModelChange={setSelectedModelId}
             cameras={cameras}
             selectedCameraId={filter.cameraId ?? ""}
             canReadCameras={canReadCameras}
@@ -404,26 +489,36 @@ export default function AiMetricsContent() {
             onPeriodChange={setPeriod}
           />
 
-          {/* 2-Column: Per-Class Breakdown (Left) & Confusion Matrix Heatmap (Right) */}
+          {/* 2-Column: Production Alert Quality (Left) & Per-Camera AI Health (Right) */}
           <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2 items-stretch">
-            <div id="per-class-breakdown" className="scroll-mt-20 h-full">
-              <PerClassMetricsCard
-                metrics={performance?.perClassMetrics}
+            <div id="alert-quality" className="scroll-mt-20 h-full">
+              <AlertQualityCard
+                alertQuality={alertQuality}
+                violationStats={canReadReporting ? (violationDistQuery.data ?? []) : []}
+                trainingMap50={performance?.mAP50}
+                canReadReporting={canReadReporting}
                 canTestModel={canTestModel}
-                loading={isPerfLoading}
-                selectedClass={selectedClass}
-                onSelectClass={setSelectedClass}
-                onOpenGuide={() => setGuideKey("per-class")}
+                loading={
+                  canReadReporting &&
+                  (reportSummaryQuery.isLoading ||
+                    violationDistQuery.isLoading ||
+                    cameraRankingsQuery.isLoading)
+                }
+                onOpenGuide={() => setGuideKey("alert-quality")}
               />
             </div>
 
-            <div id="confusion-matrix" className="scroll-mt-20 h-full">
-              <ConfusionMatrixHeatmap
-                confusionMatrix={performance?.confusionMatrix}
-                loading={isPerfLoading}
-                selectedClass={selectedClass}
-                onSelectClass={setSelectedClass}
-                onOpenGuide={() => setGuideKey("confusion-matrix")}
+            <div id="camera-health" className="scroll-mt-20 h-full">
+              <CameraAiHealthCard
+                items={cameraHealthItems}
+                selectedCameraId={filter.cameraId ?? ""}
+                onSelectCamera={canReadCameras ? setSelectedCameraId : undefined}
+                loading={
+                  isPerfLoading ||
+                  (Boolean(filter.cameraId) && allCamerasPerfQuery.isLoading) ||
+                  (canReadCameras && camerasQuery.isLoading)
+                }
+                onOpenGuide={() => setGuideKey("camera-health")}
               />
             </div>
           </div>

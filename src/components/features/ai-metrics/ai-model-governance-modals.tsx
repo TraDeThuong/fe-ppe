@@ -370,10 +370,10 @@ export function CreateModelVersionModal({
   const [modelPath, setModelPath] = useState("models/best.pt");
   const [framework, setFramework] = useState("PyTorch");
   const [inputSize, setInputSize] = useState("640x640");
-  const [mAP50, setMAP50] = useState("0.88");
-  const [precision, setPrecision] = useState("0.86");
-  const [recall, setRecall] = useState("0.84");
-  const [latencyMs, setLatencyMs] = useState("18");
+  const [mAP50, setMAP50] = useState("");
+  const [precision, setPrecision] = useState("");
+  const [recall, setRecall] = useState("");
+  const [latencyMs, setLatencyMs] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
 
   const selectedModel = useMemo(
@@ -394,10 +394,10 @@ export function CreateModelVersionModal({
       setModelPath("models/best.pt");
       setFramework("PyTorch");
       setInputSize("640x640");
-      setMAP50("0.88");
-      setPrecision("0.86");
-      setRecall("0.84");
-      setLatencyMs("18");
+      setMAP50("");
+      setPrecision("");
+      setRecall("");
+      setLatencyMs("");
       setFormError(null);
     }
     wasOpenRef.current = open;
@@ -472,18 +472,19 @@ export function CreateModelVersionModal({
     }
 
     setFormError(null);
+    const optionalMetrics = {
+      ...(parseOptionalMetric(mAP50) !== undefined ? { mAP50: parseOptionalMetric(mAP50) } : {}),
+      ...(parseOptionalMetric(precision) !== undefined ? { precision: parseOptionalMetric(precision) } : {}),
+      ...(parseOptionalMetric(recall) !== undefined ? { recall: parseOptionalMetric(recall) } : {}),
+      ...(parseOptionalMetric(latencyMs) !== undefined ? { latencyMs: parseOptionalMetric(latencyMs) } : {}),
+    };
     try {
       await onSubmit(targetId, {
         version: normalizedVersion,
         modelPath: trimmedPath,
         framework: framework.trim() || "PyTorch",
         inputSize: trimmedInputSize,
-        metrics: {
-          mAP50: parseOptionalMetric(mAP50),
-          precision: parseOptionalMetric(precision),
-          recall: parseOptionalMetric(recall),
-          latencyMs: parseOptionalMetric(latencyMs),
-        },
+        ...(Object.keys(optionalMetrics).length > 0 ? { metrics: optionalMetrics } : {}),
       });
       onOpenChange(false);
     } catch {
@@ -579,49 +580,60 @@ export function CreateModelVersionModal({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 rounded-2xl p-3 shadow-nm-inset sm:grid-cols-4">
-          <div className="space-y-1">
-            <label className="text-[11px] font-bold text-muted-foreground">mAP@50</label>
-            <Input
-              type="number"
-              step="0.001"
-              min={0}
-              max={1}
-              value={mAP50}
-              onChange={(e) => setMAP50(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1">
-            <label className="text-[11px] font-bold text-muted-foreground">Precision</label>
-            <Input
-              type="number"
-              step="0.001"
-              min={0}
-              max={1}
-              value={precision}
-              onChange={(e) => setPrecision(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1">
-            <label className="text-[11px] font-bold text-muted-foreground">Recall</label>
-            <Input
-              type="number"
-              step="0.001"
-              min={0}
-              max={1}
-              value={recall}
-              onChange={(e) => setRecall(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1">
-            <label className="text-[11px] font-bold text-muted-foreground">Latency (ms)</label>
-            <Input
-              type="number"
-              step="0.1"
-              min={0.1}
-              value={latencyMs}
-              onChange={(e) => setLatencyMs(e.target.value)}
-            />
+        <div className="space-y-2 rounded-2xl p-3 shadow-nm-inset">
+          <p className="text-[11px] font-bold text-muted-foreground">
+            {isVi
+              ? "Thông số validation lúc train (tùy chọn — bỏ trống nếu chỉ có file .pt)"
+              : "Training validation metrics (optional — leave blank if you only have a .pt file)"}
+          </p>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold text-muted-foreground">mAP@50</label>
+              <Input
+                type="number"
+                step="0.001"
+                min={0}
+                max={1}
+                placeholder="0.93"
+                value={mAP50}
+                onChange={(e) => setMAP50(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold text-muted-foreground">Precision</label>
+              <Input
+                type="number"
+                step="0.001"
+                min={0}
+                max={1}
+                placeholder="0.93"
+                value={precision}
+                onChange={(e) => setPrecision(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold text-muted-foreground">Recall</label>
+              <Input
+                type="number"
+                step="0.001"
+                min={0}
+                max={1}
+                placeholder="0.88"
+                value={recall}
+                onChange={(e) => setRecall(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold text-muted-foreground">Latency (ms)</label>
+              <Input
+                type="number"
+                step="0.1"
+                min={0.1}
+                placeholder="18"
+                value={latencyMs}
+                onChange={(e) => setLatencyMs(e.target.value)}
+              />
+            </div>
           </div>
         </div>
 
@@ -781,7 +793,7 @@ export function RecordAiBenchmarkModal({
         {!isCamerasLoading && cameras.length === 0 && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-300"
+            className="flex items-start gap-2 rounded-xl border border-accent/30 bg-accent/10 p-3 text-xs text-accent"
           >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>

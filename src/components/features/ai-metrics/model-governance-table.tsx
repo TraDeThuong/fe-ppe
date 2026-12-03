@@ -54,21 +54,21 @@ export function ModelGovernanceTable({
       case "DEPLOYED":
       case "ACTIVE":
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary/15 text-primary border border-primary/25">
             <CheckCircle2 className="h-3 w-3" />
             {t("aiMetrics.governance.activeBadge")}
           </span>
         );
       case "STAGING":
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/20">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-accent/15 text-accent border border-accent/25">
             {t("aiMetrics.governance.stagingBadge")}
           </span>
         );
       case "DEVELOPMENT":
       case "CANDIDATE":
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-accent/10 text-accent border border-accent/20">
             {t("aiMetrics.governance.candidateBadge")}
           </span>
         );
@@ -244,7 +244,7 @@ export function ModelGovernanceTable({
                     size="sm"
                     variant="primary"
                     onClick={() => onDeploy(v.modelId, v)}
-                    className="gap-1.5 text-xs bg-indigo-600 hover:bg-indigo-700 text-white"
+                    className="gap-1.5 text-xs"
                   >
                     <Rocket className="h-3.5 w-3.5" />
                     <span>{t("aiMetrics.governance.deployBtn")}</span>

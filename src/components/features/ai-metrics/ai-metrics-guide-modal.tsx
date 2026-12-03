@@ -5,12 +5,14 @@ import {
   Activity,
   AlertTriangle,
   BarChart3,
+  Camera,
   CheckCircle2,
   Cpu,
   Grid,
   HelpCircle,
   Layers,
   Lightbulb,
+  ShieldCheck,
   Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -20,6 +22,8 @@ import type { AiModelVersionDto } from "@/types";
 
 export type AiCardGuideKey =
   | "active-model"
+  | "alert-quality"
+  | "camera-health"
   | "per-class"
   | "confusion-matrix"
   | "latency-chart"
@@ -113,6 +117,86 @@ export function buildGuideContent(
         watchOut: isVi ? "Trạng thái chạy trên camera cần xác nhận riêng từ AI Engine." : "Camera runtime status requires a separate confirmation from the AI Engine.",
       };
 
+    case "alert-quality":
+      return {
+        icon: ShieldCheck,
+        title: isVi
+          ? "Chất lượng Cảnh báo AI Thực tế"
+          : "Production Alert Quality",
+        subtitle: isVi
+          ? "Đo độ chuẩn của AI ngay tại công trường qua kết quả thẩm duyệt"
+          : "Live precision measured from human-reviewed site alerts",
+        simpleSummary: isVi
+          ? "Vì file trọng số .pt lúc chạy thật không tự biết mình đoán đúng hay sai, hệ thống dùng chính phản hồi xác nhận (Vi phạm thật) hoặc bác bỏ (Báo động giả) của Cán bộ An toàn để đo độ tin cậy thực tế."
+          : "Because runtime .pt weights have no ground truth, this card uses Safety Officer confirmations and false-alarm dismissals to measure true field reliability.",
+        howToRead: [
+          {
+            term: isVi ? "Vi phạm thật / Báo động giả" : "Confirmed / False Alarm",
+            meaning: isVi
+              ? "Số sự cố AI bắn lên được xác nhận đúng quy chuẩn so với số ca bị bác bỏ do AI nhìn nhầm."
+              : "AI-detected incidents verified as real violations versus dismissed false positives.",
+          },
+          {
+            term: isVi ? "Độ chuẩn cảnh báo (%)" : "Alert Precision (%)",
+            meaning: isVi
+              ? "Bằng 100% trừ đi Tỷ lệ báo động giả. Càng gần 100% nghĩa là AI ít làm phiền nhân sự bởi cảnh báo ảo."
+              : "Equals 100% minus False Alarm Rate. Higher values mean fewer noisy alerts for operators.",
+          },
+          {
+            term: isVi ? "Phân bố loại vi phạm" : "Detections by Violation Type",
+            meaning: isVi
+              ? "Thống kê các hành vi vi phạm mà AI phát hiện được nhiều nhất (Không đội mũ, Không mặc áo, Vùng cấm...)."
+              : "Breakdown of safety violations most frequently flagged by the AI pipeline.",
+          },
+        ],
+        realExample: isVi
+          ? "Nếu có 85 ca xác nhận đúng và 15 ca báo nhầm, độ chuẩn thực tế đạt 85.0%."
+          : "If 85 alerts are confirmed and 15 are dismissed, real-world precision is 85.0%.",
+        watchOut: isVi
+          ? "Khi tỷ lệ báo động giả vượt 15%, hãy kiểm tra xem camera nào hay báo nhầm ở bảng bên cạnh để chỉnh lại vùng ROI hoặc ngưỡng confidence."
+          : "If false alarms exceed 15%, inspect the per-camera table to adjust ROI polygons or confidence thresholds.",
+      };
+
+    case "camera-health":
+      return {
+        icon: Camera,
+        title: isVi
+          ? "Hiệu năng & Độ tin cậy theo Camera"
+          : "Per-Camera AI Health & Speed",
+        subtitle: isVi
+          ? "Theo dõi FPS, độ trễ suy luận và tỷ lệ báo nhầm của từng luồng camera"
+          : "Inspect runtime FPS, latency, and false-alarm rate per camera",
+        simpleSummary: isVi
+          ? "Gộp dữ liệu telemetry từ AI Engine (FPS, Latency, Frames) với tỷ lệ báo động giả của từng camera để phát hiện nhanh camera nào bị lag hoặc hay nhận diện nhầm."
+          : "Combines AI Engine runtime telemetry (FPS, latency, frames) with per-camera false-alarm rates to pinpoint slow or noisy streams.",
+        howToRead: [
+          {
+            term: isVi ? "Latency & FPS" : "Latency & FPS",
+            meaning: isVi
+              ? "Độ trễ suy luận trung bình (ms) và số khung hình/giây thực tế AI Engine xử lý được trên camera đó."
+              : "Average inference time (ms) and processed frame rate on that specific camera stream.",
+          },
+          {
+            term: isVi ? "Tỷ lệ báo nhầm (%)" : "False Alarm Rate (%)",
+            meaning: isVi
+              ? "Tỷ lệ ca bị bác bỏ trên tổng số ca đã thẩm duyệt của riêng camera đó."
+              : "Share of dismissed alerts over reviewed alerts for that specific camera.",
+          },
+          {
+            term: isVi ? "Lọc nhanh theo camera" : "Click to filter",
+            meaning: isVi
+              ? "Bấm trực tiếp vào một thẻ camera để lọc biểu đồ độ trễ và KPI theo đúng camera đó."
+              : "Click any camera row to filter the KPI summary and latency timeline for that stream.",
+          },
+        ],
+        realExample: isVi
+          ? "Nếu CAM-02 có Latency 115ms và FPS tụt còn 12, trong khi CAM-01 vẫn 18ms và 28 FPS, vấn đề nằm ở độ phân giải/luồng RTSP của riêng CAM-02."
+          : "If CAM-02 shows 115ms latency at 12 FPS while CAM-01 runs at 18ms and 28 FPS, the bottleneck is isolated to CAM-02's stream.",
+        watchOut: isVi
+          ? "Camera ở trạng thái Chậm hoặc Quá tải SLA (Latency ≥ 100 ms hoặc FPS < 15) cần kiểm tra lại kết nối mạng RTSP hoặc tải GPU."
+          : "Cameras marked Degraded or SLA Breach (latency ≥ 100 ms or FPS < 15) need RTSP or GPU capacity checks.",
+      };
+
     case "per-class":
       return {
         icon: BarChart3,
@@ -201,8 +285,8 @@ export function buildGuideContent(
           ? "Theo dõi tốc độ xử lý của AI có ổn định qua từng ngày không"
           : "Track whether AI speed stays stable day over day",
         simpleSummary: isVi
-          ? "Biểu đồ gồm 2 đường chạy song song theo thời gian: đường màu chính (trục trái) đo Độ trễ ms — càng thấp càng nhanh; đường nét đứt xanh lá (trục phải) đo FPS — càng cao càng mượt."
-          : "Two series over time: the solid primary line (left axis) shows latency in ms (lower is faster); the dashed green line (right axis) shows FPS (higher is smoother).",
+          ? "Biểu đồ gồm 2 đường chạy song song theo thời gian: đường màu chính (trục trái) đo Độ trễ ms — càng thấp càng nhanh; đường nét đứt màu nhấn (trục phải) đo FPS — càng cao càng mượt."
+          : "Two series over time: the solid primary line (left axis) shows latency in ms (lower is faster); the dashed accent line (right axis) shows FPS (higher is smoother).",
         howToRead: [
           {
             term: isVi ? "Độ trễ TB / Thấp nhất / Cao nhất" : "Avg / Min / Peak Latency",
@@ -346,7 +430,7 @@ export function AiMetricsGuideModal({
           {/* How to read terms */}
           <div className="space-y-2">
             <p className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+              <CheckCircle2 className="h-3.5 w-3.5 text-primary" />
               <span>{isVi ? "Cách đọc các thông số trên thẻ" : "How to read these numbers"}</span>
             </p>
             <div className="grid grid-cols-1 gap-2.5">
@@ -366,8 +450,8 @@ export function AiMetricsGuideModal({
 
           {/* Real-world example + Threshold */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.06] p-3">
-              <p className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+            <div className="rounded-xl border border-primary/25 bg-primary/[0.06] p-3">
+              <p className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-primary">
                 <Lightbulb className="h-3.5 w-3.5" />
                 <span>{isVi ? "Ví dụ thực tế" : "Real-world example"}</span>
               </p>
@@ -376,8 +460,8 @@ export function AiMetricsGuideModal({
               </p>
             </div>
 
-            <div className="rounded-xl border border-amber-500/25 bg-amber-500/[0.06] p-3">
-              <p className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+            <div className="rounded-xl border border-accent/25 bg-accent/[0.06] p-3">
+              <p className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-accent">
                 <AlertTriangle className="h-3.5 w-3.5" />
                 <span>{isVi ? "Ngưỡng đánh giá nhanh" : "When to take action"}</span>
               </p>

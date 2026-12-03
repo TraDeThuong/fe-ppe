@@ -9,21 +9,23 @@ import {
   Gauge,
   HelpCircle,
   Layers,
+  ShieldCheck,
   Sparkles,
   TrendingUp,
   X,
-  Zap,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useLocale } from "@/providers/locale-provider";
 import { AnimatedMetricValue } from "@/components/ui/animated-number";
+import type { AlertQualitySummary } from "@/lib/ai-performance";
 import type { AiPerformanceDto } from "@/types";
 
-export type AiMetricStatKey = "map50" | "latency" | "fps" | "samples";
+export type AiMetricStatKey = "accuracy" | "map50" | "latency" | "fps" | "samples";
 
 export interface AiMetricsStatsDetailPanelProps {
   activeStat: AiMetricStatKey;
   performance?: AiPerformanceDto | null;
+  alertQuality?: AlertQualitySummary | null;
   onSelectStat: (stat: AiMetricStatKey) => void;
   onClose: () => void;
   onNavigateToGovernance?: () => void;
@@ -39,6 +41,7 @@ function formatFramesCount(total: number): string {
 export function AiMetricsStatsDetailPanel({
   activeStat,
   performance,
+  alertQuality,
   onSelectStat,
   onClose,
   onNavigateToGovernance,
@@ -47,10 +50,11 @@ export function AiMetricsStatsDetailPanel({
   const isVi = locale === "vi-VN";
 
   // Giá trị định dạng thực tế từ API
-  const mapFormatted = performance?.mAP50 != null
-    ? `${(performance.mAP50 * 100).toFixed(1)}%`
+  const accuracyNum = alertQuality?.accuracyRate ?? 0;
+  const accuracyFormatted = alertQuality?.accuracyRate != null
+    ? `${alertQuality.accuracyRate.toFixed(1)}%`
     : "—";
-  const mapNum = (performance?.mAP50 ?? 0) * 100;
+  const reviewedCount = alertQuality?.reviewedCount ?? 0;
 
   const latencyFormatted = performance?.averageLatencyMs != null
     ? `${performance.averageLatencyMs.toFixed(1)} ms`
@@ -76,41 +80,42 @@ export function AiMetricsStatsDetailPanel({
   // Cấu hình hiển thị theo từng loại stat
   const config = useMemo(() => {
     switch (activeStat) {
+      case "accuracy":
       case "map50": {
-        const mapStatusText =
-          mapNum <= 0
-            ? t("aiMetrics.stats.statusWarning")
-            : mapNum >= 90
-              ? t("aiMetrics.stats.statusExcellent")
-              : mapNum >= 80
-                ? t("aiMetrics.stats.statusGood")
-                : t("aiMetrics.stats.statusWarning");
-        const isStrong = mapNum >= 90;
-        const isGood = mapNum >= 80;
+        const hasReviewed = reviewedCount > 0 && alertQuality?.accuracyRate != null;
+        const isStrong = hasReviewed && accuracyNum >= 90;
+        const isGood = hasReviewed && accuracyNum >= 85;
+        const statusText = !hasReviewed
+          ? t("aiMetrics.stats.statusWarning")
+          : isStrong
+            ? t("aiMetrics.stats.statusExcellent")
+            : isGood
+              ? t("aiMetrics.stats.statusGood")
+              : t("aiMetrics.stats.statusWarning");
         return {
-          icon: Zap,
-          title: t("aiMetrics.detail.map50.title"),
-          subtitle: t("aiMetrics.detail.map50.subtitle"),
-          value: mapFormatted,
-          statusText: mapStatusText,
+          icon: ShieldCheck,
+          title: t("aiMetrics.detail.accuracy.title"),
+          subtitle: t("aiMetrics.detail.accuracy.subtitle"),
+          value: accuracyFormatted,
+          statusText,
           statusColor: isStrong
-            ? "text-emerald-500"
+            ? "text-primary"
             : isGood
               ? "text-primary"
-              : "text-amber-500",
+              : "text-accent",
           badgeBg: isStrong
-            ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+            ? "bg-primary/15 text-primary border-primary/30"
             : isGood
               ? "bg-primary/10 text-primary border-primary/20"
-              : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20",
-          whatIsIt: t("aiMetrics.detail.map50.whatIsIt"),
-          benchmark: t("aiMetrics.detail.map50.benchmark"),
-          safetyImpact: t("aiMetrics.detail.map50.safetyImpact"),
-          takeaway: t("aiMetrics.detail.map50.takeaway"),
-          progressPercent: Math.min(100, Math.max(0, mapNum)),
-          progressLabel: `mAP: ${mapFormatted} (Target: ≥ 90%)`,
-          jumpTarget: "per-class-breakdown",
-          jumpLabel: t("aiMetrics.stats.exploreBreakdown"),
+              : "bg-accent/10 text-accent border-accent/25",
+          whatIsIt: t("aiMetrics.detail.accuracy.whatIsIt"),
+          benchmark: t("aiMetrics.detail.accuracy.benchmark"),
+          safetyImpact: t("aiMetrics.detail.accuracy.safetyImpact"),
+          takeaway: t("aiMetrics.detail.accuracy.takeaway"),
+          progressPercent: hasReviewed ? Math.min(100, Math.max(0, accuracyNum)) : 0,
+          progressLabel: `${isVi ? "Độ chuẩn" : "Precision"}: ${accuracyFormatted} (Target: ≥ 85%)`,
+          jumpTarget: "alert-quality",
+          jumpLabel: t("aiMetrics.stats.exploreAlertQuality"),
         };
       }
       case "latency": {
@@ -126,10 +131,10 @@ export function AiMetricsStatsDetailPanel({
             : isRealtime
               ? t("aiMetrics.stats.statusRealtime")
               : t("aiMetrics.stats.statusWarning"),
-          statusColor: isRealtime ? "text-emerald-500" : "text-amber-500",
+          statusColor: isRealtime ? "text-primary" : "text-accent",
           badgeBg: isRealtime
-            ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
-            : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20",
+            ? "bg-primary/10 text-primary border-primary/25"
+            : "bg-accent/10 text-accent border-accent/25",
           whatIsIt: t("aiMetrics.detail.latency.whatIsIt"),
           benchmark: t("aiMetrics.detail.latency.benchmark"),
           safetyImpact: t("aiMetrics.detail.latency.safetyImpact"),
@@ -156,15 +161,15 @@ export function AiMetricsStatsDetailPanel({
               ? t("aiMetrics.stats.statusRealtime")
               : t("aiMetrics.stats.statusGood"),
           statusColor: isSmooth
-            ? "text-emerald-500"
+            ? "text-primary"
             : hasFps
               ? "text-primary"
-              : "text-amber-500",
+              : "text-accent",
           badgeBg: isSmooth
-            ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+            ? "bg-primary/15 text-primary border-primary/30"
             : hasFps
               ? "bg-primary/10 text-primary border-primary/20"
-              : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20",
+              : "bg-accent/10 text-accent border-accent/25",
           whatIsIt: t("aiMetrics.detail.fps.whatIsIt"),
           benchmark: t("aiMetrics.detail.fps.benchmark"),
           safetyImpact: t("aiMetrics.detail.fps.safetyImpact"),
@@ -188,10 +193,10 @@ export function AiMetricsStatsDetailPanel({
           statusText: hasSamples
             ? t("aiMetrics.stats.statusContinuous")
             : t("aiMetrics.stats.statusWarning"),
-          statusColor: hasSamples ? "text-emerald-500" : "text-amber-500",
+          statusColor: hasSamples ? "text-primary" : "text-accent",
           badgeBg: hasSamples
-            ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
-            : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20",
+            ? "bg-primary/10 text-primary border-primary/25"
+            : "bg-accent/10 text-accent border-accent/25",
           whatIsIt: t("aiMetrics.detail.samples.whatIsIt"),
           benchmark: t("aiMetrics.detail.samples.benchmark"),
           safetyImpact: t("aiMetrics.detail.samples.safetyImpact"),
@@ -205,7 +210,7 @@ export function AiMetricsStatsDetailPanel({
         };
       }
     }
-  }, [activeStat, mapFormatted, mapNum, latencyFormatted, latencyNum, fpsFormatted, fpsNum, samplesFormatted, samplesCount, t]);
+  }, [activeStat, accuracyFormatted, accuracyNum, reviewedCount, alertQuality?.accuracyRate, latencyFormatted, latencyNum, fpsFormatted, fpsNum, samplesFormatted, samplesCount, isVi, t]);
 
   const CurrentIcon = config.icon;
 
@@ -285,15 +290,15 @@ export function AiMetricsStatsDetailPanel({
 
           <button
             type="button"
-            onClick={() => onSelectStat("map50")}
+            onClick={() => onSelectStat("accuracy")}
             className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] sm:text-xs font-medium transition-all shrink-0 ${
-              activeStat === "map50"
+              activeStat === "accuracy" || activeStat === "map50"
                 ? "bg-primary text-primary-foreground font-bold shadow-[inset_1px_1px_2px_rgba(0,0,0,0.2)]"
                 : "border border-border/50 bg-surface text-muted-foreground hover:text-foreground shadow-[2px_2px_4px_var(--shadow-dark),-2px_-2px_4px_var(--shadow-light)]"
             }`}
           >
-            <Zap className="h-3 w-3" />
-            <span>mAP@50</span>
+            <ShieldCheck className="h-3 w-3" />
+            <span>{t("aiMetrics.kpi.accuracy")}</span>
           </button>
 
           <button
@@ -425,14 +430,14 @@ export function AiMetricsStatsDetailPanel({
                 <span className="text-[10px] sm:text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
                   {t("aiMetrics.stats.impactLabel")}
                 </span>
-                <TrendingUp className="h-3 w-3 text-emerald-500" />
+                <TrendingUp className="h-3 w-3 text-primary" />
               </div>
               <p className="text-xs text-foreground font-medium leading-snug">
                 {config.safetyImpact}
               </p>
             </div>
 
-            <div className="pt-2 border-t border-border/30 mt-3 flex items-center gap-1.5 text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">
+            <div className="pt-2 border-t border-border/30 mt-3 flex items-center gap-1.5 text-[10px] text-primary font-semibold">
               <CheckCircle2 className="h-3 w-3 shrink-0" />
               <span>{config.statusText}</span>
             </div>

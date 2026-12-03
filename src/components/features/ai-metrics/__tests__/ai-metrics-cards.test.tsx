@@ -15,7 +15,13 @@ import { ConfusionMatrixHeatmap } from "../confusion-matrix-heatmap";
 import { ActiveModelBanner } from "../active-model-banner";
 import { ModelGovernanceTable } from "../model-governance-table";
 import { AiMetricsKpiSummary } from "../ai-metrics-kpi-summary";
+import { AlertQualityCard } from "../alert-quality-card";
+import { CameraAiHealthCard } from "../camera-ai-health-card";
 import { PerClassMetricsCard } from "../per-class-metrics-card";
+import {
+  computeAlertQualitySummary,
+  resolveCameraAiHealth,
+} from "@/lib/ai-performance";
 import {
   formatVersionTag,
   MODEL_PATH_REGEX,
@@ -252,7 +258,7 @@ describe("ai-metrics cards", () => {
       React.createElement(ActiveModelBanner, { activeVersion: null }),
     );
     assert.ok(html.includes("Registry chưa chọn phiên bản"));
-    assert.ok(html.includes("bg-amber-500"));
+    assert.ok(html.includes("bg-accent"));
   });
 
   it("ModelGovernanceTable hides Deploy button for INACTIVE models or DEPRECATED versions", () => {
@@ -347,5 +353,141 @@ describe("ai-metrics cards", () => {
     assert.equal(MODEL_PATH_REGEX.test("models/../secret.pt"), false);
     assert.equal(MODEL_PATH_REGEX.test("/etc/passwd"), false);
     assert.equal(MODEL_PATH_REGEX.test("models/best.txt"), false);
+  });
+
+  it("AlertQualityCard renders real-world precision, counts, and violation distribution", () => {
+    const quality = computeAlertQualitySummary(
+      {
+        totalIncidents: 25,
+        openIncidents: 5,
+        resolvedIncidents: 0,
+        trueViolations: 17,
+        falseAlarms: 3,
+        falseAlarmRate: 15,
+        complianceRate: 32,
+        meanTimeToResolveHours: 1.5,
+      },
+      [],
+      "",
+    );
+    assert.ok(quality);
+    assert.equal(quality.accuracyRate, 85);
+    assert.equal(quality.falseAlarmRate, 15);
+
+    const html = renderWithProviders(
+      React.createElement(AlertQualityCard, {
+        alertQuality: quality,
+        violationStats: [
+          {
+            violationType: "NO_HELMET",
+            count: 15,
+            percentage: 60,
+            severityBreakdown: { LOW: 0, NORMAL: 0, MEDIUM: 5, HIGH: 10, CRITICAL: 0 },
+          },
+        ],
+        onOpenGuide: () => {},
+      }),
+    );
+
+    assert.ok(html.includes("85.0"));
+    assert.ok(html.includes("NO_HELMET"));
+    assert.ok(html.includes("60.0%"));
+    assert.ok(html.includes("Giải thích"));
+  });
+
+  it("AlertQualityCard shows permission notice when canReadReporting is false", () => {
+    const html = renderWithProviders(
+      React.createElement(AlertQualityCard, {
+        canReadReporting: false,
+      }),
+    );
+    assert.ok(html.includes("PPE_REPORTING_READ"));
+  });
+
+  it("CameraAiHealthCard merges telemetry rows with camera metadata and incident rankings", () => {
+    const items = resolveCameraAiHealth(
+      {
+        kind: "rows",
+        rows: [
+          {
+            id: "stat-1",
+            cameraId: "cam-1",
+            modelVersionId: "ver-1",
+            statDate: "2026-12-03",
+            avgFps: 29.4,
+            avgLatencyMs: 18.2,
+            maxLatencyMs: 32,
+            p95LatencyMs: 26.5,
+            e2eAlertLatencyMs: 310,
+            totalFrames: "4500",
+          },
+          {
+            id: "stat-2",
+            cameraId: "cam-2",
+            modelVersionId: "ver-1",
+            statDate: "2026-12-03",
+            avgFps: 11.2,
+            avgLatencyMs: 120.5,
+            maxLatencyMs: 180,
+            totalFrames: "1200",
+          },
+        ],
+      },
+      [
+        { id: "cam-1", code: "CAM-01", name: "Cổng chính", status: "ONLINE" } as never,
+        { id: "cam-2", code: "CAM-02", name: "Khu cẩu tháp", status: "ONLINE" } as never,
+      ],
+      [
+        { cameraId: "cam-1", totalViolations: 10, confirmedCount: 9, falseAlarmCount: 1, resolvedCount: 0 },
+        { cameraId: "cam-2", totalViolations: 5, confirmedCount: 2, falseAlarmCount: 3, resolvedCount: 0 },
+      ],
+      {},
+      [],
+      null,
+    );
+
+    assert.equal(items.length, 2);
+    const cam1 = items.find((item) => item.cameraId === "cam-1");
+    const cam2 = items.find((item) => item.cameraId === "cam-2");
+    assert.equal(cam1?.healthStatus, "healthy");
+    assert.equal(cam1?.falseAlarmRate, 10);
+    assert.equal(cam2?.healthStatus, "critical");
+    assert.equal(cam2?.falseAlarmRate, 60);
+
+    const html = renderWithProviders(
+      React.createElement(CameraAiHealthCard, {
+        items,
+        onOpenGuide: () => {},
+      }),
+    );
+
+    assert.ok(html.includes("CAM-01"));
+    assert.ok(html.includes("Cổng chính"));
+    assert.ok(html.includes("18.2 ms"));
+    assert.ok(html.includes("29.4"));
+    assert.ok(html.includes("Quá tải SLA"));
+    assert.ok(html.includes("Giải thích"));
+  });
+
+  it("AiMetricsKpiSummary renders live alert reliability when alertQuality is provided", () => {
+    const html = renderWithProviders(
+      React.createElement(AiMetricsKpiSummary, {
+        alertQuality: {
+          totalAlerts: 20,
+          confirmedCount: 18,
+          falseAlarmCount: 2,
+          resolvedCount: 0,
+          openCount: 0,
+          reviewedCount: 20,
+          accuracyRate: 90,
+          falseAlarmRate: 10,
+          scope: "global",
+        },
+      }),
+    );
+
+    assert.ok(html.includes("90.0%"));
+    assert.ok(html.includes("18"));
+    assert.ok(html.includes("2"));
   });
 });

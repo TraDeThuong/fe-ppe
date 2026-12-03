@@ -140,7 +140,7 @@ export function ActiveModelBanner({
             >
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
-                  activeVersion ? "bg-emerald-500" : "bg-amber-500"
+                  activeVersion ? "bg-primary" : "bg-accent"
                 }`}
               />
             </span>
@@ -156,8 +156,8 @@ export function ActiveModelBanner({
                   shadow-[inset_1px_1px_2px_var(--shadow-dark),inset_-1px_-1px_2px_var(--shadow-light)]
                   ${
                     activeVersion
-                      ? "text-emerald-600 dark:text-emerald-400"
-                      : "text-amber-600 dark:text-amber-400"
+                      ? "text-primary"
+                      : "text-accent"
                   }
                 `}
               >

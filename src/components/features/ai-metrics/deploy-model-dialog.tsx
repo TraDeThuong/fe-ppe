@@ -77,7 +77,7 @@ export function DeployModelDialog({
             variant="primary"
             onClick={handleConfirm}
             disabled={loading}
-            className="w-full sm:w-auto flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white"
+            className="w-full sm:w-auto flex items-center justify-center gap-2"
           >
             {loading ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -123,10 +123,10 @@ export function DeployModelDialog({
               </div>
               <div className="space-y-1 text-[11px] text-muted-foreground">
                 <div>
-                  mAP@50: <span className="font-bold text-emerald-600 dark:text-emerald-400">{candidateMap}</span>
+                  mAP@50: <span className="font-bold text-primary">{candidateMap}</span>
                 </div>
                 <div>
-                  {isVietnamese ? "Độ trễ:" : "Latency:"} <span className="font-bold text-emerald-600 dark:text-emerald-400">{candidateLatency}</span>
+                  {isVietnamese ? "Độ trễ:" : "Latency:"} <span className="font-bold text-primary">{candidateLatency}</span>
                 </div>
                 <div className="break-words">Framework: {candidateVersion.framework}</div>
               </div>
@@ -135,7 +135,7 @@ export function DeployModelDialog({
         </div>
 
         {/* Registry update notice */}
-        <div className="flex items-start gap-2.5 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-3 text-xs leading-relaxed text-emerald-600 dark:text-emerald-400">
+        <div className="flex items-start gap-2.5 rounded-xl border border-primary/25 bg-primary/10 p-3 text-xs leading-relaxed text-primary">
           <Zap className="mt-0.5 h-4 w-4 shrink-0" />
           <span className="min-w-0 flex-1 break-words">
             {t("aiMetrics.deploy.registryNotice")}

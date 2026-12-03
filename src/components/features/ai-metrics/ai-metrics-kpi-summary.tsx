@@ -1,14 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { Activity, ChevronDown, ChevronUp, Cpu, Gauge, Zap } from "lucide-react";
+import { Activity, ChevronDown, ChevronUp, Cpu, Gauge, ShieldCheck } from "lucide-react";
 import { StatsCard } from "@/components/ui/stats-cards";
 import { useLocale } from "@/providers/locale-provider";
+import type { AlertQualitySummary } from "@/lib/ai-performance";
 import type { AiPerformanceDto } from "@/types";
 import { AiMetricsStatsDetailPanel, type AiMetricStatKey } from "./ai-metrics-stats-detail-panel";
 
 export interface AiMetricsKpiSummaryProps {
   performance?: AiPerformanceDto | null;
+  alertQuality?: AlertQualitySummary | null;
   loading?: boolean;
   selectedStat?: AiMetricStatKey | null;
   onSelectStat?: (stat: AiMetricStatKey | null) => void;
@@ -24,12 +26,14 @@ function formatFramesCount(total: number): string {
 
 export function AiMetricsKpiSummary({
   performance,
+  alertQuality,
   loading = false,
   selectedStat: propSelectedStat,
   onSelectStat,
   onNavigateToGovernance,
 }: AiMetricsKpiSummaryProps) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const isVi = locale === "vi-VN";
 
   const [internalSelectedStat, setInternalSelectedStat] = useState<AiMetricStatKey | null>(null);
 
@@ -44,8 +48,8 @@ export function AiMetricsKpiSummary({
     }
   };
 
-  const mapFormatted = performance?.mAP50 != null
-    ? `${(performance.mAP50 * 100).toFixed(1)}%`
+  const accuracyFormatted = alertQuality?.accuracyRate != null
+    ? `${alertQuality.accuracyRate.toFixed(1)}%`
     : "—";
   const latencyFormatted = performance?.averageLatencyMs != null
     ? `${performance.averageLatencyMs.toFixed(1)} ms`
@@ -75,23 +79,23 @@ export function AiMetricsKpiSummary({
     <div className="space-y-4">
       {/* Bento Grid 4 Stats Cards - 2x2 trên Mobile, 4 cột trên Desktop giống trang Roles */}
       <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
-        {/* 1. mAP@50 */}
+        {/* 1. Độ tin cậy cảnh báo thực tế */}
         <StatsCard
-          title={t("aiMetrics.kpi.map50")}
-          value={loading ? "..." : mapFormatted}
-          icon={Zap}
+          title={t("aiMetrics.kpi.accuracy")}
+          value={loading ? "..." : accuracyFormatted}
+          icon={ShieldCheck}
           variant="soft-extruded"
           tone="primary"
           showGlow={false}
-          description={t("aiMetrics.kpi.mapDesc")}
-          onClick={() => handleToggle("map50")}
+          description={t("aiMetrics.kpi.accuracyDesc")}
+          onClick={() => handleToggle("accuracy")}
           className={`transition-all duration-200 cursor-pointer ${
-            activeStat === "map50" ? sunkenClass : "hover:border-primary/30"
+            activeStat === "accuracy" || activeStat === "map50" ? sunkenClass : "hover:border-primary/30"
           }`}
           footer={
             <div className="flex flex-wrap items-center justify-between gap-1.5 w-full">
               <span className="flex shrink-0 whitespace-nowrap items-center text-[10px] font-semibold transition-colors gap-0.5">
-                {activeStat === "map50" ? (
+                {activeStat === "accuracy" || activeStat === "map50" ? (
                   <span className="flex items-center text-primary font-bold gap-0.5">
                     {t("aiMetrics.stats.collapse")} <ChevronUp className="h-3 w-3" />
                   </span>
@@ -101,6 +105,20 @@ export function AiMetricsKpiSummary({
                   </span>
                 )}
               </span>
+              {alertQuality && (
+                <span className="truncate font-mono text-[10px] font-semibold text-muted-foreground">
+                  {alertQuality.reviewedCount > 0 ? (
+                    <>
+                      {isVi ? "Đúng" : "True"}:{" "}
+                      <strong className="text-foreground">{alertQuality.confirmedCount}</strong> ·{" "}
+                      {isVi ? "Nhầm" : "False"}:{" "}
+                      <strong className="text-foreground">{alertQuality.falseAlarmCount}</strong>
+                    </>
+                  ) : alertQuality.totalAlerts > 0 ? (
+                    <>{alertQuality.totalAlerts} {isVi ? "chờ duyệt" : "pending"}</>
+                  ) : null}
+                </span>
+              )}
             </div>
           }
         />
@@ -205,6 +223,7 @@ export function AiMetricsKpiSummary({
         <AiMetricsStatsDetailPanel
           activeStat={activeStat}
           performance={performance}
+          alertQuality={alertQuality}
           onSelectStat={(stat) => {
             if (onSelectStat) {
               onSelectStat(stat);

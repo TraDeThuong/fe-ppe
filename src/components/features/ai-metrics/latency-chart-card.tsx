@@ -399,7 +399,7 @@ export function LatencyChartCard({
                         x={width - paddingX + 8}
                         y={y + 3}
                         textAnchor="start"
-                        fill="#10b981"
+                        fill="var(--accent)"
                         className="text-[9px] font-semibold"
                       >
                         {fpsAxisVal.toFixed(0)}fps
@@ -453,7 +453,7 @@ export function LatencyChartCard({
                   <path
                     d={fpsPathD}
                     fill="none"
-                    stroke="#10b981"
+                    stroke="var(--accent)"
                     strokeWidth="2.2"
                     strokeDasharray="5 4"
                     strokeLinecap="round"
@@ -478,7 +478,7 @@ export function LatencyChartCard({
                           cy={point.fpsY}
                           r="4"
                           fill="var(--surface)"
-                          stroke="#10b981"
+                          stroke="var(--accent)"
                           strokeWidth="2"
                         />
 
@@ -487,7 +487,7 @@ export function LatencyChartCard({
                             x={point.x}
                             y={Math.max(12, point.fpsY - 9)}
                             textAnchor="middle"
-                            fill="#10b981"
+                            fill="var(--accent)"
                             className="text-[9px] font-bold"
                           >
                             {point.fps.toFixed(1)}
@@ -575,7 +575,7 @@ export function LatencyChartCard({
                 </span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="h-0.5 w-5 border-t-2 border-dashed border-emerald-500" />
+                <span className="h-0.5 w-5 border-t-2 border-dashed border-accent" />
                 <span className="text-[10px] font-semibold text-muted-foreground">
                   {isVi ? "Tốc độ (FPS)" : "Throughput (FPS)"}
                 </span>
