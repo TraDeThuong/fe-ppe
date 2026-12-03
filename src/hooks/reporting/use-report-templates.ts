@@ -9,12 +9,26 @@ import type {
   AggregateDailyPayload,
   CreateReportTemplateDto,
   ReportTemplateDto,
+  ReportTemplateListResponse,
+  ReportTemplateQueryDto,
 } from "@/types";
 
 export function useReportTemplates(options?: { enabled?: boolean }) {
   return useQuery<ReportTemplateDto[]>({
     queryKey: reportingKeys.templates(),
-    queryFn: () => reportingService.getTemplates(),
+    queryFn: ({ signal }) => reportingService.getTemplates({ signal }),
+    staleTime: 60 * 1000,
+    ...options,
+  });
+}
+
+export function useReportTemplatesPage(
+  params?: ReportTemplateQueryDto,
+  options?: { enabled?: boolean },
+) {
+  return useQuery<ReportTemplateListResponse>({
+    queryKey: reportingKeys.templatesPage(params),
+    queryFn: ({ signal }) => reportingService.getTemplatesPage(params, { signal }),
     staleTime: 60 * 1000,
     ...options,
   });

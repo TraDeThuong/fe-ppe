@@ -1,3 +1,5 @@
+import type { PaginationMeta } from "./rbac.types";
+
 /**
  * Contract AI Metrics & Model Governance theo Backend smart-ppe-reporting-service.
  * Nguồn đối chiếu:
@@ -205,6 +207,16 @@ export interface AiModelDto {
   createdAt: string;
   updatedAt: string;
   versions?: AiModelVersionDto[];
+}
+
+export interface AiModelQueryDto {
+  page?: number;
+  limit?: number;
+}
+
+export interface AiModelListResponse {
+  items: AiModelDto[];
+  meta?: PaginationMeta;
 }
 
 export interface CreateAiModelDto {

@@ -444,7 +444,7 @@ export default function NotificationsContent() {
             error={notificationsError}
             onRetry={() => void refetchNotifications()}
             page={meta?.page ?? page}
-            totalPages={meta?.totalPages ?? 1}
+            totalPages={lastPage ?? 1}
             onPageChange={setPage}
             filter={filter}
             onFilterChange={handleFilterChange}
@@ -580,7 +580,7 @@ export default function NotificationsContent() {
               total={meta?.total}
               page={meta?.page ?? page}
               limit={meta?.limit ?? limit}
-              totalPages={meta?.totalPages}
+              totalPages={lastPage}
               isLoading={isNotificationsLoading}
               error={notificationsError}
               onRetry={() => void refetchNotifications()}
@@ -618,7 +618,7 @@ export default function NotificationsContent() {
                       <NotificationPagination
                         page={meta.page}
                         limit={meta.limit}
-                        totalPages={meta.totalPages}
+                        totalPages={lastPage ?? 1}
                         onPageChange={setPage}
                         onLimitChange={handleLimitChange}
                       />
@@ -631,7 +631,7 @@ export default function NotificationsContent() {
                     total={meta?.total}
                     page={meta?.page ?? page}
                     limit={meta?.limit ?? limit}
-                    totalPages={meta?.totalPages}
+                    totalPages={lastPage}
                     isLoading={isNotificationsLoading}
                     error={notificationsError}
                     onRetry={() => void refetchNotifications()}

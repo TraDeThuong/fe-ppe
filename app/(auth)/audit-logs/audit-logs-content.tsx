@@ -262,7 +262,7 @@ export default function AuditLogsContent() {
         auditTableState.resetPage();
       }}
       isDateRangeInvalid={isDateRangeInvalid}
-      totalCount={logsData?.meta?.total ?? totalLogsCount}
+      totalCount={logsData?.meta?.total ?? (hasActiveFilters ? undefined : totalLogsCount)}
       hasActiveFilters={hasActiveFilters}
       onResetFilters={handleResetFilters}
       onExport={openExportDialog}

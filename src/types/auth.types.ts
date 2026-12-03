@@ -84,8 +84,8 @@ export type LoginResponse = Login2FARequiredResponse | LoginSuccessResponse;
  */
 export interface SessionDto {
   id: string;
-  deviceName: string;
-  ipAddress: string;
+  deviceName?: string | null;
+  ipAddress?: string | null;
   createdAt: string;
   isCurrent: boolean;
 }

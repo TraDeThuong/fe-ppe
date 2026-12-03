@@ -21,9 +21,9 @@ import type {
  */
 export const userService = {
   /**
-   * GET /api/v1/users/site-staff?siteId= (hợp đồng mục 5, chờ BE): nhân sự đang hoạt động của một
-   * công trường, dùng được với PPE_INCIDENT_READ (không cần USER_READ), BE giới hạn theo công trường
-   * của người gọi. Trả `null` khi BE chưa có endpoint (404/405/501) để nơi gọi dùng cách cũ.
+   * GET /api/v1/users/site-staff?siteId=: nhân sự đang hoạt động của một công trường,
+   * dùng được với PPE_INCIDENT_READ (không cần USER_READ). BE redact PII (`email: null`,
+   * `phoneNumber: null`) với vai trò chỉ có `PPE_INCIDENT_READ`. Trả `null` khi BE chưa có endpoint.
    */
   async getSiteStaff(
     siteId: string,
@@ -42,7 +42,13 @@ export const userService = {
           ? ((raw as { data: unknown[] }).data)
           : null;
       if (!list) return null;
-      return (list as UserResponseDto[]).filter((u) => u && typeof u.id === "string");
+      return (list as UserResponseDto[])
+        .filter((u) => u && typeof u.id === "string")
+        .map((u) => ({
+          ...u,
+          email: typeof u.email === "string" ? u.email : null,
+          phoneNumber: typeof u.phoneNumber === "string" ? u.phoneNumber : null,
+        }));
     } catch (error) {
       const status = Number((error as { status?: unknown })?.status);
       // BE hiện tại khớp nhầm route `/users/:id` → 422 "Invalid user ID format"; 403 khi thiếu quyền.

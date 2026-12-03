@@ -116,14 +116,26 @@ function scopedParams(
   };
 }
 
+/** Trích xuất `meta.total` hợp lệ (số nguyên không âm); trả `null` nếu thiếu hoặc sai định dạng. */
+export function extractIncidentMetaTotal(page: {
+  items: unknown[];
+  meta?: PaginationMeta;
+}): number | null {
+  const total = page.meta?.total;
+  if (typeof total !== "number" || !Number.isSafeInteger(total) || total < 0) {
+    return null;
+  }
+  return total;
+}
+
 /** Đếm chính xác một tập sự cố bằng `meta.total` của một trang `limit=1`. */
 export async function countIncidents(
   fetchPage: IncidentPageFetcher,
   params: IncidentQueryParams,
 ): Promise<number> {
   const page = await fetchPage({ ...params, page: 1, limit: 1 });
-  const total = page.meta?.total;
-  if (typeof total !== "number" || !Number.isSafeInteger(total) || total < 0) {
+  const total = extractIncidentMetaTotal(page);
+  if (total === null) {
     throw new Error("Invalid incident count metadata");
   }
   return total;

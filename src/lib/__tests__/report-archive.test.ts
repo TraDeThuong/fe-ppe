@@ -141,6 +141,13 @@ describe("report archive counts", () => {
       { id: "t3" },
     ] as ReportTemplateDto[];
     assert.deepEqual(countReportTemplates(templates), { active: 2, total: 3 });
+    assert.deepEqual(
+      countReportTemplates({
+        items: templates.slice(0, 2),
+        meta: { page: 1, limit: 2, total: 25, totalPages: 13 },
+      }),
+      { active: 1, total: 25 },
+    );
     assert.deepEqual(countReportTemplates([]), { active: 0, total: 0 });
     assert.equal(countReportTemplates(undefined), undefined);
   });

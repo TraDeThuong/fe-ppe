@@ -10,7 +10,11 @@ import { incidentKeys } from "@/hooks/incidents/incident.query-keys";
 import { cameraKeys } from "@/hooks/cameras/camera.query-keys";
 import { aiMetricsKeys } from "@/hooks/ai-metrics/ai-metrics.query-keys";
 import { reportingKeys } from "@/hooks/reporting/reporting.query-keys";
-import { fetchSeverityStatusMatrix, withDerivedCounts } from "@/lib/incident-counts";
+import {
+  extractIncidentMetaTotal,
+  fetchSeverityStatusMatrix,
+  withDerivedCounts,
+} from "@/lib/incident-counts";
 import {
   buildDashboardAnalyticsFromReporting,
   collectDashboardPages,
@@ -306,8 +310,8 @@ export function useDashboardData(access: DashboardAccess) {
 
       return {
         items: [...mergedMap.values()],
-        totalPending: pendingPage.meta?.total ?? pendingPage.items.length,
-        totalConfirmed: confirmedPage.meta?.total ?? confirmedPage.items.length,
+        totalPending: extractIncidentMetaTotal(pendingPage),
+        totalConfirmed: extractIncidentMetaTotal(confirmedPage),
       };
     },
     ...polling,

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   countIncidents,
+  extractIncidentMetaTotal,
   fetchFilteredStatusCounts,
   fetchIncidentBreakdown,
   hasExtendedCountFilters,
@@ -83,6 +84,8 @@ describe("incident-counts", () => {
   });
 
   it("countIncidents ném lỗi khi BE không trả meta.total hợp lệ", async () => {
+    assert.equal(extractIncidentMetaTotal({ items: [], meta: { page: 1, limit: 15, total: 42, totalPages: 3 } }), 42);
+    assert.equal(extractIncidentMetaTotal({ items: [] }), null);
     await assert.rejects(countIncidents(async () => ({ items: [] }), {}), /Invalid incident count metadata/);
   });
 

@@ -268,7 +268,7 @@ export function SessionsPanel() {
                     <div className="min-w-0 flex-1 pt-0.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="max-w-full truncate text-sm font-bold text-foreground">
-                          {session.deviceName}
+                          {session.deviceName || "—"}
                         </p>
 
                         {isCurrent && (
@@ -284,7 +284,7 @@ export function SessionsPanel() {
 
                       <div className="mt-2 flex flex-col gap-1">
                         <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-                          <span className="truncate">{session.ipAddress}</span>
+                          <span className="truncate">{session.ipAddress || "—"}</span>
                         </p>
                         <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                           <span>{formatDate(session.createdAt, locale)}</span>

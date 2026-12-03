@@ -20,7 +20,7 @@ export interface UserRoleSummary {
 /** Thông tin người dùng trả về từ API backend */
 export interface UserResponseDto {
   id: string;
-  email: string | null;
+  email?: string | null;
   fullName?: string | null;
   avatarUrl?: string | null;
   phoneNumber?: string | null;

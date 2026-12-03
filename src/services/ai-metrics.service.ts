@@ -1,6 +1,9 @@
 import { apiClient } from "@/lib/axios";
+import { collectCatalog } from "@/lib/table-utils";
 import type {
   AiModelDto,
+  AiModelListResponse,
+  AiModelQueryDto,
   AiModelVersionDto,
   AiPerformanceDto,
   AiPerformanceFilter,
@@ -8,6 +11,7 @@ import type {
   AiPerformanceStatDto,
   CreateAiModelDto,
   CreateAiModelVersionDto,
+  PaginationMeta,
   RecordAiPerformanceDto,
 } from "@/types";
 
@@ -34,6 +38,19 @@ function unwrapArray<T>(res: any): T[] {
     if (Array.isArray(res.items)) return res.items;
   }
   return [];
+}
+
+function unwrapPaginated<T>(res: any): { items: T[]; meta?: PaginationMeta } {
+  if (!res) return { items: [] };
+  if (Array.isArray(res)) return { items: res };
+  const raw = res as any;
+  const items = Array.isArray(raw.data)
+    ? raw.data
+    : Array.isArray(raw.items)
+      ? raw.items
+      : [];
+  const meta = raw.meta ?? raw.data?.meta;
+  return { items, meta };
 }
 
 export const aiMetricsService = {
@@ -77,13 +94,29 @@ export const aiMetricsService = {
   },
 
   /**
+   * GET /api/v1/ai-models (một trang kèm pagination meta)
+   * Hỗ trợ truyền `page`, `limit` theo listPaginationQuerySchema của reporting-service.
+   */
+  async getAiModelsPage(
+    params?: AiModelQueryDto,
+    options?: { signal?: AbortSignal },
+  ): Promise<AiModelListResponse> {
+    const res = await apiClient.get<unknown>("/ai-models", {
+      params,
+      signal: options?.signal,
+    });
+    return unwrapPaginated<AiModelDto>(res);
+  },
+
+  /**
    * GET /api/v1/ai-models
-   * Lấy danh sách các dòng mô hình AI đã đăng ký
+   * Lấy toàn bộ các dòng mô hình AI đã đăng ký (gom đủ các trang từ pagination meta)
    */
   async getAiModels(options?: { signal?: AbortSignal; strict?: boolean }): Promise<AiModelDto[]> {
     try {
-      const res = await apiClient.get<unknown>("/ai-models", { signal: options?.signal });
-      return unwrapArray<AiModelDto>(res);
+      return await collectCatalog((page, limit) =>
+        this.getAiModelsPage({ page, limit }, { signal: options?.signal }),
+      );
     } catch (error) {
       if (options?.strict) throw error;
       return [];

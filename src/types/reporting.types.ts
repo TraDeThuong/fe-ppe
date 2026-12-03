@@ -1,3 +1,5 @@
+import type { PaginationMeta } from "./rbac.types";
+
 /**
  * Contract Reporting & Statistics theo Backend smart-ppe-reporting-service.
  * Nguồn đối chiếu:
@@ -255,6 +257,16 @@ export interface ReportGenerationDto {
   generatedAt: string;
   createdAt: string;
   template?: ReportTemplateDto;
+}
+
+export interface ReportTemplateQueryDto {
+  page?: number;
+  limit?: number;
+}
+
+export interface ReportTemplateListResponse {
+  items: ReportTemplateDto[];
+  meta?: PaginationMeta;
 }
 
 export interface ReportHistoryQueryDto {

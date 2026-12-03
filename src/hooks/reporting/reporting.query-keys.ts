@@ -1,4 +1,8 @@
-import type { ReportHistoryQueryDto, ReportingFilterParams } from "@/types";
+import type {
+  ReportHistoryQueryDto,
+  ReportTemplateQueryDto,
+  ReportingFilterParams,
+} from "@/types";
 
 export const reportingKeys = {
   all: ["reporting"] as const,
@@ -24,6 +28,8 @@ export const reportingKeys = {
     endDate?: string;
   }) => [...reportingKeys.all, "aiPerformance", params] as const,
   templates: () => [...reportingKeys.all, "templates"] as const,
+  templatesPage: (params?: ReportTemplateQueryDto) =>
+    [...reportingKeys.templates(), "page", params] as const,
   template: (id: string) => [...reportingKeys.templates(), id] as const,
   historyAll: () => [...reportingKeys.all, "history"] as const,
   history: (

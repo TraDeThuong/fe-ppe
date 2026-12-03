@@ -249,7 +249,8 @@ export function BatchDispatchModal({
         ? "★ Phụ trách site · "
         : "★ Site default · "
       : "";
-    return `${siteTag}${u.fullName || u.email} (${u.role?.name || "Officer"}) — ${loadLabel}`;
+    const displayName = u.fullName || u.email || `#${u.id.slice(0, 8)}`;
+    return `${siteTag}${displayName} (${u.role?.name || "Officer"}) — ${loadLabel}`;
   };
 
   const [assignedTo, setAssignedTo] = useState("");
@@ -430,8 +431,8 @@ export function BatchDispatchModal({
                 className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-700 transition hover:bg-emerald-500/20 dark:text-emerald-300"
               >
                 {isVietnamese
-                  ? `Chọn người ít việc hơn: ${leastBusyAlternative.fullName || leastBusyAlternative.email} (${getActiveLoad(leastBusyAlternative.id)} việc)`
-                  : `Pick less busy: ${leastBusyAlternative.fullName || leastBusyAlternative.email} (${getActiveLoad(leastBusyAlternative.id)})`}
+                  ? `Chọn người ít việc hơn: ${leastBusyAlternative.fullName || leastBusyAlternative.email || `#${leastBusyAlternative.id.slice(0, 8)}`} (${getActiveLoad(leastBusyAlternative.id)} việc)`
+                  : `Pick less busy: ${leastBusyAlternative.fullName || leastBusyAlternative.email || `#${leastBusyAlternative.id.slice(0, 8)}`} (${getActiveLoad(leastBusyAlternative.id)})`}
               </button>
             )}
           </div>

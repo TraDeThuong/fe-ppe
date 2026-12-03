@@ -201,3 +201,56 @@ describe("aiMetricsService.getAiPerformance", () => {
     await assert.rejects(aiMetricsService.getAiPerformance());
   });
 });
+
+describe("aiMetricsService.getAiModels pagination", () => {
+  it("forwards page/limit and preserves meta in getAiModelsPage", async () => {
+    const seen: Array<{ url?: string; params: Record<string, unknown> }> = [];
+    apiClient.defaults.adapter = async (config) => {
+      const params = (config.params ?? {}) as Record<string, unknown>;
+      seen.push({ url: config.url, params });
+      return {
+        status: 200,
+        statusText: "OK",
+        headers: {},
+        config,
+        data: {
+          success: true,
+          data: [SAMPLE_MODELS[1]],
+          meta: { page: 2, limit: 10, total: 11, totalPages: 2 },
+        },
+      };
+    };
+
+    const res = await aiMetricsService.getAiModelsPage({ page: 2, limit: 10 });
+    assert.equal(seen[0].url, "/ai-models");
+    assert.deepEqual(seen[0].params, { page: 2, limit: 10 });
+    assert.equal(res.items.length, 1);
+    assert.deepEqual(res.meta, { page: 2, limit: 10, total: 11, totalPages: 2 });
+  });
+
+  it("collects all model pages in getAiModels() and honors strict option", async () => {
+    apiClient.defaults.adapter = async (config) => {
+      const page = Number((config.params as Record<string, unknown>)?.page ?? 1);
+      return {
+        status: 200,
+        statusText: "OK",
+        headers: {},
+        config,
+        data: {
+          success: true,
+          data: [SAMPLE_MODELS[page - 1]],
+          meta: { page, limit: 100, total: 2, totalPages: 2 },
+        },
+      };
+    };
+
+    const models = await aiMetricsService.getAiModels({ strict: true });
+    assert.deepEqual(models.map((m) => m.id), ["model-1", "model-2"]);
+
+    apiClient.defaults.adapter = async () => {
+      throw new AxiosError("Failed");
+    };
+    assert.deepEqual(await aiMetricsService.getAiModels(), []);
+    await assert.rejects(aiMetricsService.getAiModels({ strict: true }));
+  });
+});

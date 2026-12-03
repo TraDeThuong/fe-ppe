@@ -278,9 +278,17 @@ export function SiteIncidentsTab({
     return rawIncidents.filter((inc) => allowedCameraIds.has(inc.cameraId));
   }, [isMultiCameraZoneFilter, rawIncidents, zoneCameras]);
 
+  const hasTableOnlyFilters = Boolean(
+    statusFilter || severityFilter || violationFilter || debouncedSearch.trim(),
+  );
   const totalCount = zoneHasZeroCameras
     ? 0
     : incidentsData?.meta?.total ?? incidents.length;
+  const allIncidentsBadgeValue = zoneHasZeroCameras
+    ? 0
+    : statusCounts?.total ??
+      (!hasTableOnlyFilters ? incidentsData?.meta?.total : undefined) ??
+      "—";
   const totalPages = zoneHasZeroCameras
     ? 1
     : Math.max(
@@ -747,7 +755,7 @@ export function SiteIncidentsTab({
         >
           <span>{isVietnamese ? "Tất cả sự cố" : "All Incidents"}</span>
           <span className="rounded-full bg-background/80 px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums">
-            {statusCounts?.total ?? totalCount}
+            {allIncidentsBadgeValue}
           </span>
         </button>
 

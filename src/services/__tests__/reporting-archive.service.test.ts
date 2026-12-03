@@ -81,3 +81,50 @@ describe("report archive data through the existing /reports/history API", () => 
     );
   });
 });
+
+describe("reportingService.getTemplates pagination", () => {
+  it("forwards page/limit and returns meta from GET /reports/templates", async () => {
+    const seen: Array<{ url?: string; params: Record<string, unknown> }> = [];
+    apiClient.defaults.adapter = async (config) => {
+      const params = (config.params ?? {}) as Record<string, unknown>;
+      seen.push({ url: config.url, params });
+      return {
+        status: 200,
+        statusText: "OK",
+        headers: {},
+        config,
+        data: {
+          success: true,
+          data: [{ id: "tpl-2", name: "T2", code: "T2", fileType: "PDF", version: "1.0.0", status: "ACTIVE", createdAt: "", updatedAt: "" }],
+          meta: { page: 2, limit: 10, total: 12, totalPages: 2 },
+        },
+      };
+    };
+
+    const res = await reportingService.getTemplatesPage({ page: 2, limit: 10 });
+    assert.equal(seen[0].url, "/reports/templates");
+    assert.deepEqual(seen[0].params, { page: 2, limit: 10 });
+    assert.equal(res.items.length, 1);
+    assert.deepEqual(res.meta, { page: 2, limit: 10, total: 12, totalPages: 2 });
+  });
+
+  it("collects all template pages in getTemplates()", async () => {
+    apiClient.defaults.adapter = async (config) => {
+      const page = Number((config.params as Record<string, unknown>)?.page ?? 1);
+      return {
+        status: 200,
+        statusText: "OK",
+        headers: {},
+        config,
+        data: {
+          success: true,
+          data: [{ id: `tpl-${page}`, name: `T${page}`, code: `T${page}`, fileType: "PDF", version: "1.0.0", status: "ACTIVE", createdAt: "", updatedAt: "" }],
+          meta: { page, limit: 100, total: 2, totalPages: 2 },
+        },
+      };
+    };
+
+    const all = await reportingService.getTemplates();
+    assert.deepEqual(all.map((t) => t.id), ["tpl-1", "tpl-2"]);
+  });
+});

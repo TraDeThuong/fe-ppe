@@ -133,14 +133,26 @@ export interface ReportTemplateCounts {
   total: number;
 }
 
+export interface ReportTemplatePage {
+  items: readonly ReportTemplateDto[];
+  meta?: PaginationMeta;
+}
+
 /** undefined khi danh sách mẫu chưa tải (header ẩn badge thay vì hiện 0). */
 export function countReportTemplates(
-  templates?: readonly ReportTemplateDto[],
+  templates?: readonly ReportTemplateDto[] | ReportTemplatePage,
 ): ReportTemplateCounts | undefined {
   if (!templates) return undefined;
+  const isPage = !Array.isArray(templates) && "items" in templates;
+  const items = isPage ? templates.items : templates;
+  const metaTotal = isPage ? templates.meta?.total : undefined;
+  const total =
+    typeof metaTotal === "number" && Number.isFinite(metaTotal) && metaTotal >= 0
+      ? metaTotal
+      : items.length;
   return {
-    active: templates.filter((tpl) => !tpl.status || tpl.status.toUpperCase() === "ACTIVE").length,
-    total: templates.length,
+    active: items.filter((tpl) => !tpl.status || tpl.status.toUpperCase() === "ACTIVE").length,
+    total,
   };
 }
 

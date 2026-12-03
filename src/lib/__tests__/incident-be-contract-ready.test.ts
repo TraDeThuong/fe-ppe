@@ -96,10 +96,20 @@ describe("Hợp đồng mục 4 — đợt giao việc có batchId / assignedBy 
 });
 
 describe("Hợp đồng mục 5 — GET /users/site-staff", () => {
-  it("BE có endpoint: trả danh sách", async () => {
-    mock.method(apiClient, "get", async () => ({ success: true, data: [{ id: uuid(201), fullName: "Officer A", role: { name: "SAFETY_OFFICER" } }] }));
+  it("BE có endpoint: trả danh sách và bảo toàn PII redacted (email: null, phoneNumber: null)", async () => {
+    mock.method(apiClient, "get", async () => ({
+      success: true,
+      data: [
+        { id: uuid(201), fullName: "Officer A", email: null, phoneNumber: null, role: { name: "SAFETY_OFFICER" } },
+        { id: uuid(202), fullName: "Officer B", role: { name: "SAFETY_OFFICER" } },
+      ],
+    }));
     const users = await userService.getSiteStaff(uuid(400));
     assert.equal(users?.[0].id, uuid(201));
+    assert.equal(users?.[0].email, null);
+    assert.equal(users?.[0].phoneNumber, null);
+    assert.equal(users?.[1].email, null);
+    assert.equal(users?.[1].phoneNumber, null);
   });
 
   it("BE hiện tại khớp nhầm /users/:id (422) hoặc 404/403 → null để dùng cách cũ", async () => {

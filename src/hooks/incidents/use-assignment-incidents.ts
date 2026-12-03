@@ -4,6 +4,7 @@ import { useCallback, useMemo } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { useRealtime } from "@/contexts/RealtimeContext";
 import { incidentService } from "@/services/incident.service";
+import { extractIncidentMetaTotal } from "@/lib/incident-counts";
 import { incidentKeys } from "./incident.query-keys";
 import type { IncidentItem, IncidentStatus, ViolationType } from "@/types";
 
@@ -134,9 +135,7 @@ export async function fetchIncidentStatusBucket(
   }
 
   const reportedTotal =
-    typeof firstPage.meta?.total === "number"
-      ? firstPage.meta.total
-      : byId.size;
+    extractIncidentMetaTotal(firstPage) ?? byId.size;
   const totalPages = Math.min(firstPage.meta?.totalPages ?? 1, maxPages);
 
   if (totalPages > 1 && !signal?.aborted) {

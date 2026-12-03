@@ -216,6 +216,11 @@ export function EditCameraModal({
               disabled={loading || zones.length === 0}
             >
               <option value="">{isVietnamese ? "-- Toàn công trường --" : "-- Entire Site --"}</option>
+              {zoneId && !zones.some((zone) => zone.id === zoneId) && (
+                <option value={zoneId}>
+                  {camera?.zoneName || zoneId}
+                </option>
+              )}
               {zones.map((zone) => (
                 <option key={zone.id} value={zone.id}>
                   {zone.name} ({zone.code})

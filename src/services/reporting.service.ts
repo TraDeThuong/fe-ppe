@@ -1,5 +1,6 @@
 import { apiClient, LONG_REQUEST_TIMEOUT_MS } from "@/lib/axios";
 import { downloadBlob } from "@/lib/file-download";
+import { collectCatalog } from "@/lib/table-utils";
 import type {
   AggregateDailyPayload,
   AiPerformanceStatDto,
@@ -13,6 +14,8 @@ import type {
   ReportGenerationDto,
   ReportHistoryQueryDto,
   ReportTemplateDto,
+  ReportTemplateListResponse,
+  ReportTemplateQueryDto,
   ReportingFilterParams,
   StatisticsSummaryDto,
   TrendItemDto,
@@ -282,11 +285,26 @@ export const reportingService = {
   },
 
   /**
-   * GET /api/v1/reports/templates
+   * GET /api/v1/reports/templates (một trang kèm pagination meta)
    */
-  async getTemplates(): Promise<ReportTemplateDto[]> {
-    const res = await apiClient.get<unknown>("/reports/templates");
-    return unwrapArray<ReportTemplateDto>(res);
+  async getTemplatesPage(
+    params?: ReportTemplateQueryDto,
+    options?: { signal?: AbortSignal },
+  ): Promise<ReportTemplateListResponse> {
+    const res = await apiClient.get<unknown>("/reports/templates", {
+      params,
+      signal: options?.signal,
+    });
+    return unwrapPaginated<ReportTemplateDto>(res);
+  },
+
+  /**
+   * GET /api/v1/reports/templates (gom đủ các trang cho selector/catalog)
+   */
+  async getTemplates(options?: { signal?: AbortSignal }): Promise<ReportTemplateDto[]> {
+    return collectCatalog((page, limit) =>
+      this.getTemplatesPage({ page, limit }, options),
+    );
   },
 
   /**
