@@ -2,6 +2,43 @@ import type { NextRequest } from "next/server";
 import { AI_SANDBOX_POLICY, guardApiRequest } from "./server-api-auth";
 
 const STUDIO_RESOURCES = new Set(["models", "upload", "jobs", "live"]);
+/** ai-service production chỉ có `/api/models|upload|live/*` — không có Offline Jobs (`/api/jobs`). */
+const ENGINE_FALLBACK_RESOURCES = new Set(["models", "upload", "live"]);
+
+type StudioUpstream = { base: URL; prefix: "/studio/api" | "/api" };
+
+function parseHttpBase(raw: string | undefined): URL | null {
+  const value = raw?.trim();
+  if (!value) return null;
+  try {
+    const base = new URL(value);
+    if (!["http:", "https:"].includes(base.protocol) || base.username || base.password) return null;
+    return base;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Chọn upstream cho `/api/ai-test/studio/*`:
+ * 1. `AI_SANDBOX_URL` (container ai-sandbox, có đủ `/studio/api/jobs`).
+ * 2. Dev không cấu hình gì → sandbox local `127.0.0.1:8010`.
+ * 3. Còn lại (VD Vercel không chạy ai-sandbox) → fallback `AI_ENGINE_URL` / `NEXT_PUBLIC_AI_ENGINE_URL`
+ *    và gọi thẳng `/api/*` của ai-service; resource `jobs` trả 404 để UI báo Offline Player không hỗ trợ.
+ */
+function resolveStudioUpstream(): StudioUpstream | "invalid" | null {
+  const sandboxRaw = process.env.AI_SANDBOX_URL;
+  if (sandboxRaw !== undefined && sandboxRaw.trim() !== "") {
+    const base = parseHttpBase(sandboxRaw);
+    return base ? { base, prefix: "/studio/api" } : "invalid";
+  }
+  const engineRaw = process.env.AI_ENGINE_URL || process.env.NEXT_PUBLIC_AI_ENGINE_URL;
+  if (process.env.NODE_ENV === "development" && !engineRaw?.trim()) {
+    return { base: new URL("http://127.0.0.1:8010"), prefix: "/studio/api" };
+  }
+  const engine = parseHttpBase(engineRaw);
+  return engine ? { base: engine, prefix: "/api" } : null;
+}
 
 function unavailable() {
   return Response.json(
@@ -33,14 +70,21 @@ export async function proxyStudioResource(
   const accessToken = request.cookies.get("accessToken")?.value?.trim();
 
   try {
-    const configuredUrl = process.env.AI_SANDBOX_URL;
-    const defaultUrl = process.env.NODE_ENV === "development" ? "http://127.0.0.1:8010" : "";
-    const base = new URL(configuredUrl ?? defaultUrl);
-    if (!["http:", "https:"].includes(base.protocol) || base.username || base.password) {
-      return unavailable();
+    const target = resolveStudioUpstream();
+    if (!target || target === "invalid") return unavailable();
+    if (target.prefix === "/api" && !ENGINE_FALLBACK_RESOURCES.has(path[0])) {
+      return Response.json(
+        { detail: "Offline jobs are not available on the AI Engine" },
+        { status: 404 },
+      );
     }
 
-    const upstreamUrl = new URL(`/studio/api/${path.map(encodeURIComponent).join("/")}`, base);
+    // Giống `resolveAiEngineUrl`: AI_ENGINE_URL giữ path gốc; AI_SANDBOX_URL giữ hành vi cũ (bỏ path).
+    const basePath = target.prefix === "/api" ? target.base.pathname.replace(/\/+$/, "") : "";
+    const upstreamUrl = new URL(
+      `${basePath}${target.prefix}/${path.map(encodeURIComponent).join("/")}`,
+      target.base,
+    );
     upstreamUrl.search = request.nextUrl.search;
 
     const headers = new Headers({ "accept-encoding": "identity" });
