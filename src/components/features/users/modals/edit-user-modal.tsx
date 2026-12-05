@@ -17,6 +17,7 @@ import {
   hasSiteAssignmentChanged,
   isClearingPhone,
 } from "./edit-user-payload";
+import { adminOnlyStatusHint, useIsUserAccessAdmin } from "../user-access";
 
 export interface EditUserModalProps {
   open: boolean;
@@ -34,7 +35,7 @@ export function EditUserModal({ open, onOpenChange, user }: EditUserModalProps) 
   const { user: currentAdmin } = useAuth();
   // BE (identity user.service.ts update/assignSites) chỉ cho ADMIN đổi isActive và siteIds;
   // non-admin có USER_UPDATE vẫn sửa được họ tên / số điện thoại.
-  const isActorAdmin = isAdminRole(currentAdmin?.role);
+  const isActorAdmin = useIsUserAccessAdmin();
   const canManageStatus = canUpdate && isActorAdmin;
   const canManageSites = canUpdate && isActorAdmin;
   const showSitesSection = canReadSites && canUpdate;
@@ -221,9 +222,7 @@ export function EditUserModal({ open, onOpenChange, user }: EditUserModalProps) 
           {!canManageStatus && !isSelf && (
             <p className="mt-2 text-[10px] text-muted-foreground font-semibold flex items-center gap-1">
               <AlertTriangle className="h-3 w-3 text-muted-foreground" />
-              {isVietnamese
-                ? "Chỉ Quản trị viên (Admin) mới được kích hoạt hoặc vô hiệu hóa tài khoản."
-                : "Only administrators can activate or deactivate accounts."}
+              {adminOnlyStatusHint(isVietnamese)}
             </p>
           )}
           {isSelf && (
