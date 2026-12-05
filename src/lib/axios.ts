@@ -154,24 +154,31 @@ async function doRefresh(): Promise<boolean> {
   }
 }
 
+function tryReuseOtherTabRefresh(requestedAt: number): boolean {
+  const lastRefreshAt = readLastRefreshAt();
+  const refreshedByOtherTab =
+    lastRefreshAt > 0 &&
+    lastRefreshAt !== ownLastRefreshAt &&
+    (lastRefreshAt >= requestedAt || Date.now() - lastRefreshAt < RECENT_REFRESH_WINDOW_MS);
+  if (refreshedByOtherTab) {
+    // Cookie httpOnly đã mang token mới (dùng chung mọi tab). Bỏ bản cũ trong bộ nhớ để
+    // request retry chỉ dựa vào cookie, không gửi lại header Authorization đã hết hạn.
+    tokenStore.dropInMemory();
+    return true;
+  }
+  return false;
+}
+
 /** Xếp hàng refresh giữa các tab: 2 tab gửi cùng 1 refresh token cũng bị BE coi là dùng lại. */
 async function refreshAcrossTabs(): Promise<boolean> {
+  const requestedAt = Date.now();
   // navigator.locks chỉ có ở secure context (HTTPS hoặc localhost)
   const locks = typeof navigator !== "undefined" ? navigator.locks : undefined;
-  if (!locks) return doRefresh();
-  const requestedAt = Date.now();
+  if (!locks) {
+    return tryReuseOtherTabRefresh(requestedAt) ? true : doRefresh();
+  }
   return await locks.request("ppe-auth-refresh", () => {
-    const lastRefreshAt = readLastRefreshAt();
-    const refreshedByOtherTab =
-      lastRefreshAt > 0 &&
-      lastRefreshAt !== ownLastRefreshAt &&
-      (lastRefreshAt >= requestedAt || Date.now() - lastRefreshAt < RECENT_REFRESH_WINDOW_MS);
-    if (refreshedByOtherTab) {
-      // Cookie httpOnly đã mang token mới (dùng chung mọi tab). Bỏ bản cũ trong bộ nhớ để
-      // request retry chỉ dựa vào cookie, không gửi lại header Authorization đã hết hạn.
-      tokenStore.dropInMemory();
-      return true;
-    }
+    if (tryReuseOtherTabRefresh(requestedAt)) return true;
     return doRefresh();
   });
 }

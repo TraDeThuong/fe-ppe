@@ -127,7 +127,7 @@ export function buildContentSecurityPolicy(
     ? ""
     : ` ${["http://localhost:*", "http://127.0.0.1:*", ...envHttpMediaOrigins].join(" ")}`;
   const scriptSrc = isProd
-    ? "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com"
+    ? "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://challenges.cloudflare.com"
     : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com";
 
   const directives = [
