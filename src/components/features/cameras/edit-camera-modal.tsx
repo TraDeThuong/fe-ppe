@@ -11,6 +11,7 @@ import {
   hasMaskedCredentials,
   resolveEditedStreamUrl,
 } from "./camera-live-helpers";
+import { CameraVideoUploadField } from "./camera-video-upload-field";
 import type { CameraItem, CameraSourceType, CameraStatus, UpdateCameraPayload } from "@/types";
 
 export interface EditCameraModalProps {
@@ -49,6 +50,7 @@ export function EditCameraModal({
   const [location, setLocation] = useState("");
   const [description, setDescription] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [videoUploading, setVideoUploading] = useState(false);
 
   const { data: zones = [] } = useSiteZones(
     siteId,
@@ -79,6 +81,10 @@ export function EditCameraModal({
     e.preventDefault();
     if (!camera) return;
     setError(null);
+    if (videoUploading) {
+      setError(isVietnamese ? "Vui lòng chờ tải video xong." : "Please wait for the video upload to finish.");
+      return;
+    }
 
     if (!name.trim()) {
       setError(isVietnamese ? "Vui lòng nhập tên camera." : "Please enter camera name.");
@@ -337,6 +343,17 @@ export function EditCameraModal({
               {isVietnamese ? "Luồng RTSP thực" : "Real RTSP Stream"}
             </button>
           </div>
+          <CameraVideoUploadField
+            siteId={siteId || camera?.siteId}
+            isVietnamese={isVietnamese}
+            disabled={loading}
+            onBusyChange={setVideoUploading}
+            onUploaded={(url) => {
+              setStreamUrl(url);
+              setSourceType("FILE");
+              setError(null);
+            }}
+          />
         </div>
 
         {/* Location */}
@@ -380,7 +397,7 @@ export function EditCameraModal({
           <Button
             type="submit"
             variant="primary"
-            disabled={loading}
+            disabled={loading || videoUploading}
             className="flex items-center gap-2"
           >
             {loading ? (

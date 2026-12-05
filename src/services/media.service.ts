@@ -121,10 +121,11 @@ export const mediaService = {
     uploadUrl: string,
     file: File,
     onProgress?: (percent: number) => void,
+    contentType?: string,
   ): Promise<void> {
     await axios.put(uploadUrl, file, {
       headers: {
-        "Content-Type": file.type || "application/octet-stream",
+        "Content-Type": contentType || file.type || "application/octet-stream",
       },
       onUploadProgress: (evt) => {
         if (onProgress && evt.total) {
