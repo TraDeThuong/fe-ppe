@@ -1,4 +1,4 @@
-import { apiClient } from "@/lib/axios";
+import { apiClient, LONG_REQUEST_TIMEOUT_MS } from "@/lib/axios";
 import { unwrapData, unwrapPaginated } from "@/lib/api-unwrap";
 import { collectCatalog } from "@/lib/table-utils";
 import type {
@@ -131,14 +131,18 @@ export const aiMetricsService = {
 
   /**
    * PATCH /api/v1/ai-models/:id/versions/:versionId/deploy
-   * Cập nhật phiên bản được chọn trong Registry
+   * Cập nhật phiên bản được chọn trong Registry.
+   * BE chờ đồng bộ nóng sang AI Service (10s × 2 lần thử, xấu nhất ~20s) trong cùng request,
+   * nên không dùng timeout mặc định 15s của apiClient để tránh FE tự huỷ khi DB đã DEPLOYED.
    */
   async deployModelVersion(
     modelId: string,
     versionId: string
   ): Promise<AiModelVersionDto> {
     const res = await apiClient.patch<unknown>(
-      `/ai-models/${modelId}/versions/${versionId}/deploy`
+      `/ai-models/${modelId}/versions/${versionId}/deploy`,
+      undefined,
+      { timeout: LONG_REQUEST_TIMEOUT_MS }
     );
     return unwrapData<AiModelVersionDto>(res);
   },

@@ -45,6 +45,8 @@ export function useCameraLiveSessions(options?: {
   const can = useCan();
   const canReadCamera = can("PPE_CAMERA_READ");
   const canManageCamera = can("PPE_CAMERA_MANAGE");
+  // AI Service chặn `POST /api/live/sync` kèm modelPath nếu thiếu PPE_MODEL_MANAGE (ADMIN được miễn).
+  const canManageModel = can("PPE_MODEL_MANAGE");
   const enabled = (options?.enabled ?? true) && canReadCamera;
   const includeVideos = (options?.includeVideos ?? true) && enabled;
   const pollIntervalMs = options?.pollIntervalMs ?? 5000;
@@ -172,7 +174,8 @@ export function useCameraLiveSessions(options?: {
       // AI mất kết nối Reporting thì tự rơi về weights mặc định không có trên đĩa
       // (vd `models/yolo11m-best.pt`) → mọi phiên auto-sync báo "Failed to load detector".
       // Căn lại weights đang chạy về model có thật trên AI trước khi khởi chạy.
-      if (defaultModel) {
+      // Chỉ user có PPE_MODEL_MANAGE mới được đổi model toàn hệ thống; còn lại bỏ qua bước căn.
+      if (defaultModel && canManageModel) {
         const activeModelPath = runtimeConfigQuery.data?.sync?.active_model_path;
         const fileName = (path?: string | null) =>
           (path ?? "").replace(/\\/g, "/").split("/").pop()?.toLowerCase() ?? "";

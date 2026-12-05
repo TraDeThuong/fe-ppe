@@ -231,10 +231,11 @@ export function ModelGovernanceTable({
               const isActive = v.status === "DEPLOYED" || v.status === "ACTIVE";
               const isModelInactive =
                 v.modelStatus === "INACTIVE" || v.modelStatus === "DEPRECATED";
+              // ARCHIVED = version từng DEPLOYED, BE tự chuyển khi deploy version khác
+              // → vẫn cho deploy lại để rollback (BE không chặn theo trạng thái version).
+              const isArchived = v.status === "ARCHIVED";
               const isVersionRetired =
-                v.status === "DEPRECATED" ||
-                v.status === "ARCHIVED" ||
-                v.status === "RETIRED";
+                v.status === "DEPRECATED" || v.status === "RETIRED";
               const canDeployRow =
                 !isActive && !isModelInactive && !isVersionRetired && canDeploy && Boolean(onDeploy);
 
@@ -244,6 +245,13 @@ export function ModelGovernanceTable({
                     size="sm"
                     variant="primary"
                     onClick={() => onDeploy(v.modelId, v)}
+                    title={
+                      isArchived
+                        ? locale === "vi-VN"
+                          ? "Khôi phục (rollback) về phiên bản đã lưu trữ này"
+                          : "Roll back to this archived version"
+                        : undefined
+                    }
                     className="gap-1.5 text-xs"
                   >
                     <Rocket className="h-3.5 w-3.5" />
