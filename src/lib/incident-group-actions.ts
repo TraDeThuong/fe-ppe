@@ -1,7 +1,7 @@
 import { env } from "@/config/env";
 import { incidentService } from "@/services/incident.service";
 import { notificationService } from "@/services/notification.service";
-import { EVIDENCE_TYPE, type IncidentItem } from "@/types";
+import { EVIDENCE_TYPE, type IncidentItem, type ResolutionAction } from "@/types";
 import { RESOLVED_REPORT_PREFIX, runInBatches } from "./incident-workflow";
 import {
   appendIncidentGroupLink, canResolveGroupIncident, encodeIncidentGroup, groupProgress,
@@ -33,11 +33,11 @@ export type UploadedGroupEvidence = Map<string, { file: File; evidenceId: string
 /** Upload receipts live with the form's File object, so retrying a failed resolve does not upload twice. */
 export async function resolveIncidentGroupMembers(params: {
   group: IncidentGroupContext; ids: string[]; userId: string;
-  resolutionNote: string; afterFixFile?: File | null;
+  resolutionNote: string; resolutionAction?: ResolutionAction; afterFixFile?: File | null;
   uploadedEvidence?: UploadedGroupEvidence;
   signal?: AbortSignal;
 }): Promise<GroupResolveResult> {
-  const { group, userId, resolutionNote, afterFixFile } = params;
+  const { group, userId, resolutionNote, resolutionAction, afterFixFile } = params;
   if (userId !== group.assignedTo || !resolutionNote.trim()) throw new Error("Không đủ quyền hoặc thiếu nội dung khắc phục.");
   const ids = [...new Set(params.ids)];
   if (!ids.length || ids.some((id) => !group.incidentIds.includes(id))) throw new Error("Hồ sơ không thuộc nhóm xử lý.");
@@ -59,7 +59,7 @@ export async function resolveIncidentGroupMembers(params: {
       }
       stage = "resolve";
       params.signal?.throwIfAborted();
-      await incidentService.resolveIncident(id, { resolutionNote: resolutionNote.trim() });
+      await incidentService.resolveIncident(id, { resolutionNote: resolutionNote.trim(), ...(resolutionAction ? { resolutionAction } : {}) });
       stage = "verify";
       params.signal?.throwIfAborted();
       const updated = await incidentService.getIncidentById(id, { signal: params.signal });

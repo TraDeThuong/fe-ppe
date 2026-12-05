@@ -315,8 +315,16 @@ export interface ReviewIncidentPayload {
   notes?: string;
 }
 
+/** Biện pháp xử lý gửi kèm khi khắc phục (BE: resolutionActionSchema; bỏ trống → BE mặc định WARNING_ISSUED). */
+export type ResolutionAction =
+  | "WARNING_ISSUED"
+  | "EQUIPMENT_PROVIDED"
+  | "SITE_SUSPENSION"
+  | "FALSE_POSITIVE";
+
 export interface ResolveIncidentPayload {
   resolutionNote: string;
+  resolutionAction?: ResolutionAction;
   correctiveAction?: string;
 }
 

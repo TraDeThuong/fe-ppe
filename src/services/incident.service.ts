@@ -29,6 +29,7 @@ import type {
   PaginationMeta,
   RequestEvidenceUploadUrlPayload,
   ResolveIncidentPayload,
+  ResolutionAction,
   ReviewIncidentPayload,
   UpdateIncidentPayload,
 } from "@/types";
@@ -170,6 +171,7 @@ export const incidentService = {
   async batchResolveIncidents(payload: {
     ids: string[];
     resolutionNote: string;
+    resolutionAction?: ResolutionAction;
     sharedEvidence?: SharedResolutionEvidencePayload;
   }): Promise<BatchResolveIncidentsResult> {
     const res = await apiClient.post<unknown>("/incidents/batch-resolve", payload, {
@@ -329,7 +331,10 @@ export const incidentService = {
   async resolveIncident(id: string, payload: ResolveIncidentPayload): Promise<IncidentItem> {
     const res = await apiClient.post<unknown>(
       `/incidents/${id}/resolve`,
-      { resolutionNote: payload.resolutionNote },
+      {
+        resolutionNote: payload.resolutionNote,
+        ...(payload.resolutionAction ? { resolutionAction: payload.resolutionAction } : {}),
+      },
     );
     return unwrapData<IncidentItem>(res);
   },

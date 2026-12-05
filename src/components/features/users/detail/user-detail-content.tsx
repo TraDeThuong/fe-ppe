@@ -25,6 +25,7 @@ import {
   AdminResetPasswordModal,
   ConfirmUserDeleteModal,
 } from "../modals";
+import { useIsUserAccessAdmin } from "../user-access";
 
 export interface UserDetailContentProps {
   userId: string;
@@ -37,6 +38,9 @@ export function UserDetailContent({ userId }: UserDetailContentProps) {
   const isVietnamese = locale === "vi-VN";
   const can = useCan();
   const canUpdate = can("USER_UPDATE");
+  // PUT /users/:id/sites chỉ ADMIN gọi được (BE user.service.ts assignSites); nút chính ở hero vẫn hiện + khóa
+  const isAccessAdmin = useIsUserAccessAdmin();
+  const canManageSites = canUpdate && isAccessAdmin;
   const canReadSites = can("PPE_SITE_READ");
   const canReadIncidents = can("PPE_INCIDENT_READ");
   const canReadAudit = can("AUDIT_LOG_READ");
@@ -175,7 +179,7 @@ export function UserDetailContent({ userId }: UserDetailContentProps) {
                 onSelectTab={handleTabChange}
                 onEditClick={canUpdate && !user.deletedAt ? () => setIsEditOpen(true) : undefined}
                 onAssignSitesClick={
-                  canUpdate && !user.deletedAt ? () => setIsAssignSitesOpen(true) : undefined
+                  canManageSites && !user.deletedAt ? () => setIsAssignSitesOpen(true) : undefined
                 }
               />
             )}
@@ -188,7 +192,7 @@ export function UserDetailContent({ userId }: UserDetailContentProps) {
                 explicitSiteIdSet={explicitSiteIdSet}
                 contactOfficerSiteIdSet={contactOfficerSiteIdSet}
                 onOpenAssignSites={
-                  canUpdate && !user.deletedAt ? () => setIsAssignSitesOpen(true) : undefined
+                  canManageSites && !user.deletedAt ? () => setIsAssignSitesOpen(true) : undefined
                 }
               />
             )}

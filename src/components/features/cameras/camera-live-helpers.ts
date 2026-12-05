@@ -437,9 +437,27 @@ function clampFps(value: number, fallback: number): number {
   return Math.min(60, Math.max(1, Math.round(value)));
 }
 
+/**
+ * Trần thời gian xác nhận vi phạm lưu ở DB (site-service
+ * SAFETY_RULE_LIMITS.MAX_CONFIRMATION_DURATION = 60).
+ */
+export const MAX_STORED_CONFIRM_SEC = 60;
+/**
+ * Trần mà AI live API chấp nhận (ai-service live_api.py: ConfirmSeconds le=30).
+ * Giá trị lưu > 30s vẫn giữ nguyên ở DB, chỉ phiên live gửi sang AI bị kẹp về 30s.
+ */
+export const MAX_LIVE_CONFIRM_SEC = 30;
+
+/** Kẹp giá trị đọc từ DB / lưu xuống DB (tối đa 60s). */
+export function clampStoredConfirmSec(value: number, fallback: number): number {
+  if (!Number.isFinite(value)) return fallback;
+  return Math.min(MAX_STORED_CONFIRM_SEC, Math.max(0.5, Number(value.toFixed(1))));
+}
+
+/** Kẹp giá trị gửi sang AI live (tối đa 30s). */
 function clampConfirmSec(value: number, fallback: number): number {
   if (!Number.isFinite(value)) return fallback;
-  return Math.min(30, Math.max(0.5, Number(value.toFixed(1))));
+  return Math.min(MAX_LIVE_CONFIRM_SEC, Math.max(0.5, Number(value.toFixed(1))));
 }
 
 function clampConfidence(value: number, fallback: number): number {
@@ -508,13 +526,13 @@ export function deriveLiveDefaultsFromConfig(
     effectiveSafety?.confirmationDuration;
   const confirmHelmetSec =
     rawHelmetConfirm != null
-      ? clampConfirmSec(Number(rawHelmetConfirm), 2.0)
+      ? clampStoredConfirmSec(Number(rawHelmetConfirm), 2.0)
       : 2.0;
 
   // Đọc độc lập vestConfirmationDuration (mặc định 4.0s, không ép theo confirmationDuration của Mũ)
   const confirmVestSec =
     effectiveSafety?.vestConfirmationDuration != null
-      ? clampConfirmSec(Number(effectiveSafety.vestConfirmationDuration), 4.0)
+      ? clampStoredConfirmSec(Number(effectiveSafety.vestConfirmationDuration), 4.0)
       : 4.0;
 
   const confidenceThreshold =

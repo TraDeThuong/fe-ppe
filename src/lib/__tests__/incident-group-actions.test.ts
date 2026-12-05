@@ -145,6 +145,22 @@ describe("group reads and remediation", () => {
     assert.equal(resolve.mock.calls.filter((call) => call.arguments[0] === uuid(1)).length, 1);
     assert.equal(trigger.mock.callCount(), 0, "group remediation must not emit per-record signals");
   });
+  it("forwards the chosen resolutionAction to each member resolve (#84)", async () => {
+    const group = fixtureGroup(1104, 2);
+    const records = new Map(group.incidentIds.map((id, i) => [id, fixtureIncident(i + 1)]));
+    mock.method(incidentService, "getIncidentById", async (id: string) => records.get(id)!);
+    const resolve = mock.method(incidentService, "resolveIncident", async (id: string) => {
+      const updated = { ...records.get(id)!, status: "RESOLVED" as const };
+      records.set(id, updated); return updated;
+    });
+    await resolveIncidentGroupMembers({
+      group, ids: group.incidentIds, userId: group.assignedTo, resolutionNote: "Đã phát mũ", resolutionAction: "EQUIPMENT_PROVIDED",
+    });
+    assert.equal(resolve.mock.callCount(), 2);
+    for (const call of resolve.mock.calls) {
+      assert.deepEqual(call.arguments[1], { resolutionNote: "Đã phát mũ", resolutionAction: "EQUIPMENT_PROVIDED" });
+    }
+  });
   it("does not mark a resolve as verified until detail returns RESOLVED", async () => {
     const group = fixtureGroup(1102, 1);
     mock.method(incidentService, "getIncidentById", async () => fixtureIncident(1));

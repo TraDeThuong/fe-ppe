@@ -15,7 +15,9 @@ export interface MutationHookOptions<TData, TVariables>
 /**
  * Kiểm tra xem lỗi đã được Axios interceptor hoặc cơ chế form inline xử lý chưa:
  * 1. Status 0 (mất mạng), Status >= 500 (lỗi máy chủ), 429 RATE_LIMIT_EXCEEDED -> interceptor đã toast toàn cục.
- * 2. 422 VALIDATION_ERROR -> hiển thị trực tiếp dưới các trường form (inline error), không toast đè.
+ * 2. 422 có `errors[]` -> hiển thị trực tiếp dưới các trường form (inline error), không toast đè.
+ *    Lỗi nghiệp vụ BE trả 400/403 VALIDATION_ERROR không kèm `errors[]` (vd redirectUri sai
+ *    ở GET /auth/google/url) vẫn phải toast — không thì người dùng chỉ thấy spinner rồi im.
  */
 export function shouldToastError(error: unknown, suppressToast?: boolean): boolean {
   if (suppressToast) return false;
@@ -23,7 +25,7 @@ export function shouldToastError(error: unknown, suppressToast?: boolean): boole
   if (error instanceof ApiError) {
     if (error.status === 0 || error.status >= 500) return false;
     if (error.status === 429 && error.code === ErrorCode.RATE_LIMIT_EXCEEDED) return false;
-    if (error.status === 422 || error.code === ErrorCode.VALIDATION_ERROR) return false;
+    if (error.status === 422 && Boolean(error.errors?.length)) return false;
   }
 
   return true;

@@ -26,6 +26,8 @@ import {
 import { useMaintenanceStatus } from "@/hooks/maintenance";
 import { ApiError } from "@/lib/axios";
 import { normalizeEmail } from "@/lib/email";
+import { PASSWORD_MAX_LENGTH } from "@/lib/password-policy";
+import { preparePkce } from "@/lib/pkce";
 import {
   TEMP_TOKEN_STORAGE_KEY,
   generateOAuthState,
@@ -56,6 +58,7 @@ type LoginFailure =
   | { kind: "none" }
   | { kind: "invalid"; message: string }
   | { kind: "inactive"; message: string }
+  | { kind: "unverified"; message: string }
   | { kind: "generic"; message: string };
 
 interface LockoutState {
@@ -85,10 +88,6 @@ export function LoginForm() {
   const [failure, setFailure] = useState<LoginFailure>({ kind: "none" });
   const [lockout, setLockout] = useState<LockoutState | null>(null);
   const [resendToken, setResendToken] = useState<string | null>(null);
-  // USER_INACTIVE gộp 2 trường hợp (chưa xác thực email / bị Admin vô hiệu hóa) —
-  // BE trả cùng mã + message nên FE không phân biệt được. Không bày sẵn form gửi
-  // lại email (vô nghĩa với tài khoản bị khóa): chỉ mở khi người dùng chủ động chọn.
-  const [showResend, setShowResend] = useState(false);
   const [isRedirectingGoogle, setIsRedirectingGoogle] = useState(false);
 
   const schema = useMemo(
@@ -99,7 +98,10 @@ export function LoginForm() {
           .transform(normalizeEmail)
           .pipe(z.string().min(1, t("login.emailRequired")))
           .pipe(z.email(t("login.emailInvalid"))),
-        password: z.string().min(1, t("login.passwordRequired")),
+        password: z
+          .string()
+          .min(1, t("login.passwordRequired"))
+          .max(PASSWORD_MAX_LENGTH, t("login.passwordTooLong")),
         rememberMe: z.boolean(),
       }),
     [t],
@@ -176,8 +178,13 @@ export function LoginForm() {
           form.setValue("password", "");
           return;
         }
+        // BE tách 2 mã (identity auth.service.ts): EMAIL_NOT_VERIFIED → mở khối gửi
+        // lại email xác minh; USER_INACTIVE (Admin khóa) → chỉ báo, không gửi lại.
+        if (error.code === ErrorCode.EMAIL_NOT_VERIFIED) {
+          setFailure({ kind: "unverified", message: error.message });
+          return;
+        }
         if (error.code === ErrorCode.USER_INACTIVE) {
-          setShowResend(false);
           setFailure({ kind: "inactive", message: error.message });
           return;
         }
@@ -193,7 +200,7 @@ export function LoginForm() {
 
   const turnstileRequired = isTurnstileConfigured();
 
-  // ── Đăng nhập Google (OAuth2 Authorization Code + PKCE-less state) ──────
+  // ── Đăng nhập Google (OAuth2 Authorization Code + PKCE S256 + state) ────
   // state do client sinh + lưu sessionStorage → trang /auth/callback so khớp
   // chống CSRF. redirectUri phải trùng URI đã đăng ký allowlist phía backend.
   // Gate qua mounted-state: feature flag đến từ query async — render nút sau
@@ -219,7 +226,7 @@ export function LoginForm() {
     retry: false,
   });
 
-  function handleGoogleLogin() {
+  async function handleGoogleLogin() {
     if (
       !tryAcquireActionLock(
         googleLockRef,
@@ -244,7 +251,10 @@ export function LoginForm() {
         form.getValues("rememberMe") ? "true" : "false",
       );
     }
-    setGoogleParams({ redirectUri: getGoogleRedirectUri(), state });
+    // PKCE: verifier lưu sessionStorage cho /auth/callback; null = trình duyệt
+    // không có WebCrypto → chạy như cũ (BE coi PKCE là tùy chọn)
+    const pkce = await preparePkce();
+    setGoogleParams({ redirectUri: getGoogleRedirectUri(), state, ...(pkce ?? {}) });
   }
 
   // Lấy được URL → chuyển hướng sang màn hình đồng ý của Google
@@ -472,45 +482,43 @@ export function LoginForm() {
       {failure.kind === "inactive" && (
         <div
           role="alert"
+          data-testid="login-inactive"
           className="rounded-xl border border-warning/40 bg-warning/10 px-3.5 py-3 text-sm text-amber-800 dark:text-amber-300"
         >
           <p>{failure.message}</p>
-          {!showResend ? (
-            <button
-              type="button"
-              data-testid="login-inactive-show-resend"
-              onClick={() => setShowResend(true)}
-              className="mt-2 py-1.5 text-xs font-medium underline underline-offset-4 transition-opacity hover:opacity-80"
-            >
-              {t("login.inactiveShowResend")}
-            </button>
-          ) : (
-            <>
-              <TurnstileField
-                ref={turnstileRef}
-                action="resend_verification"
-                onToken={setResendToken}
-                className="mt-3"
-              />
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="mt-3 w-full"
-                disabled={resend.isPending || (turnstileRequired && !resendToken)}
-                onClick={handleResend}
-              >
-                {resend.isPending ? (
-                  <span className="inline-flex items-center gap-2">
-                    <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                    {t("login.resending")}
-                  </span>
-                ) : (
-                  t("login.resendVerification")
-                )}
-              </Button>
-            </>
-          )}
+        </div>
+      )}
+
+      {failure.kind === "unverified" && (
+        <div
+          role="alert"
+          data-testid="login-unverified"
+          className="rounded-xl border border-warning/40 bg-warning/10 px-3.5 py-3 text-sm text-amber-800 dark:text-amber-300"
+        >
+          <p>{failure.message}</p>
+          <TurnstileField
+            ref={turnstileRef}
+            action="resend_verification"
+            onToken={setResendToken}
+            className="mt-3"
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="mt-3 w-full"
+            disabled={resend.isPending || (turnstileRequired && !resendToken)}
+            onClick={handleResend}
+          >
+            {resend.isPending ? (
+              <span className="inline-flex items-center gap-2">
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                {t("login.resending")}
+              </span>
+            ) : (
+              t("login.resendVerification")
+            )}
+          </Button>
         </div>
       )}
 

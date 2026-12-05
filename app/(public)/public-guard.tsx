@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { AUTH_SESSION_EXPIRED_EVENT } from "@/lib/axios";
 import { eventBus } from "@/lib/event-bus";
+import { resolvePostLoginRedirect } from "@/lib/safe-redirect";
 import { ensureSessionCookieSynced } from "@/lib/session-manager";
 
 /** Ngưỡng phát hiện proxy bounce loop (/login -> / -> /dashboard -> /login) */
@@ -34,7 +35,10 @@ function writeLastRedirectAt(ts: number): void {
 }
 
 /**
- * Route guard nhóm công khai: đã đăng nhập → redirect "/".
+ * Route guard nhóm công khai: đã đăng nhập → redirect về `?next=` / next đang
+ * chờ (bước /2fa, Google) nếu có, ngược lại "/". Phải cùng đích với form đăng
+ * nhập: hook gọi setUser() (status → authenticated) TRƯỚC khi onSuccess của
+ * form kịp router.replace(next) — nếu guard hardcode "/" sẽ nuốt mất next.
  * Lớp 1 (proxy) chỉ chặn được request từ server (F5, link ngoài);
  * guard này chặn điều hướng client-side — proxy không chạy khi đó.
  *
@@ -66,7 +70,7 @@ export function PublicGuard({ children }: { children: React.ReactNode }) {
       }
       writeLastRedirectAt(now);
       ensureSessionCookieSynced();
-      router.replace("/");
+      router.replace(resolvePostLoginRedirect());
     }
   }, [status, pathname, router]);
 

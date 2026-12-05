@@ -200,8 +200,8 @@ export default function SitesContent() {
     );
   };
 
-  const handleDeleteConfirm = async (id: string, name?: string) => {
-    await deleteSite.mutateAsync({ id, name });
+  const handleDeleteConfirm = async (id: string, name?: string, force?: boolean) => {
+    await deleteSite.mutateAsync({ id, name, force });
   };
 
   const handleArchive = async (site: SiteItem) => {
