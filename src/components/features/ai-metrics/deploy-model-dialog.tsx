@@ -47,8 +47,13 @@ export function DeployModelDialog({
       : "--";
 
   const handleConfirm = async () => {
-    await onConfirm(candidateVersion.modelId, candidateVersion.id);
-    onOpenChange(false);
+    try {
+      await onConfirm(candidateVersion.modelId, candidateVersion.id);
+      onOpenChange(false);
+    } catch {
+      // Lỗi đã được báo bằng toast ở mutation (useDeployModelVersion.onError);
+      // giữ dialog mở để người dùng thử lại hoặc huỷ, tránh unhandled rejection.
+    }
   };
 
   return (
