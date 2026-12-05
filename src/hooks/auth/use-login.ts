@@ -75,7 +75,9 @@ export function useLogin(
         } as MeDto);
       }
 
-      await queryClient.invalidateQueries({ queryKey: authKeys.config() });
+      // Không await: setUser() đã bật authenticated, chờ refetch config chỉ làm
+      // trễ onSuccess (redirect theo next) so với PublicGuard
+      void queryClient.invalidateQueries({ queryKey: authKeys.config() });
       toast.success(pickLocaleText("Đăng nhập thành công!", "Signed in successfully!"));
       await onSuccess?.(...args);
     },
@@ -138,7 +140,9 @@ export function useGoogleLogin(
         } as MeDto);
       }
 
-      await queryClient.invalidateQueries({ queryKey: authKeys.config() });
+      // Không await: setUser() đã bật authenticated, chờ refetch config chỉ làm
+      // trễ onSuccess (redirect theo next) so với PublicGuard
+      void queryClient.invalidateQueries({ queryKey: authKeys.config() });
       toast.success(
         pickLocaleText(
           "Đăng nhập Google thành công!",

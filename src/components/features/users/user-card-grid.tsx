@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { PhoneReveal } from "@/components/ui/phone-reveal";
 import { useLocale } from "@/providers/locale-provider";
 import { isAdminRole } from "@/lib/roles";
+import { adminOnlyStatusHint } from "./user-access";
 import type { UserResponseDto } from "@/types";
 import {
   getRoleBadgeStyle,
@@ -48,6 +49,8 @@ export interface UserCardGridProps {
   onSortChange: (value: UserCardSortOption) => void;
   currentAdminId?: string;
   canUpdate?: boolean;
+  /** Được đổi trạng thái kích hoạt (BE chỉ cho ADMIN). Mặc định theo canUpdate */
+  canManageStatus?: boolean;
   canAssignRole?: boolean;
   /** Thiếu ROLE_READ: nút phân vai trò bị khóa kèm tooltip lý do */
   canReadRoles?: boolean;
@@ -76,6 +79,7 @@ export function UserCardGrid({
   onSortChange,
   currentAdminId,
   canUpdate = false,
+  canManageStatus = canUpdate,
   canAssignRole = false,
   canReadRoles = true,
   canDelete = false,
@@ -569,7 +573,7 @@ export function UserCardGrid({
                       {canUpdate && (
                         <button
                           type="button"
-                          disabled={isSelf && user.isActive}
+                          disabled={(isSelf && user.isActive) || !canManageStatus}
                           onClick={() => onToggleActive(user)}
                           aria-label={
                             user.isActive
@@ -581,7 +585,9 @@ export function UserCardGrid({
                                 : `Activate ${user.fullName || user.email}`
                           }
                           title={
-                            isSelf && user.isActive
+                            !canManageStatus
+                              ? adminOnlyStatusHint(isVietnamese)
+                              : isSelf && user.isActive
                               ? t("users.actions.selfDisabled")
                               : user.isActive
                                 ? isVietnamese

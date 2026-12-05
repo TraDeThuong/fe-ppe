@@ -93,6 +93,37 @@ const REFRESH_REJECTED_STATUSES = new Set([400, 401, 403, 422]);
 
 let lastRefreshRejected = false;
 
+/**
+ * Mốc refresh thành công gần nhất, dùng chung giữa các tab qua localStorage. Tab xếp hàng sau
+ * trong navigator.locks thấy tab trước vừa refresh thì không gọi POST /auth/refresh nữa
+ * (BE giới hạn nhóm /auth theo IP: N tab hết hạn cùng lúc sẽ đốt N lượt).
+ */
+export const LAST_REFRESH_AT_KEY = "ppe_last_refresh_at";
+const RECENT_REFRESH_WINDOW_MS = 5_000;
+
+function readLastRefreshAt(): number {
+  if (typeof window === "undefined") return 0;
+  try {
+    const value = Number(window.localStorage.getItem(LAST_REFRESH_AT_KEY));
+    return Number.isFinite(value) ? value : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** Mốc do chính tab này ghi, để không tự coi lần refresh của mình là "tab khác vừa refresh". */
+let ownLastRefreshAt = 0;
+
+function writeLastRefreshAt(at: number): void {
+  ownLastRefreshAt = at;
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(LAST_REFRESH_AT_KEY, String(at));
+  } catch {
+    // Storage không khả dụng → tab sau sẽ refresh như cũ
+  }
+}
+
 async function doRefresh(): Promise<boolean> {
   lastRefreshRejected = false;
   try {
@@ -109,6 +140,7 @@ async function doRefresh(): Promise<boolean> {
     const tokens = body.data;
     if (!tokens?.accessToken || !tokens?.refreshToken) return false;
     tokenStore.setTokens(tokens.accessToken, tokens.refreshToken);
+    writeLastRefreshAt(Date.now());
     return true;
   } catch (error) {
     // Mất mạng, 429 hoặc lỗi 5xx gateway chỉ là lỗi tạm thời — giữ phiên để lần sau phục hồi.
@@ -127,7 +159,21 @@ async function refreshAcrossTabs(): Promise<boolean> {
   // navigator.locks chỉ có ở secure context (HTTPS hoặc localhost)
   const locks = typeof navigator !== "undefined" ? navigator.locks : undefined;
   if (!locks) return doRefresh();
-  return await locks.request("ppe-auth-refresh", () => doRefresh());
+  const requestedAt = Date.now();
+  return await locks.request("ppe-auth-refresh", () => {
+    const lastRefreshAt = readLastRefreshAt();
+    const refreshedByOtherTab =
+      lastRefreshAt > 0 &&
+      lastRefreshAt !== ownLastRefreshAt &&
+      (lastRefreshAt >= requestedAt || Date.now() - lastRefreshAt < RECENT_REFRESH_WINDOW_MS);
+    if (refreshedByOtherTab) {
+      // Cookie httpOnly đã mang token mới (dùng chung mọi tab). Bỏ bản cũ trong bộ nhớ để
+      // request retry chỉ dựa vào cookie, không gửi lại header Authorization đã hết hạn.
+      tokenStore.dropInMemory();
+      return true;
+    }
+    return doRefresh();
+  });
 }
 
 function refreshTokens(): Promise<boolean> {
@@ -326,6 +372,9 @@ export function createApiClient(baseURL: string): AxiosInstance {
           const newToken = tokenStore.getAccessToken();
           if (newToken) {
             config.headers.set("Authorization", `Bearer ${newToken}`);
+          } else {
+            // Tab khác vừa refresh: token mới chỉ có trong cookie httpOnly
+            config.headers.delete("Authorization");
           }
           return client.request(config);
         }

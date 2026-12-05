@@ -192,6 +192,9 @@ export interface RegenerateBackupCodesPayload {
 export interface GoogleAuthUrlParams {
   redirectUri?: string;
   state?: string;
+  /** PKCE RFC 7636 — BE validate 43–128 ký tự [A-Za-z0-9-._~] (auth.validation.ts googleAuthUrlQuerySchema) */
+  codeChallenge?: string;
+  codeChallengeMethod?: "S256";
 }
 
 /** Nguồn: auth.dto.ts:136-138 (GET /auth/google/url) */
@@ -202,7 +205,7 @@ export interface GoogleUrlResponse {
 /** Nguồn: auth.validation.ts:170-206 (POST /auth/google) */
 export type GoogleLoginPayload =
   | { idToken: string; code?: never; redirectUri?: never }
-  | { code: string; redirectUri: string; idToken?: never };
+  | { code: string; redirectUri: string; codeVerifier?: string; idToken?: never };
 
 /** Nguồn: auth.dto.ts:147-152 (GET /auth/social) */
 export interface SocialAccount {
@@ -221,7 +224,13 @@ export interface SocialAccount {
  */
 export type LinkSocialPayload =
   | { provider: "GOOGLE" | "ZALO"; idToken: string; code?: never; redirectUri?: never }
-  | { provider: "GOOGLE" | "ZALO"; code: string; redirectUri: string; idToken?: never };
+  | {
+      provider: "GOOGLE" | "ZALO";
+      code: string;
+      redirectUri: string;
+      codeVerifier?: string;
+      idToken?: never;
+    };
 
 /** Nguồn: auth.service.ts:716-720 (POST /auth/social/link) */
 export interface LinkSocialResponse {

@@ -18,6 +18,7 @@ import {
   useSetup2FA,
 } from "@/hooks/auth";
 import { ApiError } from "@/lib/axios";
+import { PASSWORD_MAX_LENGTH } from "@/lib/password-policy";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLocale } from "@/providers/locale-provider";
 import { ErrorCode, type TwoFactorSetupResponse } from "@/types";
@@ -148,7 +149,10 @@ export function TwoFactorPanel() {
           .trim()
           .min(1, t("security.2fa.codeRequired"))
           .regex(TOTP_CODE_PATTERN, t("security.2fa.codeInvalid")),
-        password: z.string().optional(),
+        password: z
+          .string()
+          .max(PASSWORD_MAX_LENGTH, t("security.passwordTooLong"))
+          .optional(),
       }),
     [t],
   );
@@ -211,7 +215,10 @@ export function TwoFactorPanel() {
           .trim()
           .min(1, t("security.2fa.codeRequired"))
           .regex(/^\d{6}$|^[A-Za-z0-9]{4}-[A-Za-z0-9]{4}$/, t("security.2fa.codeInvalid")),
-        password: z.string().optional(),
+        password: z
+          .string()
+          .max(PASSWORD_MAX_LENGTH, t("security.passwordTooLong"))
+          .optional(),
       }),
     [t],
   );

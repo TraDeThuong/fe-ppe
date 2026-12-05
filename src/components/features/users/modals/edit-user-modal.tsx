@@ -11,6 +11,13 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useLocale } from "@/providers/locale-provider";
 import { isAdminRole } from "@/lib/roles";
 import type { UserResponseDto } from "@/types";
+import {
+  USER_PHONE_CLEAR_SUPPORTED,
+  buildEditUserPayload,
+  hasSiteAssignmentChanged,
+  isClearingPhone,
+} from "./edit-user-payload";
+import { adminOnlyStatusHint, useIsUserAccessAdmin } from "../user-access";
 
 export interface EditUserModalProps {
   open: boolean;
@@ -23,9 +30,15 @@ export function EditUserModal({ open, onOpenChange, user }: EditUserModalProps) 
   const isVietnamese = locale === "vi-VN";
   const can = useCan();
   const canReadSites = can("PPE_SITE_READ");
-  const canManageSites = can("USER_UPDATE");
+  const canUpdate = can("USER_UPDATE");
 
   const { user: currentAdmin } = useAuth();
+  // BE (identity user.service.ts update/assignSites) chỉ cho ADMIN đổi isActive và siteIds;
+  // non-admin có USER_UPDATE vẫn sửa được họ tên / số điện thoại.
+  const isActorAdmin = useIsUserAccessAdmin();
+  const canManageStatus = canUpdate && isActorAdmin;
+  const canManageSites = canUpdate && isActorAdmin;
+  const showSitesSection = canReadSites && canUpdate;
   const [fullName, setFullName] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [isActive, setIsActive] = useState(true);
@@ -33,7 +46,7 @@ export function EditUserModal({ open, onOpenChange, user }: EditUserModalProps) 
 
   // Khi mở từ kết quả tìm kiếm FTS, BE searchFts không trả siteIds -> fetch detail để tránh ghi đè rỗng
   const needsFreshSites = Boolean(
-    open && user?.id && canManageSites && user.siteIds === undefined,
+    open && user?.id && showSitesSection && user.siteIds === undefined,
   );
   const { data: freshUserDetail } = useUserDetail(
     user?.id ?? "",
@@ -45,7 +58,7 @@ export function EditUserModal({ open, onOpenChange, user }: EditUserModalProps) 
   );
 
   const { data: sitesCatalog, isLoading: sitesLoading } = useSitesCatalog({
-    enabled: open && canReadSites && canManageSites,
+    enabled: open && showSitesSection,
   });
   const allSites = useMemo(() => sitesCatalog ?? [], [sitesCatalog]);
 
@@ -70,20 +83,15 @@ export function EditUserModal({ open, onOpenChange, user }: EditUserModalProps) 
     try {
       await updateUserMutation.mutateAsync({
         id: user.id,
-        payload: {
-          fullName: fullName.trim() || undefined,
-          phoneNumber: phoneNumber.trim() || undefined,
-          ...(canManageSites ? { isActive: isSelf ? true : isActive } : {}),
-        },
+        payload: buildEditUserPayload(
+          { fullName, phoneNumber, isActive },
+          { canManageStatus, isSelf, initialPhoneNumber: user.phoneNumber },
+        ),
       });
 
       // Đồng bộ phân công công trường qua useAssignUserSites (tự invalidate cache + toast lỗi chuẩn)
       if (canManageSites && !isAdminRole(user.role?.name)) {
-        const hasChanged =
-          effectiveInitialSiteIds.length !== assignedSiteIds.length ||
-          assignedSiteIds.some((id) => !effectiveInitialSiteIds.includes(id));
-
-        if (hasChanged) {
+        if (hasSiteAssignmentChanged(effectiveInitialSiteIds, assignedSiteIds)) {
           await assignUserSitesMutation.mutateAsync({
             id: user.id,
             siteIds: assignedSiteIds,
@@ -176,6 +184,14 @@ export function EditUserModal({ open, onOpenChange, user }: EditUserModalProps) 
               className="w-full bg-transparent text-xs sm:text-sm text-foreground outline-none placeholder:text-muted-foreground/60"
             />
           </div>
+          {!USER_PHONE_CLEAR_SUPPORTED && isClearingPhone(user?.phoneNumber, phoneNumber) && (
+            <p className="mt-1.5 text-[10px] text-muted-foreground font-semibold flex items-center gap-1">
+              <AlertTriangle className="h-3 w-3 text-muted-foreground" />
+              {isVietnamese
+                ? "Hệ thống chưa hỗ trợ xóa số điện thoại: số cũ sẽ được giữ nguyên khi lưu."
+                : "Clearing the phone number is not supported yet: the current number will be kept."}
+            </p>
+          )}
         </div>
 
         {/* Trạng thái hoạt động */}
@@ -198,11 +214,17 @@ export function EditUserModal({ open, onOpenChange, user }: EditUserModalProps) 
             <input
               type="checkbox"
               checked={isActive}
-              disabled={isSelf}
+              disabled={isSelf || !canManageStatus}
               onChange={(e) => setIsActive(e.target.checked)}
               className="size-5 rounded border-border text-primary focus:ring-primary disabled:opacity-40"
             />
           </label>
+          {!canManageStatus && !isSelf && (
+            <p className="mt-2 text-[10px] text-muted-foreground font-semibold flex items-center gap-1">
+              <AlertTriangle className="h-3 w-3 text-muted-foreground" />
+              {adminOnlyStatusHint(isVietnamese)}
+            </p>
+          )}
           {isSelf && (
             <p className="mt-2 text-[10px] text-accent font-semibold flex items-center gap-1">
               <AlertTriangle className="h-3 w-3 text-accent" />
@@ -213,7 +235,7 @@ export function EditUserModal({ open, onOpenChange, user }: EditUserModalProps) 
           )}
         </div>
         {/* Phân công công trường phụ trách */}
-        {canReadSites && canManageSites && !isAdminRole(user?.role?.name) && (
+        {showSitesSection && !isAdminRole(user?.role?.name) && (
           <div className="rounded-xl border border-border/50 bg-background p-3.5 shadow-[inset_1px_1px_2px_var(--shadow-dark),inset_-1px_-1px_2px_var(--shadow-light)] space-y-2">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -231,6 +253,14 @@ export function EditUserModal({ open, onOpenChange, user }: EditUserModalProps) 
                 ? "Người dùng chỉ có thể xem danh sách và giám sát an toàn tại các công trường được chọn dưới đây:"
                 : "User can only view and monitor safety at the selected sites below:"}
             </p>
+            {!canManageSites && (
+              <p className="text-[10px] text-muted-foreground font-semibold flex items-center gap-1">
+                <AlertTriangle className="h-3 w-3 text-muted-foreground" />
+                {isVietnamese
+                  ? "Chỉ Quản trị viên (Admin) mới được phân công công trường. Bạn chỉ xem được danh sách hiện tại."
+                  : "Only administrators can assign sites. This list is read-only for you."}
+              </p>
+            )}
 
             {sitesLoading ? (
               <p className="text-[11px] text-muted-foreground italic py-2">
@@ -247,7 +277,9 @@ export function EditUserModal({ open, onOpenChange, user }: EditUserModalProps) 
                   return (
                     <label
                       key={site.id}
-                      className={`flex items-center justify-between p-2 rounded-lg border transition cursor-pointer text-xs ${
+                      className={`flex items-center justify-between p-2 rounded-lg border transition text-xs ${
+                        canManageSites ? "cursor-pointer" : "cursor-default"
+                      } ${
                         isChecked
                           ? "border-primary/40 bg-primary/5 text-foreground font-semibold"
                           : "border-border/30 bg-surface/40 text-muted-foreground hover:bg-surface-elevated"
@@ -260,6 +292,7 @@ export function EditUserModal({ open, onOpenChange, user }: EditUserModalProps) 
                       <input
                         type="checkbox"
                         checked={isChecked}
+                        disabled={!canManageSites}
                         onChange={(e) => {
                           if (e.target.checked) {
                             setAssignedSiteIds((prev) => [...prev, site.id]);
@@ -267,7 +300,7 @@ export function EditUserModal({ open, onOpenChange, user }: EditUserModalProps) 
                             setAssignedSiteIds((prev) => prev.filter((id) => id !== site.id));
                           }
                         }}
-                        className="size-4 rounded border-border text-primary focus:ring-primary"
+                        className="size-4 rounded border-border text-primary focus:ring-primary disabled:opacity-60"
                       />
                     </label>
                   );

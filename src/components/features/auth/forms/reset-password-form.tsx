@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { KeyRound, Loader2, ShieldCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -39,7 +39,13 @@ export function ResetPasswordForm() {
   const [failure, setFailure] = useState<ResetFailure>({ kind: "none" });
   const [submitted, setSubmitted] = useState(false);
 
+  // StrictMode chạy effect 2 lần (dev): lần 2 đọc URL đã bị strip → null,
+  // ghi đè token hợp lệ thành "link không hợp lệ". Chỉ đọc đúng 1 lần.
+  const initializedRef = useRef(false);
+
   useEffect(() => {
+    if (initializedRef.current) return;
+    initializedRef.current = true;
     const fromUrl = new URLSearchParams(window.location.search).get("token");
     // Giữ token trong state rồi xóa khỏi thanh địa chỉ (history + Referer)
     stripQueryParams(["token"]);

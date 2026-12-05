@@ -5,6 +5,7 @@ import { RotateCcw, ShieldCheck } from "lucide-react";
 import { NM } from "@/components/features/ai-test/nm-styles";
 import { Input, Switch } from "@/components/ui/form";
 import { useLocale } from "@/providers/locale-provider";
+import { MAX_STORED_CONFIRM_SEC } from "@/components/features/cameras/camera-live-helpers";
 
 export interface CameraLiveRulesTrayProps {
   safetySource?: string;
@@ -173,14 +174,14 @@ export const CameraLiveRulesTray = memo(function CameraLiveRulesTray({
                 size="sm"
                 type="number"
                 min={1}
-                max={30}
+                max={MAX_STORED_CONFIRM_SEC}
                 step={0.5}
                 disabled={!timer.enabled || !canEditRules}
                 value={timer.value}
                 onChange={(e) =>
                   timer.onChange(
                     Math.min(
-                      30,
+                      MAX_STORED_CONFIRM_SEC,
                       Math.max(1, Number(e.target.value) || timer.fallback),
                     ),
                   )

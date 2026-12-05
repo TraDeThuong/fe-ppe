@@ -14,6 +14,8 @@ export interface TableBulkAction {
   icon?: ReactNode;
   variant?: "primary" | "secondary" | "outline" | "ghost" | "danger";
   disabled?: boolean;
+  /** Tooltip giải thích (VD: vì sao nút bị khóa); hiện cả khi nút disabled */
+  title?: string;
 }
 
 export interface TableBulkActionsProps {
@@ -100,18 +102,20 @@ export function TableBulkActions({
       {actions.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           {actions.map((action) => (
-            <Button
-              key={action.id}
-              type="button"
-              variant={action.variant ?? "secondary"}
-              size="sm"
-              disabled={action.disabled}
-              onClick={action.onClick}
-              className="font-bold shadow-[2px_2px_5px_var(--shadow-dark),-2px_-2px_5px_var(--shadow-light)]"
-            >
-              {action.icon}
-              {action.label}
-            </Button>
+            // span bọc để tooltip vẫn hiện khi nút bị khóa
+            <span key={action.id} className="inline-flex" title={action.title}>
+              <Button
+                type="button"
+                variant={action.variant ?? "secondary"}
+                size="sm"
+                disabled={action.disabled}
+                onClick={action.onClick}
+                className="font-bold shadow-[2px_2px_5px_var(--shadow-dark),-2px_-2px_5px_var(--shadow-light)]"
+              >
+                {action.icon}
+                {action.label}
+              </Button>
+            </span>
           ))}
         </div>
       )}

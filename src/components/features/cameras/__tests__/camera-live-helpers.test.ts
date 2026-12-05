@@ -679,3 +679,32 @@ test("toLiveRoiPolygons ignores zero-area site placeholders and converts plotted
     ],
   ]);
 });
+
+test("#83: thời gian xác nhận giữ tới 60s khi đọc từ DB, chỉ kẹp 30s khi gửi sang AI live", () => {
+  const defaults = deriveLiveDefaultsFromConfig(null, {
+    siteId: "site-1",
+    siteName: null,
+    siteCode: null,
+    cameraId: sampleCamera.id,
+    cameraName: null,
+    cameraCode: null,
+    confidenceThreshold: 0.8,
+    helmetConfirmationDuration: 45,
+    confirmationDuration: 45,
+    vestConfirmationDuration: 90,
+    cooldownDuration: 30,
+    rules: { enableNoHelmet: true, enableNoVest: true, enableRestrictedArea: true },
+    source: "CAMERA_OVERRIDE",
+    resolvedAt: "",
+  } as never);
+  // Không bị cắt xuống 30 → lưu lại không ghi đè giá trị 45s của DB
+  assert.equal(defaults.confirmHelmetSec, 45);
+  assert.equal(defaults.confirmVestSec, 60);
+
+  const startPayload = buildCameraStartPayload(sampleCamera, { source: "sample.mp4", ...defaults });
+  assert.equal(startPayload.confirmation_duration_s, 30);
+  assert.equal(startPayload.confirmation_duration_vest_s, 30);
+  const hotPayload = buildCameraHotConfigPayload(defaults);
+  assert.equal(hotPayload.confirmation_duration_s, 30);
+  assert.equal(hotPayload.confirmation_duration_vest_s, 30);
+});

@@ -60,6 +60,53 @@ export function consumePendingNext(): string {
   }
 }
 
+/** Đọc `next` đã lưu nhưng KHÔNG xóa — để form (consumePendingNext) vẫn lấy được đúng giá trị */
+export function peekPendingNext(): string {
+  try {
+    return sanitizeNextPath(sessionStorage.getItem(PENDING_NEXT_STORAGE_KEY));
+  } catch {
+    return "/";
+  }
+}
+
+/**
+ * Đích chuyển hướng sau khi đăng nhập xong: ưu tiên `?next=` trên URL (trang
+ * /login), sau đó tới `next` đã lưu qua bước /2fa hoặc Google. Dùng chung cho
+ * PublicGuard và form để cả hai cùng `router.replace` về một đích — tránh race
+ * guard thấy `authenticated` trước rồi đá về "/" làm mất `?next=`.
+ */
+export function resolvePostLoginRedirect(): string {
+  const fromUrl = readSafeNextFromUrl();
+  if (fromUrl !== "/") return fromUrl;
+  return peekPendingNext();
+}
+
+const SKIP_NEXT_ONCE_STORAGE_KEY = "ppe.auth.skipNextOnce";
+
+/**
+ * Đánh dấu lần đăng xuất CHỦ ĐỘNG kế tiếp (vd đổi mật khẩu xong BE revoke mọi
+ * phiên) không gắn `?next=` trang hiện tại khi guard đẩy về /login — tránh
+ * đăng nhập lại bị đưa về /change-password hoặc /settings/security.
+ */
+export function markSkipNextOnce(): void {
+  try {
+    sessionStorage.setItem(SKIP_NEXT_ONCE_STORAGE_KEY, "1");
+  } catch {
+    // bỏ qua
+  }
+}
+
+/** Đọc & xóa cờ markSkipNextOnce (true = guard redirect /login không kèm next) */
+export function consumeSkipNextOnce(): boolean {
+  try {
+    const flagged = sessionStorage.getItem(SKIP_NEXT_ONCE_STORAGE_KEY) === "1";
+    sessionStorage.removeItem(SKIP_NEXT_ONCE_STORAGE_KEY);
+    return flagged;
+  } catch {
+    return false;
+  }
+}
+
 export function clearPendingNext(): void {
   try {
     sessionStorage.removeItem(PENDING_NEXT_STORAGE_KEY);
