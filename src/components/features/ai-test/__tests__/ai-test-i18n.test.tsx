@@ -215,6 +215,8 @@ describe("AI Test Page i18n (vi-VN & en-US)", () => {
       const viText = container.textContent ?? "";
       assert.ok(viText.includes("Bảng kiểm thử AI Service"));
       assert.ok(viText.includes("AI Engine Ngoại tuyến"));
+      assert.ok(viText.includes("AI_SANDBOX_URL"));
+      assert.ok(!viText.includes("AI_ENGINE_URL"));
       assert.ok(viText.includes("Phân tích Offline"));
       assert.ok(viText.includes("Thư viện Bằng chứng"));
       assert.ok(viText.includes("Cấu hình Live Stream & Hot Config"));

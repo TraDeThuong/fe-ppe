@@ -4,15 +4,14 @@ import { useState, type FormEvent } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useBatchReviewIncidents } from "@/hooks/incidents/use-incident-lifecycle";
 import {
+  closeIncidentsBatch,
   dispatchIncidentsWithSignal,
   resolveIncidentsWithReport,
   type DispatchIncidentsResult,
 } from "@/lib/incident-actions";
-import { runInBatches } from "@/lib/incident-workflow";
 import { toast } from "@/lib/toast";
 import { useLocale } from "@/providers/locale-provider";
-import { incidentService } from "@/services/incident.service";
-import type { IncidentItem } from "@/types";
+import type { IncidentItem, ResolutionAction } from "@/types";
 
 interface IncidentBatchActionsOptions {
   closedHistoryAction: { label: string; href: string };
@@ -117,6 +116,7 @@ export function useIncidentBatchActions({
 
   const handleConfirmBatchResolve = async (payload: {
     resolutionNote: string;
+    resolutionAction?: ResolutionAction;
     afterFixFile?: File | null;
     closeImmediately?: boolean;
   }) => {
@@ -126,6 +126,7 @@ export function useIncidentBatchActions({
       const res = await resolveIncidentsWithReport({
         incidents: batchResolveItems,
         resolutionNote: payload.resolutionNote,
+        resolutionAction: payload.resolutionAction,
         afterFixFile: payload.afterFixFile,
         closeImmediately: payload.closeImmediately,
         officerName: user?.fullName || user?.email || undefined,
@@ -166,26 +167,28 @@ export function useIncidentBatchActions({
         (isVietnamese
           ? "Nghiệm thu và đóng hồ sơ sự cố an toàn (hàng loạt)"
           : "Batch accepted and closed safety incident records");
-      const { succeeded, failed } = await runInBatches(batchCloseItems, 4, (inc) =>
-        incidentService.closeIncident(inc.id, { closeNote }),
+      // POST /incidents/batch-close (tối đa 100 id/lệnh), BE trả 404 thì tự gọi từng sự cố
+      const { closedIds, failedIds, firstError } = await closeIncidentsBatch(
+        batchCloseItems.map((inc) => inc.id),
+        closeNote,
       );
-      const closedIds = batchCloseItems.map((i) => i.id);
+      const touchedIds = batchCloseItems.map((i) => i.id);
       setBatchCloseItems(null);
       setBatchCloseNote("");
-      onIncidentsChanged(closedIds);
-      if (succeeded.length > 0) {
+      onIncidentsChanged(touchedIds);
+      if (closedIds.length > 0) {
         toast.success(
           isVietnamese
-            ? `Đã nghiệm thu và đóng ${succeeded.length} hồ sơ sự cố.`
-            : `Accepted and closed ${succeeded.length} incidents.`,
+            ? `Đã nghiệm thu và đóng ${closedIds.length} hồ sơ sự cố.`
+            : `Accepted and closed ${closedIds.length} incidents.`,
           { action: closedHistoryAction },
         );
       }
-      if (failed.length > 0) {
+      if (failedIds.length > 0) {
         toast.error(
           isVietnamese
-            ? `${failed.length} sự cố chưa thể đóng.`
-            : `${failed.length} incidents failed to close.`,
+            ? `${failedIds.length} sự cố chưa thể đóng${firstError ? `: ${firstError}` : "."}`
+            : `${failedIds.length} incidents failed to close.`,
         );
       }
     } finally {

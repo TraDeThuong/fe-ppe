@@ -98,7 +98,7 @@ export function __resetApiAuthCache() {
 
 async function verifyCallerIdentity(
   req: NextRequest,
-): Promise<CachedIdentity | { ok: false; status: 503; reason: string }> {
+): Promise<CachedIdentity | { ok: false; status: 403 | 503; reason: string }> {
   const accessCookie = req.cookies.get("accessToken")?.value?.trim();
   const authHeader = req.headers.get("authorization")?.trim();
   if (!accessCookie && !authHeader) {
@@ -127,6 +127,12 @@ async function verifyCallerIdentity(
       const result: CachedIdentity = { ok: false, status: 401, reason: "Unauthorized" };
       rememberIdentity(key, result);
       return result;
+    }
+    // 403: phiên hợp lệ nhưng bị chặn (gateway/WAF, hoặc identity bản cũ chặn /auth/me khi
+    // mustChangePassword). Trả đúng 403 thay vì 503 để không hiểu nhầm là dịch vụ chết.
+    // Không lưu cache: quyền có thể thay đổi ngay sau khi người dùng đổi mật khẩu.
+    if (response.status === 403) {
+      return { ok: false, status: 403, reason: "Forbidden" };
     }
     if (!response.ok) {
       return { ok: false, status: 503, reason: `Auth check failed (HTTP ${response.status})` };

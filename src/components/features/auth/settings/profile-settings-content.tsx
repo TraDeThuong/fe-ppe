@@ -24,6 +24,7 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { useLocale } from "@/providers/locale-provider";
 import { useAvatarUpload, useUpdateProfile } from "@/hooks/auth/use-profile";
+import { ApiError } from "@/lib/axios";
 import { ROLE_LABELS } from "@/config/navigation";
 import { PageHeader } from "@/components/features/app-shell/page-header";
 import { Button } from "@ui/button";
@@ -69,7 +70,24 @@ export function ProfileSettingsContent() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Mutations
-  const updateProfileMutation = useUpdateProfile();
+  const updateProfileMutation = useUpdateProfile({
+    onError: (error) => {
+      // 422 kèm errors[]: hook không toast (shouldToastError) → gắn dưới đúng ô
+      if (error instanceof ApiError && error.status === 422 && error.errors?.length) {
+        const fieldErrors: { fullName?: string; phoneNumber?: string } = {};
+        for (const fieldError of error.errors) {
+          if (fieldError.field === "fullName" || fieldError.field === "phoneNumber") {
+            fieldErrors[fieldError.field] = fieldError.message;
+          }
+        }
+        if (Object.keys(fieldErrors).length > 0) {
+          setFormError(fieldErrors);
+        } else {
+          toast.error(error.errors[0]?.message || error.message);
+        }
+      }
+    },
+  });
   const avatarUploadMutation = useAvatarUpload();
 
   // Đồng bộ thông tin từ AuthContext vào form

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AuthContext, type AuthStatus } from "@/contexts/AuthContext";
 import type { MeDto } from "@/types/auth.types";
 import { authService } from "@/services/auth.service";
@@ -21,6 +21,12 @@ import {
 
 /** Khoảng chờ trước khi thử khôi phục phiên lại sau lỗi tạm thời (mất mạng, 5xx, 429) */
 const RESTORE_RETRY_MS = 10_000;
+
+/**
+ * Khoảng tối thiểu giữa 2 lần đồng bộ GET /auth/me khi chuyển tab/cửa sổ: focus và
+ * visibilitychange bắn liên tục khi người dùng chuyển qua lại, mỗi lần đều gọi BE.
+ */
+export const FOCUS_SYNC_COOLDOWN_MS = 30_000;
 
 function haveSameItems(a: readonly string[], b: readonly string[]): boolean {
   const setA = new Set(a);
@@ -121,6 +127,7 @@ function clearLocalSessionArtifacts(): void {
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<MeDto | null>(null);
   const [status, setStatus] = useState<AuthStatus>("loading");
+  const lastFocusSyncAtRef = useRef(0);
 
   // setUser phải đồng bộ CẢ status — nếu chỉ set user, status vẫn
   // "unauthenticated" (sau lần thăm dò 401 đầu) và guard redirect nhầm.
@@ -253,10 +260,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             await purgeSessionCookies();
           }
           if (!cancelled) {
-            setStatus("unauthenticated");
             if (transient && !sessionExpiredDuringRestore) {
-              // Phiên còn sống nhưng BE tạm không trả lời → tự khôi phục, không bắt F5
+              // Phiên còn sống nhưng BE tạm không trả lời → giữ "loading" và tự khôi phục.
+              // KHÔNG chuyển "unauthenticated": guard sẽ đẩy sang /login trong khi cookie phiên
+              // vẫn còn, proxy.ts lại đẩy ngược về "/" → vòng lặp /dashboard ↔ /login.
+              setStatus("loading");
               retryTimer = setTimeout(() => void restoreSession(), RESTORE_RETRY_MS);
+            } else {
+              setStatus("unauthenticated");
             }
           }
         }
@@ -278,6 +289,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const handleVisibilityOrFocus = async () => {
       if (document.visibilityState === "hidden" || syncing) return;
+      const now = Date.now();
+      if (now - lastFocusSyncAtRef.current < FOCUS_SYNC_COOLDOWN_MS) return;
+      lastFocusSyncAtRef.current = now;
       syncing = true;
       try {
         const me = await authService.getMe();

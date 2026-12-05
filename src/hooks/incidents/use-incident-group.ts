@@ -10,8 +10,9 @@ import {
   ensureIncidentGroupCompletion, loadIncidentGroup, resolveIncidentGroupMembers,
   type GroupDelivery, type GroupResolveResult, type UploadedGroupEvidence,
 } from "@/lib/incident-group-actions";
+import type { ResolutionAction } from "@/types";
 
-export interface GroupResolutionInput { resolutionNote: string; afterFixFile?: File | null }
+export interface GroupResolutionInput { resolutionNote: string; resolutionAction?: ResolutionAction; afterFixFile?: File | null }
 
 export function useIncidentGroup(group: IncidentGroupContext | null, options: {
   userId?: string; officerName?: string; enabled: boolean; canResolve: boolean;

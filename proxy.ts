@@ -4,6 +4,7 @@ import {
   PROTECTED_AUTH_PREFIXES,
   PUBLIC_AUTH_PREFIXES,
 } from "@/config/routes";
+import { verifyApiCaller } from "@/lib/server-api-auth";
 
 // Route guard LỚP 1 (optimistic, chạy trước render): chỉ check sự hiện diện
 // cookie accessToken/refreshToken (httpOnly vẫn đọc được ở server).
@@ -20,7 +21,17 @@ const OAUTH_CALLBACK_PREFIX = "/auth/callback";
 // trả cho người có phiên (còn 1 bằng chứng cũ trong DB trỏ tới ảnh dưới /videos).
 const DEV_ONLY_ASSET_PREFIXES = ["/videos", "/data", "/images/evidence"] as const;
 
-export function proxy(request: NextRequest) {
+/**
+ * Chỉ thấy cookie là chưa đủ (cookie giả `accessToken=fake` vẫn lọt): xác thực phiên thật qua
+ * GET /auth/me (có cache 30 giây theo token, như các route BFF). Không hợp lệ → 404 như khi
+ * không có cookie, để không lộ tệp có tồn tại hay không.
+ */
+async function guardDevOnlyAsset(request: NextRequest): Promise<NextResponse> {
+  const auth = await verifyApiCaller(request);
+  return auth.ok ? NextResponse.next() : new NextResponse(null, { status: 404 });
+}
+
+export function proxy(request: NextRequest): NextResponse | Promise<NextResponse> {
   const { pathname } = request.nextUrl;
   const hasRawAuthCookie = Boolean(
     request.cookies.get("accessToken") ?? request.cookies.get("refreshToken"),
@@ -35,10 +46,10 @@ export function proxy(request: NextRequest) {
 
   if (
     process.env.NODE_ENV === "production" &&
-    !hasSessionCookie &&
     matchesRoutePrefix(pathname, DEV_ONLY_ASSET_PREFIXES)
   ) {
-    return new NextResponse(null, { status: 404 });
+    if (!hasSessionCookie) return new NextResponse(null, { status: 404 });
+    return guardDevOnlyAsset(request);
   }
 
   if (matchesRoutePrefix(pathname, PROTECTED_AUTH_PREFIXES) && !hasSessionCookie) {

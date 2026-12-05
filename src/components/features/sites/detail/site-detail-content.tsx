@@ -238,8 +238,8 @@ export function SiteDetailContent({ siteId }: SiteDetailContentProps) {
     await archiveSiteMutation.mutateAsync({ id: site.id, name: site.name });
   };
 
-  const handleDeleteSite = async (id: string, name?: string) => {
-    await deleteSiteMutation.mutateAsync({ id, name });
+  const handleDeleteSite = async (id: string, name?: string, force?: boolean) => {
+    await deleteSiteMutation.mutateAsync({ id, name, force });
     router.push("/sites");
   };
 

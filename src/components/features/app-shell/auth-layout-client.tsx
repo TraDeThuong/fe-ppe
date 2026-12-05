@@ -16,6 +16,7 @@ import {
   isMaintenanceBypassed,
 } from "@/config/navigation";
 import { matchesRoutePrefix, PROTECTED_AUTH_PREFIXES } from "@/config/routes";
+import { consumeSkipNextOnce } from "@/lib/safe-redirect";
 
 /**
  * Tách hook usePathname() vào component con bọc trong <Suspense fallback={null}>
@@ -39,6 +40,11 @@ function AuthRouteGuardEffect({
     const isProtected = matchesRoutePrefix(currentPath, PROTECTED_AUTH_PREFIXES);
 
     if (status === "unauthenticated" && isProtected) {
+      // Đăng xuất chủ động (đổi mật khẩu…) → về /login trơn, cùng đích với form
+      if (consumeSkipNextOnce()) {
+        router.replace("/login");
+        return;
+      }
       router.replace(`/login?next=${encodeURIComponent(`${currentPath}${search}`)}`);
       return;
     }

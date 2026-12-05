@@ -1,9 +1,12 @@
 "use client";
 
-import { KeyRound } from "lucide-react";
+import { KeyRound, Loader2, LogOut } from "lucide-react";
+
+import { Button } from "@ui/button";
 
 import { ChangePasswordForm } from "@/components/features/auth/forms/change-password-form";
 import { useAuth } from "@/contexts/AuthContext";
+import { useLogout } from "@/hooks/auth";
 import { useLocale } from "@/providers/locale-provider";
 
 /**
@@ -16,6 +19,13 @@ export default function ChangePasswordPage() {
   const { user } = useAuth();
 
   const forced = Boolean(user?.mustChangePassword);
+
+  // Bị ép đổi mật khẩu thì AppShell (có menu Đăng xuất) bị ẩn — cho lối thoát
+  // ngay tại trang. Hard navigation: router.replace sẽ đua với effect của (auth)
+  // layout đẩy sang /login?next=%2Fchange-password khi status → unauthenticated.
+  const logout = useLogout({
+    onSettled: () => window.location.assign("/login"),
+  });
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-background p-4 sm:p-6">
@@ -33,6 +43,24 @@ export default function ChangePasswordPage() {
         </div>
 
         <ChangePasswordForm />
+
+        {forced && (
+          <Button
+            type="button"
+            variant="outline"
+            className="mt-3 w-full"
+            data-testid="change-password-logout"
+            disabled={logout.isPending}
+            onClick={() => logout.mutate(undefined)}
+          >
+            {logout.isPending ? (
+              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <LogOut className="size-4" aria-hidden="true" />
+            )}
+            {t("common.logout")}
+          </Button>
+        )}
       </div>
     </main>
   );

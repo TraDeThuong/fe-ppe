@@ -1,6 +1,4 @@
-import { Suspense } from "react";
-import { Loader } from "@/components/ui/loader";
-import CatchAllContent from "./catch-all-content";
+import { notFound } from "next/navigation";
 
 export function generateStaticParams() {
   return [
@@ -8,16 +6,11 @@ export function generateStaticParams() {
   ];
 }
 
-export default function CatchAllPage() {
-  return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-screen items-center justify-center bg-background text-muted-foreground">
-          <Loader showLabel />
-        </div>
-      }
-    >
-      <CatchAllContent />
-    </Suspense>
-  );
+/**
+ * Mọi URL không khớp route nào rơi vào đây. Gọi notFound() (ngoài Suspense, trước khi
+ * stream) để Next trả HTTP 404 và hiển thị app/(auth)/not-found.tsx, thay vì render
+ * <NotFound /> với HTTP 200 (soft-404).
+ */
+export default function CatchAllPage(): never {
+  notFound();
 }

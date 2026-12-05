@@ -14,6 +14,7 @@ import {
   consumeOAuthState,
   getGoogleRedirectUri,
 } from "@/lib/oauth";
+import { clearPkceVerifier, consumePkceVerifier } from "@/lib/pkce";
 import { consumePendingNext, stripQueryParams } from "@/lib/safe-redirect";
 import { useLocale } from "@/providers/locale-provider";
 
@@ -113,6 +114,7 @@ export default function GoogleCallbackPage() {
     // User từ chối cấp quyền trên màn hình Google (error=access_denied...)
     if (oauthError) {
       clearOAuthState();
+      clearPkceVerifier();
       setStatus({
         kind: "error",
         message: t("callback.cancelled"),
@@ -122,6 +124,10 @@ export default function GoogleCallbackPage() {
     }
 
     // Thiếu code hoặc state không khớp bản đã lưu → nghi CSRF → lỗi chung
+    // Verifier PKCE dùng 1 lần — lấy ra (và xóa) trước mọi nhánh
+    const codeVerifier = consumePkceVerifier();
+    const pkceParams = codeVerifier ? { codeVerifier } : {};
+
     if (!code || !state || !consumeOAuthState(state)) {
       setStatus({ kind: "error", message: t("callback.genericError"), isLinkMode: false });
       return;
@@ -129,11 +135,16 @@ export default function GoogleCallbackPage() {
 
     // Nhánh liên kết tài khoản Google (đến từ SocialPanel — user đang đăng nhập)
     if (state.startsWith(LINK_STATE_PREFIX)) {
-      linkSocial.mutate({ provider: "GOOGLE", code, redirectUri: getGoogleRedirectUri() });
+      linkSocial.mutate({
+        provider: "GOOGLE",
+        code,
+        redirectUri: getGoogleRedirectUri(),
+        ...pkceParams,
+      });
       return;
     }
 
-    googleLogin.mutate({ code, redirectUri: getGoogleRedirectUri() });
+    googleLogin.mutate({ code, redirectUri: getGoogleRedirectUri(), ...pkceParams });
     // Chạy đúng 1 lần khi vào trang — tham chiếu t/googleLogin ổn định
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

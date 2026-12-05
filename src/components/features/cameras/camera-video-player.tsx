@@ -16,6 +16,18 @@ import {
 import type { LiveSessionInfo } from "@/types/ai-test.types";
 import type { CameraItem } from "@/types";
 
+const STREAM_RETRY_BASE_MS = 1500;
+const STREAM_RETRY_MAX_MS = 30_000;
+
+/**
+ * Backoff tăng dần có trần khi luồng MJPEG bị ngắt (vd Vercel kết thúc invocation của proxy):
+ * 1.5s → 3s → 6s → 12s → 24s → 30s (giữ 30s). Reset về 1.5s khi ảnh tải lại được.
+ */
+export function getStreamRetryDelayMs(attempt: number): number {
+  const safeAttempt = Math.max(0, Math.floor(attempt));
+  return Math.min(STREAM_RETRY_BASE_MS * 2 ** Math.min(safeAttempt, 10), STREAM_RETRY_MAX_MS);
+}
+
 export interface CameraVideoPlayerProps {
   camera: CameraItem;
   liveSession?: LiveSessionInfo;
@@ -49,6 +61,7 @@ export const CameraVideoPlayer = memo(function CameraVideoPlayer({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [streamError, setStreamError] = useState(false);
   const [retryNonce, setRetryNonce] = useState<number>(0);
+  const retryAttemptRef = useRef(0);
   const [isVisible, setIsVisible] = useState(true);
 
   useEffect(() => {
@@ -77,11 +90,17 @@ export const CameraVideoPlayer = memo(function CameraVideoPlayer({
   }, [camera.id, isRunning]);
 
   useEffect(() => {
+    if (!isRunning) retryAttemptRef.current = 0;
+  }, [camera.id, isRunning]);
+
+  useEffect(() => {
     if (!isRunning || !streamError || !isVisible) return;
+    const delay = getStreamRetryDelayMs(retryAttemptRef.current);
     const timer = window.setTimeout(() => {
+      retryAttemptRef.current += 1;
       setRetryNonce(Date.now());
       setStreamError(false);
-    }, 1500);
+    }, delay);
     return () => window.clearTimeout(timer);
   }, [isRunning, isVisible, streamError]);
   const metrics = liveSession?.metrics;
@@ -164,6 +183,9 @@ export const CameraVideoPlayer = memo(function CameraVideoPlayer({
             <img
               src={aiTestService.getLiveStreamUrl(liveId, retryNonce || undefined)}
               alt={`AI Live Stream ${camera.name}`}
+              onLoad={() => {
+                retryAttemptRef.current = 0;
+              }}
               onError={() => setStreamError(true)}
               className="h-full w-full object-contain"
             />

@@ -9,6 +9,14 @@ import {
   PUBLIC_AUTH_PREFIXES,
 } from "@/config/routes";
 import { config as proxyConfig, proxy } from "../../../proxy";
+import { __resetApiAuthCache } from "../server-api-auth";
+
+/** Các nhánh điều hướng của proxy chạy đồng bộ; chỉ tài nguyên dev mới cần chờ /auth/me. */
+function syncProxy(req: NextRequest) {
+  const res = proxy(req);
+  assert.ok(!(res instanceof Promise), "proxy phải trả kết quả đồng bộ cho route điều hướng");
+  return res;
+}
 
 describe("AI Sandbox route permissions", () => {
   it("requires both permissions for the studio and leaves the metrics page available", () => {
@@ -67,7 +75,7 @@ describe("proxy route guard (Layer 1)", () => {
 
     for (const pathname of testPaths) {
       const req = new NextRequest(`http://localhost:3000${pathname}`);
-      const res = proxy(req);
+      const res = syncProxy(req);
       assert.equal(res.status, 307, `Expected 307 redirect for ${pathname}`);
       assert.equal(
         res.headers.get("location"),
@@ -80,7 +88,7 @@ describe("proxy route guard (Layer 1)", () => {
     const req = new NextRequest("http://localhost:3000/incidents", {
       headers: { cookie: "accessToken=stale-jwt" },
     });
-    const res = proxy(req);
+    const res = syncProxy(req);
     assert.equal(res.status, 307);
     assert.equal(
       res.headers.get("location"),
@@ -93,14 +101,14 @@ describe("proxy route guard (Layer 1)", () => {
       cookie: "accessToken=valid-jwt; ppe_session_active=1",
     };
 
-    const allowed = proxy(
+    const allowed = syncProxy(
       new NextRequest("http://localhost:3000/incidents", {
         headers: sessionHeader,
       }),
     );
     assert.equal(allowed.status, 200);
 
-    const loginRedirect = proxy(
+    const loginRedirect = syncProxy(
       new NextRequest("http://localhost:3000/login", {
         headers: sessionHeader,
       }),
@@ -109,7 +117,7 @@ describe("proxy route guard (Layer 1)", () => {
     assert.equal(loginRedirect.headers.get("location"), "http://localhost:3000/");
 
     for (const exceptionPath of ["/verify-email/deactivate", "/auth/callback"]) {
-      const exceptionRes = proxy(
+      const exceptionRes = syncProxy(
         new NextRequest(`http://localhost:3000${exceptionPath}`, {
           headers: sessionHeader,
         }),
@@ -122,7 +130,7 @@ describe("proxy route guard (Layer 1)", () => {
     const req = new NextRequest(
       "http://localhost:3000/incidents?status=CONFIRMED&severity=CRITICAL",
     );
-    const res = proxy(req);
+    const res = syncProxy(req);
     assert.equal(res.status, 307);
     assert.equal(
       res.headers.get("location"),
@@ -133,21 +141,39 @@ describe("proxy route guard (Layer 1)", () => {
 
 
 describe("development-only assets", () => {
-  it("are only served to signed-in users in production", () => {
+  it("are only served to users whose session is verified by /auth/me in production (#80)", async () => {
     const env = process.env as Record<string, string | undefined>;
     const previous = env.NODE_ENV;
+    const originalFetch = globalThis.fetch;
     env.NODE_ENV = "production";
+    __resetApiAuthCache();
+    globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+      const cookie = new Headers(init?.headers).get("cookie") ?? "";
+      if (cookie !== "accessToken=valid-jwt") {
+        return new Response(JSON.stringify({ success: false }), { status: 401 });
+      }
+      return new Response(
+        JSON.stringify({ success: true, data: { id: "u1", role: "WORKER", permissions: [], isActive: true } }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }) as typeof fetch;
     try {
       for (const asset of ["/videos/cameras/a.mp4", "/data/log.json", "/images/evidence/x.jpg"]) {
-        assert.equal(proxy(new NextRequest(`http://localhost:3000${asset}`)).status, 404, asset);
-        const signedIn = new NextRequest(`http://localhost:3000${asset}`, {
-          headers: { cookie: "accessToken=jwt; ppe_session_active=1" },
+        assert.equal((await proxy(new NextRequest(`http://localhost:3000${asset}`))).status, 404, asset);
+        const forged = new NextRequest(`http://localhost:3000${asset}`, {
+          headers: { cookie: "accessToken=fake; ppe_session_active=1" },
         });
-        assert.equal(proxy(signedIn).status, 200, asset);
+        assert.equal((await proxy(forged)).status, 404, `${asset} (cookie giả)`);
+        const signedIn = new NextRequest(`http://localhost:3000${asset}`, {
+          headers: { cookie: "accessToken=valid-jwt; ppe_session_active=1" },
+        });
+        assert.equal((await proxy(signedIn)).status, 200, asset);
       }
     } finally {
       env.NODE_ENV = previous;
+      globalThis.fetch = originalFetch;
+      __resetApiAuthCache();
     }
-    assert.equal(proxy(new NextRequest("http://localhost:3000/videos/a.mp4")).status, 200);
+    assert.equal((await proxy(new NextRequest("http://localhost:3000/videos/a.mp4"))).status, 200);
   });
 });

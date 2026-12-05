@@ -293,6 +293,39 @@ describe("ai-metrics cards", () => {
     assert.ok(html.includes("Ngưng sử dụng"));
   });
 
+  it("ModelGovernanceTable keeps Deploy (rollback) for ARCHIVED versions of ACTIVE models (#85)", () => {
+    const html = renderWithProviders(
+      React.createElement(ModelGovernanceTable, {
+        canDeploy: true,
+        onDeploy: () => {},
+        models: [
+          {
+            id: "m-active",
+            name: "YOLO PPE",
+            code: "YOLO_PPE",
+            modelType: "OBJECT_DETECTION",
+            status: "ACTIVE",
+            createdAt: "2026-11-01T00:00:00.000Z",
+            updatedAt: "2026-11-01T00:00:00.000Z",
+            versions: [
+              {
+                id: "v-archived",
+                modelId: "m-active",
+                version: "1.0.0",
+                framework: "PyTorch",
+                inputSize: "640x640",
+                status: "ARCHIVED",
+                createdAt: "2026-11-01T00:00:00.000Z",
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    assert.ok(html.includes("rollback"));
+    assert.ok(!html.includes("Ngưng sử dụng"));
+  });
+
   it("ModelGovernanceTable displays newly registered models without versions", () => {
     const html = renderWithProviders(
       React.createElement(ModelGovernanceTable, {

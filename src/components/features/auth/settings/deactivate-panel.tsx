@@ -24,6 +24,7 @@ import {
   useRequestDeactivate,
 } from "@/hooks/auth";
 import { ApiError } from "@/lib/axios";
+import { PASSWORD_MAX_LENGTH } from "@/lib/password-policy";
 import { useLocale } from "@/providers/locale-provider";
 import { ErrorCode } from "@/types";
 
@@ -50,7 +51,8 @@ export function DeactivatePanel() {
       z.object({
         password: z
           .string()
-          .min(1, t("security.deactivate.passwordRequired")),
+          .min(1, t("security.deactivate.passwordRequired"))
+          .max(PASSWORD_MAX_LENGTH, t("security.passwordTooLong")),
         reason: z
           .string()
           .trim()
