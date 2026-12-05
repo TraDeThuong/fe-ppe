@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   ArrowRight,
@@ -31,6 +31,7 @@ import {
   getGoogleRedirectUri,
   saveOAuthState,
 } from "@/lib/oauth";
+import { preparePkce } from "@/lib/pkce";
 import {
   getConfig,
   isFeatureFlagEnabled,
@@ -69,6 +70,8 @@ export function SocialPanel() {
 
   const [googleParams, setGoogleParams] =
     useState<GoogleAuthUrlParams | null>(null);
+  // Chặn bấm đúp trong lúc await sinh PKCE (googleParams chưa kịp set)
+  const preparingLinkRef = useRef(false);
 
   const googleUrl = useGoogleUrl(googleParams ?? undefined, {
     enabled: googleParams !== null,
@@ -94,17 +97,21 @@ export function SocialPanel() {
     },
   });
 
-  function handleLinkGoogle() {
-    if (!socialLoginEnabled || googleParams !== null) return;
+  async function handleLinkGoogle() {
+    if (!socialLoginEnabled || googleParams !== null || preparingLinkRef.current) return;
+    preparingLinkRef.current = true;
 
     const state = `link:${generateOAuthState()}`;
 
     saveOAuthState(state);
     setLinkError(null);
+    const pkce = await preparePkce();
     setGoogleParams({
       redirectUri: getGoogleRedirectUri(),
       state,
+      ...(pkce ?? {}),
     });
+    preparingLinkRef.current = false;
   }
 
   useEffect(() => {

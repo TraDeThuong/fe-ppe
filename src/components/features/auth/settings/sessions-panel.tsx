@@ -13,6 +13,7 @@ import {
   ChevronRight,
   Globe2,
   LockKeyhole,
+  TriangleAlert,
 } from "lucide-react";
 
 import { Button } from "@ui/button";
@@ -104,7 +105,39 @@ export function SessionsPanel() {
     );
   }
 
-  if (sessions.isError || !sessions.data?.length) {
+  // Lỗi tải (mạng/5xx/403…) khác với "không có phiên" — cho thử lại thay vì báo rỗng
+  if (sessions.isError) {
+    return (
+      <div
+        data-testid="sessions-error"
+        className="relative overflow-hidden rounded-2xl border border-border/30 bg-background p-6 sm:p-8"
+      >
+        <div className="flex flex-col items-center py-5 text-center">
+          <div className="mb-4 flex size-16 items-center justify-center rounded-2xl border border-border/30 bg-background">
+            <TriangleAlert className="size-7 text-warning" strokeWidth={1.6} aria-hidden="true" />
+          </div>
+          <p className="text-sm font-medium text-muted-foreground">
+            {t("security.sessions.loadError")}
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="mt-4"
+            disabled={sessions.isFetching}
+            onClick={() => void sessions.refetch()}
+          >
+            {sessions.isFetching ? (
+              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+            ) : null}
+            {t("security.sessions.retry")}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!sessions.data?.length) {
     return (
       <div className="relative overflow-hidden rounded-2xl border border-border/30 bg-background p-6 sm:p-8">
         <div className="flex flex-col items-center py-5 text-center">

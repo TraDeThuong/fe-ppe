@@ -38,12 +38,17 @@ describe("auth-hook-utils", () => {
       assert.equal(shouldToastError(err), true);
     });
 
-    it("returns false for 422 VALIDATION_ERROR (handled inline by form components)", () => {
-      const err1 = new ApiError(422, "SOME_VALIDATION", "Invalid form field");
-      assert.equal(shouldToastError(err1), false);
+    it("returns false for 422 kèm errors[] (form hiển thị inline)", () => {
+      const err = new ApiError(422, ErrorCode.VALIDATION_ERROR, "Invalid form field", [
+        { field: "email", message: "Invalid email format" },
+      ]);
+      assert.equal(shouldToastError(err), false);
+    });
 
-      const err2 = new ApiError(400, ErrorCode.VALIDATION_ERROR, "Invalid form field");
-      assert.equal(shouldToastError(err2), false);
+    it("returns true cho 400/403 VALIDATION_ERROR hoặc 422 không có errors[] (#81 MF-9)", () => {
+      assert.equal(shouldToastError(new ApiError(400, ErrorCode.VALIDATION_ERROR, "redirectUri không hợp lệ")), true);
+      assert.equal(shouldToastError(new ApiError(403, ErrorCode.VALIDATION_ERROR, "Email Google chưa xác minh")), true);
+      assert.equal(shouldToastError(new ApiError(422, ErrorCode.VALIDATION_ERROR, "Invalid")), true);
     });
 
     it("returns true for client business errors (401, 403, 404, 409, 423)", () => {

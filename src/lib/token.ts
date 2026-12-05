@@ -89,6 +89,16 @@ export const tokenStore = {
     tokenGeneration += 1;
     persistTokenScope(toTokenScope(decodeJwtPayload(access)));
   },
+  /**
+   * Bỏ token trong bộ nhớ của tab này nhưng GIỮ phạm vi đã ghi nhớ (dùng chung mọi tab).
+   * Dùng khi tab khác vừa xoay vòng token: bản trong bộ nhớ đã cũ, cookie httpOnly mới là
+   * bản đúng và mọi service BE đều ưu tiên cookie hơn header Authorization.
+   */
+  dropInMemory: () => {
+    accessToken = null;
+    refreshToken = null;
+    tokenGeneration += 1;
+  },
   clear: () => {
     accessToken = null;
     refreshToken = null;

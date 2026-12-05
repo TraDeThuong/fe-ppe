@@ -161,13 +161,18 @@ export default function SystemContent() {
   const [pendingTargetEnabled, setPendingTargetEnabled] = useState(false);
 
   // Data queries
-  const { data: configsData, isLoading: isLoadingConfigs, isFetching: configsFetching, error: configsError, refetch: refetchConfigs } = useSystemConfigs({
-    search: debouncedSearch || undefined,
-    category: category || undefined,
-    isPublic: isPublicFilter === "all" ? undefined : isPublicFilter === "true",
-    page,
-    limit,
-  });
+  // Bảng phân trang chỉ cần khi đang ở tab "configs"; KPI dùng truy vấn tổng (limit 100) bên dưới
+  const isConfigsTab = activeTab === "configs";
+  const { data: configsData, isLoading: isLoadingConfigs, isFetching: configsFetching, error: configsError, refetch: refetchConfigs } = useSystemConfigs(
+    {
+      search: debouncedSearch || undefined,
+      category: category || undefined,
+      isPublic: isPublicFilter === "all" ? undefined : isPublicFilter === "true",
+      page,
+      limit,
+    },
+    { enabled: isConfigsTab },
+  );
 
   // Truy vấn danh sách cấu hình tổng thể (tối đa 100 bản ghi) để thống kê đúng phân bổ Category và Public/Private
   const {
@@ -312,7 +317,8 @@ export default function SystemContent() {
     void Promise.all([
       refetchHealth(),
       refetchFlags(),
-      refetchConfigs(),
+      // refetch() bỏ qua `enabled` → chỉ tải lại bảng phân trang khi đang mở tab "configs"
+      isConfigsTab ? refetchConfigs() : undefined,
       refetchAllConfigs(),
     ]);
   };
@@ -396,7 +402,7 @@ export default function SystemContent() {
         healthReport={healthReport}
         featureFlags={featureFlags}
         configs={allConfigs}
-        loading={isLoadingConfigs || isLoadingAllConfigs || isLoadingFlags}
+        loading={isLoadingAllConfigs || isLoadingFlags}
         healthLoading={isLoadingHealth}
         selectedStat={selectedStat}
         onSelectStat={handleSelectStat}
