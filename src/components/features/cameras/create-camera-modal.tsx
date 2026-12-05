@@ -452,7 +452,7 @@ export function CreateCameraModal({
               }}
               className="rounded-lg border border-border/50 bg-surface px-2 py-0.5 text-[10px] text-foreground/80 hover:bg-surface-elevated transition"
             >
-              {isVietnamese ? "Mẫu MP4 (Preview HTML5)" : "Sample MP4 (HTML5 Preview)"}
+              {isVietnamese ? "Mẫu HTTPS .mp4 (AI Live)" : "Sample HTTPS .mp4 (AI Live)"}
             </button>
             <button
               type="button"
