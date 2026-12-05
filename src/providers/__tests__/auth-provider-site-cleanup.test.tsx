@@ -132,4 +132,29 @@ describe("AuthProvider ppe_site cleanup", () => {
       }
     });
   });
+
+  it("đồng bộ /auth/me khi focus có cooldown, không gọi lại mỗi lần chuyển cửa sổ (#80)", async (t) => {
+    await withAuthDom(async ({ window, mount }) => {
+      const app = await mount();
+      const getMe = t.mock.method(authService, "getMe", async () => {
+        throw new ApiError(0, "NETWORK_ERROR", "offline");
+      });
+      try {
+        await act(async () => {
+          app.setUser({ id: "user-1", role: "ADMIN", permissions: [], siteIds: [] });
+        });
+        for (let i = 0; i < 3; i += 1) {
+          await act(async () => {
+            window.dispatchEvent(new window.Event("focus"));
+            window.document.dispatchEvent(new window.Event("visibilitychange"));
+            await new Promise((r) => setTimeout(r, 5));
+          });
+        }
+        assert.equal(getMe.mock.callCount(), 1);
+      } finally {
+        await app.unmount();
+      }
+    });
+  });
 });
+
