@@ -110,6 +110,29 @@ describe("API security guards (avatar-upload, jobs routes, next.config rewrites)
     assert.equal(uploadFetchCalls, 0);
   });
 
+  it("maps HTTP 403 from /auth/me to 403 (not 503) and keeps 5xx as 503 (#80)", async () => {
+    const targetUrl = "https://cdn.ppe.example/avatars/u1.png";
+    const makeReq = () =>
+      new NextRequest("https://ppe.example/api/avatar-upload", {
+        method: "PUT",
+        headers: {
+          cookie: "accessToken=restricted",
+          "x-upload-url": targetUrl,
+          "content-type": "image/png",
+        },
+        body: "pngbytes",
+      });
+
+    meStub = { status: 403 };
+    const forbidden = await putAvatarUpload(makeReq());
+    assert.equal(forbidden.status, 403);
+    assert.deepEqual(await forbidden.json(), { detail: "Forbidden" });
+
+    meStub = { status: 502 };
+    assert.equal((await putAvatarUpload(makeReq())).status, 503);
+    assert.equal(uploadFetchCalls, 0);
+  });
+
   it("blocks inactive users and cross-origin/cross-site CSRF on PUT /api/avatar-upload with 403", async () => {
     const targetUrl = "https://cdn.ppe.example/avatars/u1.png";
 
