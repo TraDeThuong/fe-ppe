@@ -11,6 +11,7 @@ import {
 
 const originalFetch = globalThis.fetch;
 const originalPublicAiUrl = process.env.NEXT_PUBLIC_AI_ENGINE_URL;
+const originalPublicSandboxUrl = process.env.NEXT_PUBLIC_AI_SANDBOX_URL;
 
 afterEach(() => {
   globalThis.fetch = originalFetch;
@@ -18,6 +19,11 @@ afterEach(() => {
     delete process.env.NEXT_PUBLIC_AI_ENGINE_URL;
   } else {
     process.env.NEXT_PUBLIC_AI_ENGINE_URL = originalPublicAiUrl;
+  }
+  if (originalPublicSandboxUrl === undefined) {
+    delete process.env.NEXT_PUBLIC_AI_SANDBOX_URL;
+  } else {
+    process.env.NEXT_PUBLIC_AI_SANDBOX_URL = originalPublicSandboxUrl;
   }
   tokenStore.clear();
 });
@@ -168,5 +174,34 @@ describe("aiTestService (Production 24/7 & Auth integration)", () => {
     });
     assert.ok(csp.includes("https://smart-ppe-api.eastasia.cloudapp.azure.com"));
   });
-});
 
+  it("Sandbox upload ưu tiên NEXT_PUBLIC_AI_SANDBOX_URL, AI Live vẫn dùng NEXT_PUBLIC_AI_ENGINE_URL (#85)", async () => {
+    tokenStore.setTokens("direct-upload-token", "refresh-token");
+    const sampleFile = new File([new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112])], "demo.mp4", {
+      type: "video/mp4",
+    });
+    const urls: string[] = [];
+    globalThis.fetch = (async (input) => {
+      urls.push(String(input));
+      return new Response(JSON.stringify({ job_id: "j1", filename: "j1.mp4" }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }) as typeof fetch;
+
+    process.env.NEXT_PUBLIC_AI_ENGINE_URL = "https://ai.example.com";
+    process.env.NEXT_PUBLIC_AI_SANDBOX_URL = " https://sandbox.example.com/ ";
+    await aiSandboxService.uploadVideo(sampleFile);
+    await aiTestService.uploadVideo(sampleFile);
+    assert.deepEqual(urls, [
+      "https://sandbox.example.com/api/upload",
+      "https://ai.example.com/api/upload",
+    ]);
+
+    const csp = buildContentSecurityPolicy({
+      NODE_ENV: "production",
+      NEXT_PUBLIC_AI_SANDBOX_URL: "https://sandbox.example.com",
+    });
+    assert.ok(csp.includes("https://sandbox.example.com"));
+  });
+});

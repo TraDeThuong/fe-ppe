@@ -140,7 +140,10 @@ function createAiTestService(studio = false) {
     async uploadVideo(file: File): Promise<UploadJobResponse> {
       const formData = new FormData();
       formData.append("file", file);
-      const directBase = (process.env.NEXT_PUBLIC_AI_ENGINE_URL || "")
+      // Sandbox (test-ui/server.py) có thể chạy tách instance với AI Engine production: ưu tiên
+      // NEXT_PUBLIC_AI_SANDBOX_URL để job vừa upload nằm cùng máy với /studio/api/jobs/:id/start.
+      const sandboxBase = studio ? (process.env.NEXT_PUBLIC_AI_SANDBOX_URL || "").trim() : "";
+      const directBase = (sandboxBase || process.env.NEXT_PUBLIC_AI_ENGINE_URL || "")
         .trim()
         .replace(/\/+$/, "");
       if (directBase) {
