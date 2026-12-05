@@ -9,6 +9,7 @@ import type {
   CreateAssignmentPayload,
   CreateIncidentPayload,
   IncidentItem,
+  ResolutionAction,
   ReviewIncidentPayload,
   UpdateIncidentPayload,
 } from "@/types";
@@ -53,6 +54,7 @@ export interface IncidentActionModalsProps {
     id: string,
     payload: {
       resolutionNote: string;
+      resolutionAction?: ResolutionAction;
       afterFixFile?: File | null;
       closeImmediately?: boolean;
     },
@@ -77,6 +79,7 @@ export interface IncidentActionModalsProps {
   onClearBatchResolve: () => void;
   onSubmitBatchResolve: (payload: {
     resolutionNote: string;
+    resolutionAction?: ResolutionAction;
     afterFixFile?: File | null;
     closeImmediately?: boolean;
   }) => Promise<void>;

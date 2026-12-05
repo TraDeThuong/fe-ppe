@@ -6,7 +6,12 @@ import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { useEntityLookup } from "@/hooks/use-entity-lookup";
 import { useLocale } from "@/providers/locale-provider";
-import type { IncidentItem } from "@/types";
+import type { IncidentItem, ResolutionAction } from "@/types";
+import {
+  DEFAULT_RESOLUTION_ACTION,
+  ResolutionActionField,
+  useResolutionActionVisible,
+} from "./resolution-action-field";
 
 export interface BatchResolveModalProps {
   open: boolean;
@@ -14,6 +19,7 @@ export interface BatchResolveModalProps {
   incidents: IncidentItem[];
   onSubmit: (payload: {
     resolutionNote: string;
+    resolutionAction?: ResolutionAction;
     afterFixFile?: File | null;
     closeImmediately?: boolean;
   }) => Promise<void>;
@@ -43,6 +49,8 @@ export function BatchResolveModal({
   const [afterFixFile, setAfterFixFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [closeImmediately, setCloseImmediately] = useState(false);
+  const [resolutionAction, setResolutionAction] = useState<ResolutionAction>(DEFAULT_RESOLUTION_ACTION);
+  const showResolutionAction = useResolutionActionVisible();
   const [error, setError] = useState<string | null>(null);
   const dirty = open && (!!resolutionNote.trim() || !!afterFixFile);
   useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
@@ -71,6 +79,7 @@ export function BatchResolveModal({
       setError(null);
       setAfterFixFile(null);
       setCloseImmediately(false);
+      setResolutionAction(DEFAULT_RESOLUTION_ACTION);
     }
   }, [open]);
 
@@ -89,6 +98,7 @@ export function BatchResolveModal({
     try {
       await onSubmit({
         resolutionNote: resolutionNote.trim(),
+        ...(showResolutionAction ? { resolutionAction } : {}),
         afterFixFile,
         closeImmediately: canClose ? closeImmediately : false,
       });
@@ -197,6 +207,15 @@ export function BatchResolveModal({
             required
           />
         </div>
+
+        {showResolutionAction && (
+          <ResolutionActionField
+            value={resolutionAction}
+            onChange={setResolutionAction}
+            disabled={loading}
+            isVietnamese={isVietnamese}
+          />
+        )}
 
         <div className="space-y-2">
           <label className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">

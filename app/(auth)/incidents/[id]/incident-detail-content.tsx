@@ -394,6 +394,7 @@ function IncidentDetailBody({ id }: IncidentDetailContentProps) {
       const res = await resolveIncidentsWithReport({
         incidents: [incident],
         resolutionNote: payload.resolutionNote,
+        resolutionAction: payload.resolutionAction,
         afterFixFile: payload.afterFixFile,
         closeImmediately: payload.closeImmediately,
         officerName: user?.fullName || user?.email || undefined,

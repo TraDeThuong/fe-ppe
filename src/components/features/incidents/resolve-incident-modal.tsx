@@ -5,7 +5,12 @@ import { Camera, CheckCircle2, Loader2, ShieldAlert, X } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { useLocale } from "@/providers/locale-provider";
-import type { IncidentItem, ResolveIncidentPayload } from "@/types";
+import type { IncidentItem, ResolutionAction, ResolveIncidentPayload } from "@/types";
+import {
+  DEFAULT_RESOLUTION_ACTION,
+  ResolutionActionField,
+  useResolutionActionVisible,
+} from "./resolution-action-field";
 
 export interface ResolveIncidentSubmitPayload extends ResolveIncidentPayload {
   afterFixFile?: File | null;
@@ -41,6 +46,8 @@ export function ResolveIncidentModal({
   const [afterFixFile, setAfterFixFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [closeImmediately, setCloseImmediately] = useState(false);
+  const [resolutionAction, setResolutionAction] = useState<ResolutionAction>(DEFAULT_RESOLUTION_ACTION);
+  const showResolutionAction = useResolutionActionVisible();
   const [error, setError] = useState<string | null>(null);
   const dirty = open && (!!resolutionNote.trim() || !!afterFixFile);
   useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
@@ -61,6 +68,7 @@ export function ResolveIncidentModal({
       setError(null);
       setAfterFixFile(null);
       setCloseImmediately(false);
+      setResolutionAction(DEFAULT_RESOLUTION_ACTION);
     }
   }, [open]);
 
@@ -81,6 +89,7 @@ export function ResolveIncidentModal({
     try {
       await onSubmit(incident.id, {
         resolutionNote: resolutionNote.trim(),
+        ...(showResolutionAction ? { resolutionAction } : {}),
         afterFixFile,
         closeImmediately: canClose ? closeImmediately : false,
         advance: groupMode && (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "next",
@@ -189,6 +198,15 @@ export function ResolveIncidentModal({
             required
           />
         </div>
+
+        {showResolutionAction && (
+          <ResolutionActionField
+            value={resolutionAction}
+            onChange={setResolutionAction}
+            disabled={loading}
+            isVietnamese={isVietnamese}
+          />
+        )}
 
         {/* Ảnh đối chứng sau khắc phục (Tùy chọn) */}
         <div className="space-y-2">
