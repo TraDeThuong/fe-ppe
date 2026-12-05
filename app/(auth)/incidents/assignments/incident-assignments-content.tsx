@@ -59,7 +59,7 @@ import {
 } from "@/lib/incident-workflow";
 import { incidentService } from "@/services/incident.service";
 import { toast } from "@/lib/toast";
-import type { IncidentItem } from "@/types";
+import type { IncidentItem, ResolutionAction } from "@/types";
 
 export default function IncidentAssignmentsContent() {
   const { t, locale } = useLocale();
@@ -623,6 +623,7 @@ export default function IncidentAssignmentsContent() {
 
   const handleConfirmBatchResolve = async (payload: {
     resolutionNote: string;
+    resolutionAction?: ResolutionAction;
     afterFixFile?: File | null;
     closeImmediately?: boolean;
   }) => {
@@ -632,6 +633,7 @@ export default function IncidentAssignmentsContent() {
       const res = await resolveIncidentsWithReport({
         incidents: batchResolveItems,
         resolutionNote: payload.resolutionNote,
+        resolutionAction: payload.resolutionAction,
         afterFixFile: payload.afterFixFile,
         closeImmediately: payload.closeImmediately,
         officerName: user?.fullName || user?.email || undefined,
@@ -900,6 +902,7 @@ export default function IncidentAssignmentsContent() {
             const res = await resolveIncidentsWithReport({
               incidents: [selectedIncident],
               resolutionNote: payload.resolutionNote,
+              resolutionAction: payload.resolutionAction,
               afterFixFile: payload.afterFixFile,
               closeImmediately: payload.closeImmediately,
               officerName: user?.fullName || user?.email || undefined,

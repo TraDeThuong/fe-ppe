@@ -935,6 +935,7 @@ export default function IncidentsContent() {
             const res = await resolveIncidentsWithReport({
               incidents: [selectedIncident],
               resolutionNote: payload.resolutionNote,
+              resolutionAction: payload.resolutionAction,
               afterFixFile: payload.afterFixFile,
               closeImmediately: payload.closeImmediately,
               officerName: user?.fullName || user?.email || undefined,

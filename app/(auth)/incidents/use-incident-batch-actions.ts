@@ -11,7 +11,7 @@ import {
 } from "@/lib/incident-actions";
 import { toast } from "@/lib/toast";
 import { useLocale } from "@/providers/locale-provider";
-import type { IncidentItem } from "@/types";
+import type { IncidentItem, ResolutionAction } from "@/types";
 
 interface IncidentBatchActionsOptions {
   closedHistoryAction: { label: string; href: string };
@@ -116,6 +116,7 @@ export function useIncidentBatchActions({
 
   const handleConfirmBatchResolve = async (payload: {
     resolutionNote: string;
+    resolutionAction?: ResolutionAction;
     afterFixFile?: File | null;
     closeImmediately?: boolean;
   }) => {
@@ -125,6 +126,7 @@ export function useIncidentBatchActions({
       const res = await resolveIncidentsWithReport({
         incidents: batchResolveItems,
         resolutionNote: payload.resolutionNote,
+        resolutionAction: payload.resolutionAction,
         afterFixFile: payload.afterFixFile,
         closeImmediately: payload.closeImmediately,
         officerName: user?.fullName || user?.email || undefined,
