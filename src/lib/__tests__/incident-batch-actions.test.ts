@@ -90,6 +90,33 @@ describe("resolveIncidentsWithReport via batch endpoints", () => {
   });
 });
 
+describe("resolveIncidentsWithReport forwards resolutionAction (#84)", () => {
+  it("sends resolutionAction to batch-resolve only when the caller passes it", async () => {
+    const payloads: Array<Record<string, unknown>> = [];
+    mock.method(incidentService, "batchResolveIncidents", async (payload: { ids: string[] }) => {
+      payloads.push(payload);
+      return { total: payload.ids.length, resolvedCount: payload.ids.length, newStatus: "RESOLVED", resolvedIds: payload.ids, skippedIds: [] };
+    });
+    mock.method(notificationService, "triggerIncidentNotification", async () => ({ dispatchedCount: 1, notifications: [] }));
+
+    await resolveIncidentsWithReport({ incidents: [fixtureIncident(1)], resolutionNote: "Đã phát đồ", resolutionAction: "EQUIPMENT_PROVIDED" });
+    await resolveIncidentsWithReport({ incidents: [fixtureIncident(2)], resolutionNote: "Đã nhắc nhở" });
+
+    assert.equal(payloads[0].resolutionAction, "EQUIPMENT_PROVIDED");
+    assert.ok(!("resolutionAction" in payloads[1]), "omitted → BE keeps its WARNING_ISSUED default");
+  });
+
+  it("keeps resolutionAction on the per-incident fallback", async () => {
+    mock.method(incidentService, "batchResolveIncidents", async () => { throw missing(); });
+    const resolve = mock.method(incidentService, "resolveIncident", async (id: string) => ({ ...fixtureIncident(1), id, status: "RESOLVED" as const }));
+    mock.method(notificationService, "triggerIncidentNotification", async () => ({ dispatchedCount: 1, notifications: [] }));
+
+    await resolveIncidentsWithReport({ incidents: [fixtureIncident(1)], resolutionNote: "Dừng thi công", resolutionAction: "SITE_SUSPENSION" });
+
+    assert.deepEqual(resolve.mock.calls[0].arguments[1], { resolutionNote: "Dừng thi công", resolutionAction: "SITE_SUSPENSION" });
+  });
+});
+
 describe("closeIncidentsBatch", () => {
   it("closes in one request and lists skipped ids", async () => {
     const batch = mock.method(incidentService, "batchCloseIncidents", async (payload: { ids: string[] }) => ({

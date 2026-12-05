@@ -11,6 +11,7 @@ import {
   type EvidenceItem,
   type IncidentItem,
   type NotificationSeverity,
+  type ResolutionAction,
   type SharedResolutionEvidencePayload,
 } from "@/types";
 import { env } from "@/config/env";
@@ -230,11 +231,14 @@ function sharedFromEvidence(evidence: EvidenceItem, file: File): SharedResolutio
 export async function resolveIncidentsWithReport(params: {
   incidents: readonly IncidentItem[];
   resolutionNote: string;
+  /** Không truyền → không gửi trường này, BE tự lấy WARNING_ISSUED. */
+  resolutionAction?: ResolutionAction;
   afterFixFile?: File | null;
   closeImmediately?: boolean;
   officerName?: string;
 }): Promise<ResolveIncidentsResult> {
-  const { resolutionNote, afterFixFile, closeImmediately, officerName } = params;
+  const { resolutionNote, resolutionAction, afterFixFile, closeImmediately, officerName } = params;
+  const actionField = resolutionAction ? { resolutionAction } : {};
   const incidents = [...new Map(params.incidents.map((inc) => [inc.id, inc])).values()];
   const empty: ResolveIncidentsResult = {
     resolvedCount: 0, resolvedIds: [], closedCount: 0, closeFailedCount: 0, failedCount: 0, reportSignalSent: false,
@@ -299,7 +303,7 @@ export async function resolveIncidentsWithReport(params: {
       if (useLegacy) break;
       try {
         const res = await incidentService.batchResolveIncidents({
-          ids, resolutionNote, ...(group.shared ? { sharedEvidence: group.shared } : {}),
+          ids, resolutionNote, ...actionField, ...(group.shared ? { sharedEvidence: group.shared } : {}),
         });
         for (const id of res.resolvedIds || []) resolved.add(id);
         const skipped = ids.filter((id) => !resolved.has(id));
@@ -335,7 +339,7 @@ export async function resolveIncidentsWithReport(params: {
           });
         }
       }
-      return incidentService.resolveIncident(inc.id, { resolutionNote });
+      return incidentService.resolveIncident(inc.id, { resolutionNote, ...actionField });
     });
     for (const inc of legacy.succeeded) resolved.add(inc.id);
     for (const failure of legacy.failed) fail([failure.item.id], failure.error, "Không thể báo cáo khắc phục sự cố.");
