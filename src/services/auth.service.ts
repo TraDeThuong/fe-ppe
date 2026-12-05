@@ -1,6 +1,7 @@
 import axios from "axios";
 
 import { ApiError, apiClient } from "@/lib/axios";
+import { tokenStore } from "@/lib/token";
 import type {
   AuthTokensDto,
   AvatarConfirmPayload,
@@ -312,10 +313,15 @@ export const authService = {
     } catch {
       // Khi Cloudflare R2 bucket chưa cấu hình CORS cho origin trình duyệt,
       // tự động chuyển tiếp qua Next.js Server-Side Route để hoàn tất tải lên
+      // Route BFF xác thực bằng cookie accessToken HOẶC Authorization: Bearer
+      // (guardApiRequest). Gắn kèm Bearer từ tokenStore phòng khi cookie không có
+      // trên origin FE (FE và BE khác domain) — axios thuần không qua interceptor.
+      const accessToken = tokenStore.getAccessToken();
       await axios.put("/api/avatar-upload", file, {
         headers: {
           "Content-Type": contentType,
           "x-upload-url": uploadUrl,
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
         },
       });
     }
