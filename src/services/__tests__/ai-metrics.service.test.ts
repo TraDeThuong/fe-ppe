@@ -1,7 +1,7 @@
 import "@/hooks/auth/__tests__/setup";
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { apiClient } from "@/lib/axios";
+import { apiClient, LONG_REQUEST_TIMEOUT_MS } from "@/lib/axios";
 import { AxiosError } from "axios";
 import { resolveAiPerformance } from "@/lib/ai-performance";
 import { aiMetricsService } from "../ai-metrics.service";
@@ -252,5 +252,27 @@ describe("aiMetricsService.getAiModels pagination", () => {
     };
     assert.deepEqual(await aiMetricsService.getAiModels(), []);
     await assert.rejects(aiMetricsService.getAiModels({ strict: true }));
+  });
+});
+
+describe("aiMetricsService.deployModelVersion (#85)", () => {
+  it("dùng timeout dài vì BE chờ đồng bộ AI Service tới ~20s", async () => {
+    let seen: { url?: string; method?: string; timeout?: number } = {};
+    apiClient.defaults.adapter = async (config) => {
+      seen = { url: config.url, method: config.method, timeout: config.timeout };
+      return {
+        status: 200,
+        statusText: "OK",
+        headers: {},
+        config,
+        data: { success: true, data: { ...version, status: "DEPLOYED" } },
+      };
+    };
+    const res = await aiMetricsService.deployModelVersion("m1", "v1");
+    assert.equal(seen.url, "/ai-models/m1/versions/v1/deploy");
+    assert.equal(seen.method, "patch");
+    assert.equal(seen.timeout, LONG_REQUEST_TIMEOUT_MS);
+    assert.ok((seen.timeout ?? 0) > 20_250);
+    assert.equal(res.status, "DEPLOYED");
   });
 });
