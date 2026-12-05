@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { sanitizeNextPath } from "../safe-redirect";
+import { afterEach, describe, it } from "node:test";
+import {
+  consumePendingNext,
+  resolvePostLoginRedirect,
+  sanitizeNextPath,
+  savePendingNext,
+} from "../safe-redirect";
 
 const ORIGIN = "http://localhost:3000";
 
@@ -28,5 +33,44 @@ describe("sanitizeNextPath", () => {
     assert.equal(sanitizeNextPath(null, ORIGIN), "/");
     assert.equal(sanitizeNextPath("", ORIGIN), "/");
     assert.equal(sanitizeNextPath("dashboard", ORIGIN), "/");
+  });
+});
+
+describe("resolvePostLoginRedirect (#81 MF-4: PublicGuard cùng đích với form)", () => {
+  const g = globalThis as unknown as { window?: unknown; sessionStorage?: unknown };
+  const originalWindow = g.window;
+  const originalSessionStorage = g.sessionStorage;
+
+  function setup(search: string) {
+    const store = new Map<string, string>();
+    g.sessionStorage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+    };
+    g.window = { location: { origin: ORIGIN, search } };
+  }
+
+  afterEach(() => {
+    g.window = originalWindow;
+    g.sessionStorage = originalSessionStorage;
+  });
+
+  it("ưu tiên ?next= trên URL", () => {
+    setup("?next=%2Fincidents%3Fstatus%3DOPEN");
+    savePendingNext("/reports");
+    assert.equal(resolvePostLoginRedirect(), "/incidents?status=OPEN");
+  });
+
+  it("không có ?next= → dùng next đang chờ nhưng KHÔNG xóa (form vẫn consume được)", () => {
+    setup("");
+    savePendingNext("/reports");
+    assert.equal(resolvePostLoginRedirect(), "/reports");
+    assert.equal(consumePendingNext(), "/reports");
+  });
+
+  it("không có gì → về trang gốc; next độc hại bị chặn", () => {
+    setup("?next=%2F%2Fevil.com");
+    assert.equal(resolvePostLoginRedirect(), "/");
   });
 });

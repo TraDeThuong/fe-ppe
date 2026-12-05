@@ -60,6 +60,27 @@ export function consumePendingNext(): string {
   }
 }
 
+/** Đọc `next` đã lưu nhưng KHÔNG xóa — để form (consumePendingNext) vẫn lấy được đúng giá trị */
+export function peekPendingNext(): string {
+  try {
+    return sanitizeNextPath(sessionStorage.getItem(PENDING_NEXT_STORAGE_KEY));
+  } catch {
+    return "/";
+  }
+}
+
+/**
+ * Đích chuyển hướng sau khi đăng nhập xong: ưu tiên `?next=` trên URL (trang
+ * /login), sau đó tới `next` đã lưu qua bước /2fa hoặc Google. Dùng chung cho
+ * PublicGuard và form để cả hai cùng `router.replace` về một đích — tránh race
+ * guard thấy `authenticated` trước rồi đá về "/" làm mất `?next=`.
+ */
+export function resolvePostLoginRedirect(): string {
+  const fromUrl = readSafeNextFromUrl();
+  if (fromUrl !== "/") return fromUrl;
+  return peekPendingNext();
+}
+
 export function clearPendingNext(): void {
   try {
     sessionStorage.removeItem(PENDING_NEXT_STORAGE_KEY);
