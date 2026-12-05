@@ -22,7 +22,7 @@ import {
   type TurnstileFieldHandle,
 } from "../turnstile-field";
 
-type VerifyState = "verifying" | "success" | "expired" | "invalid" | "error";
+type VerifyState = "loading" | "confirm" | "verifying" | "success" | "expired" | "invalid" | "error";
 
 function readTokenFromUrl(): string | null {
   if (typeof window === "undefined") return null;
@@ -267,9 +267,9 @@ export function VerifyEmailForm() {
   const { t } = useLocale();
   const router = useRouter();
   const [token, setToken] = useState<string | null>(null);
-  // Luôn bắt đầu ở "verifying" để khớp server render (server không đọc được
+  // Luôn bắt đầu ở "loading" để khớp server render (server không đọc được
   // window.location) — token được đọc trong effect sau khi hydrate
-  const [state, setState] = useState<VerifyState>("verifying");
+  const [state, setState] = useState<VerifyState>("loading");
   const firedRef = useRef(false);
 
   const verify = useVerifyEmail({
@@ -305,9 +305,42 @@ export function VerifyEmailForm() {
       return;
     }
     setToken(urlToken);
-    verify.mutate({ token: urlToken });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // KHÔNG tự gọi API lúc mount: link scanner của hộp thư (Defender SafeLinks,
+    // Gmail prefetch…) có thể chạy JS và đốt token dùng 1 lần. Chờ người dùng
+    // bấm xác nhận — giống /verify-email/deactivate.
+    setState("confirm");
   }, []);
+
+  function submitVerify() {
+    if (!token || verify.isPending) return;
+    setState("verifying");
+    verify.mutate({ token });
+  }
+
+  if (state === "loading") {
+    return (
+      <div data-testid="verify-email-loading" className="flex flex-col items-center gap-4 py-6 text-center">
+        <Loader2 className="size-8 animate-spin text-muted-foreground" aria-hidden="true" />
+        <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
+      </div>
+    );
+  }
+
+  if (state === "confirm") {
+    return (
+      <StatusPanel
+        testId="verify-email-confirm"
+        icon={<Mail className="size-7" aria-hidden="true" />}
+        title={t("verifyEmail.confirmTitle")}
+        message={t("verifyEmail.confirmMessage")}
+        actions={
+          <Button type="button" onClick={submitVerify} disabled={verify.isPending}>
+            {t("verifyEmail.confirmAction")}
+          </Button>
+        }
+      />
+    );
+  }
 
   if (state === "verifying") {
     return (
