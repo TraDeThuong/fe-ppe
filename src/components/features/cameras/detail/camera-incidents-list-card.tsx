@@ -495,9 +495,15 @@ export const CameraIncidentsListCard = memo(function CameraIncidentsListCard({
                   key={cluster.clusterId}
                   cluster={cluster}
                   pair={pair}
+                  cameraCode={camera.code}
                   onInspectLightbox={
                     onInspectEvidence && lbIdx !== undefined
                       ? () => onInspectEvidence(pageLightboxItems, lbIdx)
+                      : undefined
+                  }
+                  onInspectResolvedItem={
+                    onInspectEvidence
+                      ? (item) => onInspectEvidence([item], 0)
                       : undefined
                   }
                 />

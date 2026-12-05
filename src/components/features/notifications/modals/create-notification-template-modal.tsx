@@ -8,6 +8,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useCan } from "@/hooks/use-can";
 import { useLocale } from "@/providers/locale-provider";
 import { useNotificationSound } from "@/hooks/notifications/use-notification-sound";
 import {
@@ -64,8 +65,13 @@ export function CreateNotificationTemplateModal({
   const [contentTemplate, setContentTemplate] = useState("");
   const [description, setDescription] = useState("");
   const [status, setStatus] = useState<"ACTIVE" | "INACTIVE">("ACTIVE");
+  const can = useCan();
+  const canReadTemplates =
+    can("NOTIFICATION_TEMPLATE_READ") || can("NOTIFICATION_TEMPLATE_MANAGE");
 
-  const { data: templatesCatalog = [] } = useNotificationTemplatesCatalog();
+  const { data: templatesCatalog = [] } = useNotificationTemplatesCatalog({
+    enabled: open && canReadTemplates,
+  });
   const existingTemplateCodes = useMemo(() => {
     const codes = new Set<string>();
     for (const item of PREDEFINED_SYSTEM_TEMPLATES) {

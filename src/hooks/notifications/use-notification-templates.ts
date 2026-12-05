@@ -273,9 +273,15 @@ export function useTestSendNotificationTemplate(
   });
 }
 
-export function useNotificationTemplatesCatalog() {
-  return useQuery({ queryKey: notificationKeys.templates({ catalog: true }), queryFn: () => collectCatalog(async (page, limit) => {
-    const response = await notificationService.getTemplates({ page, limit });
-    return { items: response.data, meta: response.meta };
-  }), staleTime: 60_000 });
+export function useNotificationTemplatesCatalog(options?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: notificationKeys.templates({ catalog: true }),
+    queryFn: () =>
+      collectCatalog(async (page, limit) => {
+        const response = await notificationService.getTemplates({ page, limit });
+        return { items: response.data, meta: response.meta };
+      }),
+    staleTime: 60_000,
+    enabled: options?.enabled ?? true,
+  });
 }

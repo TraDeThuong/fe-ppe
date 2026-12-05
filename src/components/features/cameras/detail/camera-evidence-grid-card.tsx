@@ -1,31 +1,43 @@
 "use client";
 
-import { memo } from "react";
+import { memo, useMemo } from "react";
 import Link from "next/link";
 import {
   ArrowUpRight,
   Clock,
   Expand,
   ImageOff,
+  Loader2,
   User,
 } from "lucide-react";
 import { NM } from "@/components/features/ai-test/nm-styles";
 import { formatViolationLabel } from "@/components/features/ai-test/ai-test-utils";
 import { getIncidentEvidenceUrl } from "@/components/features/incidents/incident-table";
+import {
+  isReferenceEvidenceItem,
+  isVideoEvidence,
+} from "@/components/features/incidents/viewer/evidence-media-utils";
+import { useEvidenceViewUrl } from "@/hooks/incidents/use-evidences";
 import { useLocale } from "@/providers/locale-provider";
+import { EVIDENCE_TYPE } from "@/types";
+import type { EvidenceItem as AiEvidenceItem } from "@/types/ai-test.types";
 import type { ExtractedIncidentEvidencePair } from "../camera-live-helpers";
 import type { IncidentCluster } from "@/lib/incident-cluster-engine";
 
 export interface CameraEvidenceGridCardProps {
   cluster: IncidentCluster;
   pair: ExtractedIncidentEvidencePair;
+  cameraCode?: string;
   onInspectLightbox?: () => void;
+  onInspectResolvedItem?: (item: AiEvidenceItem) => void;
 }
 
 export const CameraEvidenceGridCard = memo(function CameraEvidenceGridCard({
   cluster,
   pair,
+  cameraCode,
   onInspectLightbox,
+  onInspectResolvedItem,
 }: CameraEvidenceGridCardProps) {
   const { locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
@@ -35,13 +47,68 @@ export const CameraEvidenceGridCard = memo(function CameraEvidenceGridCard({
     cluster.effectiveSeverity === "HIGH";
 
   const fallbackThumb = getIncidentEvidenceUrl(inc) || pair.primaryUrl;
-  const hasAnyImage = Boolean(pair.isPair || fallbackThumb);
+  const snapshotEv = useMemo(
+    () =>
+      inc.evidences?.find(
+        (ev) => !isVideoEvidence(ev) && ev.evidenceType === EVIDENCE_TYPE.SNAPSHOT,
+      ) ??
+      inc.evidences?.find(
+        (ev) => !isVideoEvidence(ev) && !isReferenceEvidenceItem(ev),
+      ) ??
+      null,
+    [inc.evidences],
+  );
+  const refEv = useMemo(
+    () =>
+      inc.evidences?.find(
+        (ev) => !isVideoEvidence(ev) && isReferenceEvidenceItem(ev),
+      ) ?? null,
+    [inc.evidences],
+  );
+
+  const signedAfter = useEvidenceViewUrl(
+    snapshotEv,
+    Boolean(snapshotEv?.id) && !pair.afterUrl && !fallbackThumb,
+  );
+  const signedBefore = useEvidenceViewUrl(
+    refEv,
+    Boolean(refEv?.id) && !pair.beforeUrl,
+  );
+
+  const effectiveAfterUrl =
+    pair.afterUrl || fallbackThumb || signedAfter.url || null;
+  const effectiveBeforeUrl = pair.beforeUrl || signedBefore.url || null;
+  const effectiveIsPair = Boolean(effectiveBeforeUrl && effectiveAfterUrl);
+  const effectivePrimary = effectiveAfterUrl || effectiveBeforeUrl || "";
+  const hasAnyImage = Boolean(effectiveIsPair || effectivePrimary);
+  const isResolvingImage =
+    !hasAnyImage && (signedAfter.isLoading || signedBefore.isLoading);
+
   const trackDisplay =
     cluster.personTrackId != null
       ? String(cluster.personTrackId)
       : inc.trackId != null
         ? String(inc.trackId)
         : pair.lightboxItem?.trackId;
+
+  const handleInspect =
+    onInspectLightbox ??
+    (onInspectResolvedItem && effectivePrimary
+      ? () =>
+          onInspectResolvedItem({
+            id: `db-${inc.id}`,
+            source: "live",
+            sourceId: cameraCode ? `${cameraCode} (DB)` : "Incident DB",
+            type: inc.violationType,
+            trackId: trackDisplay
+              ? String(trackDisplay)
+              : `DB-${inc.id.slice(0, 6)}`,
+            timestamp: inc.detectedAt || inc.createdAt,
+            beforeUrl: effectiveBeforeUrl,
+            afterUrl: effectiveAfterUrl,
+            primaryUrl: effectivePrimary,
+          })
+      : undefined);
 
   return (
     <article
@@ -98,18 +165,18 @@ export const CameraEvidenceGridCard = memo(function CameraEvidenceGridCard({
       {/* Image Stage: Side-by-side Before / After or Single Snapshot */}
       <button
         type="button"
-        disabled={!onInspectLightbox}
-        onClick={onInspectLightbox}
+        disabled={!handleInspect}
+        onClick={handleInspect}
         className={`relative w-full overflow-hidden rounded-xl p-1.5 text-left ${NM.recessed} ${
-          onInspectLightbox ? "cursor-pointer" : "cursor-default"
+          handleInspect ? "cursor-pointer" : "cursor-default"
         }`}
       >
-        {pair.isPair && pair.beforeUrl && pair.afterUrl ? (
+        {effectiveIsPair && effectiveBeforeUrl && effectiveAfterUrl ? (
           <div className="grid grid-cols-2 gap-1.5">
             <div className="relative overflow-hidden rounded-lg bg-black/10 dark:bg-black/35">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={pair.beforeUrl}
+                src={effectiveBeforeUrl}
                 alt={`Before ${inc.id}`}
                 loading="lazy"
                 className="aspect-[4/3] w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
@@ -122,7 +189,7 @@ export const CameraEvidenceGridCard = memo(function CameraEvidenceGridCard({
             <div className="relative overflow-hidden rounded-lg bg-black/10 dark:bg-black/35">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={pair.afterUrl}
+                src={effectiveAfterUrl}
                 alt={`After ${inc.id}`}
                 loading="lazy"
                 className="aspect-[4/3] w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
@@ -136,13 +203,20 @@ export const CameraEvidenceGridCard = memo(function CameraEvidenceGridCard({
           <div className="relative overflow-hidden rounded-lg bg-black/10 dark:bg-black/35">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={fallbackThumb}
+              src={effectivePrimary}
               alt={`Snapshot ${inc.id}`}
               loading="lazy"
               className="aspect-[16/9] w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
             />
             <span className="pointer-events-none absolute left-1.5 top-1.5 rounded-md bg-primary/90 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-primary-foreground shadow-sm">
               Snapshot
+            </span>
+          </div>
+        ) : isResolvingImage ? (
+          <div className="flex aspect-[16/9] w-full flex-col items-center justify-center gap-1.5 rounded-lg bg-foreground/[0.03] text-muted-foreground">
+            <Loader2 className="size-5 animate-spin opacity-60" />
+            <span className="text-[11px]">
+              {isVietnamese ? "Đang tải ảnh bằng chứng..." : "Loading snapshot..."}
             </span>
           </div>
         ) : (
@@ -154,7 +228,7 @@ export const CameraEvidenceGridCard = memo(function CameraEvidenceGridCard({
           </div>
         )}
 
-        {onInspectLightbox && (
+        {handleInspect && (
           <span className="pointer-events-none absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-lg bg-background/90 px-2 py-1 text-[10px] font-bold text-foreground opacity-0 shadow-sm backdrop-blur-sm transition-opacity duration-200 group-hover:opacity-100">
             <Expand className="size-3 text-primary" />
             <span>{isVietnamese ? "Phóng to" : "Zoom"}</span>
@@ -174,14 +248,14 @@ export const CameraEvidenceGridCard = memo(function CameraEvidenceGridCard({
         </span>
 
         <div className="flex items-center gap-1.5">
-          {onInspectLightbox && (
+          {handleInspect && (
             <button
               type="button"
-              onClick={onInspectLightbox}
+              onClick={handleInspect}
               className={`inline-flex h-7 items-center gap-1 rounded-lg px-2 text-[11px] font-bold text-foreground hover:text-primary ${NM.tactileBtn}`}
             >
               <Expand className="size-3" />
-              <span>{pair.isPair ? "B/A" : isVietnamese ? "Ảnh" : "Zoom"}</span>
+              <span>{effectiveIsPair ? "B/A" : isVietnamese ? "Ảnh" : "Zoom"}</span>
             </button>
           )}
           <Link

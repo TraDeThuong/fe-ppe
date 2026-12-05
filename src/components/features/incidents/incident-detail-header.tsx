@@ -453,8 +453,8 @@ export function IncidentDetailHeader({
                   disabled={isNotifying}
                   title={
                     isVietnamese
-                      ? "Gửi lại cảnh báo sự cố qua App & Email"
-                      : "Re-notify officers via App & Email"
+                      ? "Gửi lại cảnh báo sự cố qua App, Email & Zalo Bot"
+                      : "Re-notify officers via App, Email & Zalo Bot"
                   }
                   className={`group/act inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl px-3.5 text-xs font-bold text-amber-600 transition-all duration-200 hover:text-amber-700 active:scale-[0.98] disabled:opacity-50 dark:text-amber-400 ${NM.tactileBtn}`}
                 >

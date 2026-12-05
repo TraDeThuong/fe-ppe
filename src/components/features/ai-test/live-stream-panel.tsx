@@ -467,10 +467,11 @@ export function LiveStreamPanel({
       stats?.status === "initializing" ||
       stats?.status === "reconnecting");
   const metrics = stats?.metrics;
-  const resolvedDispatchEnabled =
+  const resolvedDispatchEnabled = Boolean(
     stats?.dispatch_enabled ??
-    activeSessionRecord?.dispatch_enabled ??
-    dispatchEnabled;
+      activeSessionRecord?.dispatch_enabled ??
+      false,
+  );
   const recentViolations = stats?.recent_violations ?? [];
   const liveEvidences = useMemo(
     () => (activeCameraId ? normalizeLiveEvidences(activeCameraId, stats ?? undefined).map(routeSandboxEvidence) : []),
