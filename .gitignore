@@ -46,5 +46,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# Log mẫu do scripts/auto_analyze_camera.py sinh ra khi chạy local — không đưa lên public (#80)
+# Log/video mẫu do scripts/auto_analyze_camera.py sinh ra khi chạy local — không đưa lên public (#80)
 /public/data/
+/public/videos/
