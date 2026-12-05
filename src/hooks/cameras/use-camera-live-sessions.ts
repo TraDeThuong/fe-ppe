@@ -377,7 +377,7 @@ export function useCameraLiveSessions(options?: {
     const now = Date.now();
     for (const sess of sessions) {
       if (sess.status !== "running") continue;
-      const syncedFps = computeSyncedLiveFps(sess.metrics);
+      const syncedFps = computeSyncedLiveFps(sess.metrics, { managed: sess.managed });
       if (!syncedFps) continue;
       const lastAt = lastSessionSyncMapRef.current.get(sess.camera_id) ?? 0;
       if (now - lastAt < 2500) continue;

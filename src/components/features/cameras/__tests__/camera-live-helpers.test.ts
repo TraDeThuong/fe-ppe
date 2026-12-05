@@ -296,6 +296,23 @@ test("computeSyncedLiveFps adapts target_fps and ai_fps to backend inference lat
   );
 });
 
+test("computeSyncedLiveFps không hạ FPS phiên managed (live_sync 24/7 giữ 25/10, tránh giành FPS làm lệch giờ AI)", () => {
+  const slowMetrics = {
+    fps: 24,
+    target_fps: 25,
+    ai_fps: 10,
+    inference_latency_ms: 250,
+    rule_latency_ms: 0.2,
+    e2e_alert_latency_ms: 0,
+    active_persons: 2,
+    active_violations: 1,
+    counts: { person: 2, helmet: 2, safety_vest: 1 },
+  };
+  assert.equal(computeSyncedLiveFps(slowMetrics, { managed: true }), null);
+  assert.deepEqual(computeSyncedLiveFps(slowMetrics, { managed: false }), { target_fps: 5, ai_fps: 5 });
+  assert.deepEqual(computeSyncedLiveFps(slowMetrics, {}), { target_fps: 5, ai_fps: 5 });
+});
+
 test("hasMaskedCredentials, canAutoStartCameraSource & resolveCameraSourceIssue handle masked RTSP and HTTPS .mp4", () => {
   assert.equal(hasMaskedCredentials("rtsp://admin:***@10.0.0.1:554/stream"), true);
   assert.equal(hasMaskedCredentials("rtsp://admin:pass@10.0.0.1:554/stream"), false);

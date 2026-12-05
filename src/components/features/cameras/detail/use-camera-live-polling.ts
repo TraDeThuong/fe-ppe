@@ -115,7 +115,9 @@ export function useCameraLivePolling({
           setStats((prev) => mergePolledStats(prev, data));
           if (canManageCamera && data.status === "running") {
             const now = Date.now();
-            const syncedFps = computeSyncedLiveFps(data.metrics);
+            const syncedFps = computeSyncedLiveFps(data.metrics, {
+              managed: data.managed ?? runningSession?.managed,
+            });
             if (syncedFps && now - lastAutoSyncAtRef.current >= 2500) {
               lastAutoSyncAtRef.current = now;
               void aiTestService
@@ -156,7 +158,7 @@ export function useCameraLivePolling({
         document.removeEventListener("visibilitychange", handleVisibility);
       }
     };
-  }, [activeTab, canManageCamera, isSessionActive, liveCameraId, onRefreshAiEngine, runningSession?.status, stats?.status]);
+  }, [activeTab, canManageCamera, isSessionActive, liveCameraId, onRefreshAiEngine, runningSession?.managed, runningSession?.status, stats?.status]);
 
   // Refresh DB Incidents on SSE violation alerts or sandbox live violation confirmation
   useEffect(() => {
