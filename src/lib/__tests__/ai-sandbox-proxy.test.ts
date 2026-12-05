@@ -47,14 +47,29 @@ function stubSandboxAuth(
   });
 }
 
+const UPSTREAM_ENV_KEYS = ["AI_SANDBOX_URL", "AI_ENGINE_URL", "NEXT_PUBLIC_AI_ENGINE_URL"] as const;
+
+function withUpstreamEnv(
+  t: test.TestContext,
+  values: Partial<Record<(typeof UPSTREAM_ENV_KEYS)[number], string>>,
+) {
+  const saved = UPSTREAM_ENV_KEYS.map((key) => [key, process.env[key]] as const);
+  for (const key of UPSTREAM_ENV_KEYS) {
+    const value = values[key];
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+  t.after(() => {
+    for (const [key, value] of saved) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+}
+
 test("the Sandbox proxy requires valid credentials and an explicit upstream", async (t) => {
   stubSandboxAuth(t, { role: "ADMIN", permissions: [] }, () => assert.fail("should not call upstream"));
-  const saved = process.env.AI_SANDBOX_URL;
-  delete process.env.AI_SANDBOX_URL;
-  t.after(() => {
-    if (saved === undefined) delete process.env.AI_SANDBOX_URL;
-    else process.env.AI_SANDBOX_URL = saved;
-  });
+  withUpstreamEnv(t, {});
 
   assert.equal((await GET(new NextRequest(url), context)).status, 401);
   const request = new NextRequest(url, { headers: { cookie: "accessToken=fixture" } });
@@ -97,12 +112,10 @@ test("the Sandbox proxy rejects fake tokens (401) and insufficient RBAC (403)", 
 });
 
 test("development uses the Sandbox published by Docker Compose", async (t) => {
-  const savedUrl = process.env.AI_SANDBOX_URL;
   const savedMode = process.env.NODE_ENV;
-  delete process.env.AI_SANDBOX_URL;
+  withUpstreamEnv(t, {});
   Object.assign(process.env, { NODE_ENV: "development" });
   t.after(() => {
-    if (savedUrl !== undefined) process.env.AI_SANDBOX_URL = savedUrl;
     if (savedMode === undefined) Reflect.deleteProperty(process.env, "NODE_ENV");
     else Object.assign(process.env, { NODE_ENV: savedMode });
   });
@@ -176,6 +189,64 @@ test("the Sandbox proxy blocks cross-origin CSRF and forwards upstream authoriza
   });
   const response = await POST(request, { params: Promise.resolve({ path: ["live", "start"] }) });
   assert.equal(response.status, 403);
+});
+
+test("without AI_SANDBOX_URL the proxy falls back to AI_ENGINE_URL /api/* (Vercel production)", async (t) => {
+  withUpstreamEnv(t, { AI_ENGINE_URL: "https://engine.example/" });
+  const seen: string[] = [];
+  stubSandboxAuth(t, { role: "ADMIN", permissions: [] }, async (target, init) => {
+    seen.push(`${init.method} ${target.href}`);
+    assert.equal(new Headers(init.headers).get("cookie"), "accessToken=fixture");
+    return Response.json([{ filename: "clip.mp4" }]);
+  });
+
+  const listReq = new NextRequest("https://ppe.example/api/ai-test/studio/live/videos", {
+    headers: { cookie: "accessToken=fixture" },
+  });
+  const listRes = await GET(listReq, { params: Promise.resolve({ path: ["live", "videos"] }) });
+  assert.equal(listRes.status, 200);
+
+  const modelsReq = new NextRequest("https://ppe.example/api/ai-test/studio/models", {
+    headers: { cookie: "accessToken=fixture" },
+  });
+  assert.equal((await GET(modelsReq, { params: Promise.resolve({ path: ["models"] }) })).status, 200);
+
+  assert.deepEqual(seen, [
+    "GET https://engine.example/api/live/videos",
+    "GET https://engine.example/api/models",
+  ]);
+});
+
+test("engine fallback uses NEXT_PUBLIC_AI_ENGINE_URL and answers 404 for offline jobs", async (t) => {
+  withUpstreamEnv(t, { NEXT_PUBLIC_AI_ENGINE_URL: "https://public-engine.example" });
+  const seen: string[] = [];
+  stubSandboxAuth(t, { role: "ADMIN", permissions: [] }, async (target) => {
+    seen.push(target.href);
+    return Response.json({ max_sessions: 4 });
+  });
+
+  const request = new NextRequest(url, { headers: { cookie: "accessToken=fixture" } });
+  const jobsRes = await GET(request, context);
+  assert.equal(jobsRes.status, 404);
+
+  const cfgReq = new NextRequest("https://ppe.example/api/ai-test/studio/live/config", {
+    headers: { cookie: "accessToken=fixture" },
+  });
+  assert.equal((await GET(cfgReq, { params: Promise.resolve({ path: ["live", "config"] }) })).status, 200);
+  assert.deepEqual(seen, ["https://public-engine.example/api/live/config"]);
+});
+
+test("AI_SANDBOX_URL still wins over the engine fallback", async (t) => {
+  withUpstreamEnv(t, {
+    AI_SANDBOX_URL: "http://sandbox.internal:8010",
+    AI_ENGINE_URL: "https://engine.example",
+  });
+  stubSandboxAuth(t, { role: "ADMIN", permissions: [] }, async (target) => {
+    assert.equal(target.href, "http://sandbox.internal:8010/studio/api/jobs/fixture-job/video?t=1");
+    return new Response("data");
+  });
+  const request = new NextRequest(url, { headers: { cookie: "accessToken=fixture" } });
+  assert.equal((await GET(request, context)).status, 200);
 });
 
 test("the Sandbox proxy sends AI_SANDBOX_AUTH_TOKEN as x-test-ui-token instead of the user JWT (#85)", async (t) => {

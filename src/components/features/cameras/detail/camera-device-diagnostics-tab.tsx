@@ -318,8 +318,8 @@ export const CameraDeviceDiagnosticsTab = memo(
                       </div>
                       <p className="text-[11px] text-muted-foreground">
                         {isVietnamese
-                          ? "Dùng khi nguồn DB là MP4 hoặc RTSP bị mask mật khẩu `:***@`"
-                          : "Use when DB source is MP4 or masked RTSP credentials `:***@`"}
+                          ? "Dùng khi cần thử video khác nguồn DB (HTTPS .mp4, video tải lên AI Server) hoặc RTSP bị ẩn mật khẩu `:***@`"
+                          : "Use to test a source other than the DB one (HTTPS .mp4, uploaded server video) or masked RTSP credentials `:***@`"}
                       </p>
                     </div>
                   </div>
@@ -364,8 +364,8 @@ export const CameraDeviceDiagnosticsTab = memo(
                     <div className="space-y-1.5">
                       <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                         {isVietnamese
-                          ? "Hoặc nhập Source Override (RTSP đầy đủ / YouTube / 0)"
-                          : "Or enter Source Override (Full RTSP / YouTube / 0)"}
+                          ? "Hoặc nhập Source Override (RTSP đầy đủ / YouTube / HTTPS .mp4 / 0)"
+                          : "Or enter Source Override (Full RTSP / YouTube / HTTPS .mp4 / 0)"}
                       </label>
                       <Input
                         size="sm"
@@ -373,8 +373,8 @@ export const CameraDeviceDiagnosticsTab = memo(
                         onChange={(e) => setDraftOverride(e.target.value)}
                         placeholder={
                           isVietnamese
-                            ? "rtsp://user:pass@ip:554/... hoặc video.mp4"
-                            : "rtsp://user:pass@ip:554/... or video.mp4"
+                            ? "rtsp://user:pass@ip:554/... hoặc https://.../video.mp4"
+                            : "rtsp://user:pass@ip:554/... or https://.../video.mp4"
                         }
                       />
                     </div>

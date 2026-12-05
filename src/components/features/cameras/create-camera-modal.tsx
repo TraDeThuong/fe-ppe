@@ -14,6 +14,7 @@ import {
 } from "@/lib/code-generator";
 import { useLocale } from "@/providers/locale-provider";
 import { hasMaskedCredentials } from "./camera-live-helpers";
+import { CameraVideoUploadField } from "./camera-video-upload-field";
 import type { CameraSourceType, CreateCameraPayload } from "@/types";
 
 /** Chỗ giữ IP LAN của máy chạy MediaMTX — user phải gõ đè trước khi lưu. */
@@ -70,6 +71,7 @@ export function CreateCameraModal({
   const [location, setLocation] = useState("");
   const [description, setDescription] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [videoUploading, setVideoUploading] = useState(false);
 
   const { data: zones = [] } = useSiteZones(
     siteId,
@@ -164,6 +166,11 @@ export function CreateCameraModal({
           ? "Địa chỉ URL không được chứa mật khẩu che giấu (***). Vui lòng nhập mật khẩu thực tế."
           : "Stream URL cannot contain masked credentials (***). Please enter the actual password.",
       );
+      return;
+    }
+
+    if (videoUploading) {
+      setError(isVietnamese ? "Vui lòng chờ tải video xong." : "Please wait for the video upload to finish.");
       return;
     }
 
@@ -452,7 +459,7 @@ export function CreateCameraModal({
               }}
               className="rounded-lg border border-border/50 bg-surface px-2 py-0.5 text-[10px] text-foreground/80 hover:bg-surface-elevated transition"
             >
-              {isVietnamese ? "Mẫu MP4 (Preview HTML5)" : "Sample MP4 (HTML5 Preview)"}
+              {isVietnamese ? "Mẫu HTTPS .mp4 (AI Live)" : "Sample HTTPS .mp4 (AI Live)"}
             </button>
             <button
               type="button"
@@ -508,6 +515,21 @@ export function CreateCameraModal({
               {isVietnamese ? "Test bằng webcam" : "Test with webcam"}
             </button>
           </div>
+          <CameraVideoUploadField
+            siteId={siteId || defaultSiteId}
+            isVietnamese={isVietnamese}
+            disabled={loading}
+            onBusyChange={setVideoUploading}
+            onUploaded={(url) => {
+              setStreamUrl(url);
+              setSourceType("FILE");
+              setError(null);
+              if (!name.trim()) setName(isVietnamese ? "Camera video tải lên" : "Uploaded video camera");
+              if (!isCodeManual || !code.trim() || isCodeTaken(code, existingCameraCodes)) {
+                handleRandomizeCode("VIDEO");
+              }
+            }}
+          />
           {streamUrl.includes(":8554/webcam") && (
             <p className="text-[10px] leading-relaxed text-muted-foreground">
               {isVietnamese
@@ -547,6 +569,7 @@ export function CreateCameraModal({
             variant="primary"
             disabled={
               loading ||
+              videoUploading ||
               sitesLoading ||
               (!siteId && !defaultSiteId && sites.length === 0)
             }

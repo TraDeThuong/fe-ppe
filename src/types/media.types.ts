@@ -13,6 +13,8 @@ export interface RequestMediaUploadUrlPayload {
   mimeType: string;
   size?: number;
   folder?: string;
+  /** BE `file.validation.ts`: siteId tùy chọn (UUID); vai trò giới hạn theo site cần gửi đúng site. */
+  siteId?: string;
   isPublic?: boolean;
   metadata?: Record<string, unknown>;
 }
