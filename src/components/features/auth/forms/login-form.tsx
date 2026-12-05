@@ -26,6 +26,7 @@ import {
 import { useMaintenanceStatus } from "@/hooks/maintenance";
 import { ApiError } from "@/lib/axios";
 import { normalizeEmail } from "@/lib/email";
+import { preparePkce } from "@/lib/pkce";
 import {
   TEMP_TOKEN_STORAGE_KEY,
   generateOAuthState,
@@ -195,7 +196,7 @@ export function LoginForm() {
 
   const turnstileRequired = isTurnstileConfigured();
 
-  // ── Đăng nhập Google (OAuth2 Authorization Code + PKCE-less state) ──────
+  // ── Đăng nhập Google (OAuth2 Authorization Code + PKCE S256 + state) ────
   // state do client sinh + lưu sessionStorage → trang /auth/callback so khớp
   // chống CSRF. redirectUri phải trùng URI đã đăng ký allowlist phía backend.
   // Gate qua mounted-state: feature flag đến từ query async — render nút sau
@@ -221,7 +222,7 @@ export function LoginForm() {
     retry: false,
   });
 
-  function handleGoogleLogin() {
+  async function handleGoogleLogin() {
     if (
       !tryAcquireActionLock(
         googleLockRef,
@@ -246,7 +247,10 @@ export function LoginForm() {
         form.getValues("rememberMe") ? "true" : "false",
       );
     }
-    setGoogleParams({ redirectUri: getGoogleRedirectUri(), state });
+    // PKCE: verifier lưu sessionStorage cho /auth/callback; null = trình duyệt
+    // không có WebCrypto → chạy như cũ (BE coi PKCE là tùy chọn)
+    const pkce = await preparePkce();
+    setGoogleParams({ redirectUri: getGoogleRedirectUri(), state, ...(pkce ?? {}) });
   }
 
   // Lấy được URL → chuyển hướng sang màn hình đồng ý của Google
