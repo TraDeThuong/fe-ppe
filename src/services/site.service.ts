@@ -122,9 +122,11 @@ export const siteService = {
 
   /**
    * DELETE /api/v1/sites/:id
-   * Xóa công trường khỏi hệ thống.
+   * Mặc định force=false: BE (SEC-20) lưu trữ công trường thay vì xóa, và từ chối
+   * nếu còn phân khu/vùng hạn chế. Chỉ truyền force=true khi người dùng đã xác nhận
+   * rõ việc xóa vĩnh viễn kèm dữ liệu con.
    */
-  async deleteSite(id: string, force = true): Promise<{ message: string }> {
+  async deleteSite(id: string, force = false): Promise<{ message: string }> {
     const res = await apiClient.delete<unknown, any>(`/sites/${id}`, {
       params: force ? { force: "true" } : undefined,
     });

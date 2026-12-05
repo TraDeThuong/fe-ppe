@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/lib/toast";
 import { extractPlottedBoundaryPoints } from "@/components/features/sites/restricted-area-drawer";
 import {
+  MAX_STORED_CONFIRM_SEC,
   buildCameraHotConfigPayload,
   buildCameraStartPayload,
   canAutoStartCameraSource,
@@ -520,12 +521,13 @@ export function useCameraStudioController(cameraId: string) {
       });
     }
     if (willSaveSafety) {
+      // Trần 60s khớp site-service SAFETY_RULE_LIMITS.MAX_CONFIRMATION_DURATION (#83).
       const safeHelmetSec = Math.min(
-        30,
+        MAX_STORED_CONFIRM_SEC,
         Math.max(1, Number(confirmHelmetSec.toFixed(1))),
       );
       const safeVestSec = Math.min(
-        30,
+        MAX_STORED_CONFIRM_SEC,
         Math.max(1, Number(confirmVestSec.toFixed(1))),
       );
       await updateCameraSafetyMutation.mutateAsync({
