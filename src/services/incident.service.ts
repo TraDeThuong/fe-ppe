@@ -13,6 +13,8 @@ import type {
   CreateAssignmentPayload,
   CreateEvidencePayload,
   CreateIncidentPayload,
+  EvidenceAccessLogItem,
+  EvidenceAccessLogQuery,
   EvidenceFilterParams,
   EvidenceItem,
   EvidenceQueryParams,
@@ -21,6 +23,8 @@ import type {
   EvidenceUploadUrlResponse,
   FeedbackDatasetItem,
   FeedbackDatasetQueryParams,
+  IncidentAnalyticsSummary,
+  IncidentAnalyticsSummaryQuery,
   IncidentAssignmentItem,
   IncidentCommentItem,
   IncidentItem,
@@ -41,6 +45,40 @@ export const FEEDBACK_EXPORT_MAX_PAGES = 10;
 /** Trần số mẫu trong một tệp xuất; vượt trần thì tệp chỉ gồm các mẫu mới nhất. */
 export const FEEDBACK_EXPORT_MAX_SAMPLES = FEEDBACK_EXPORT_PAGE_SIZE * FEEDBACK_EXPORT_MAX_PAGES;
 
+const MAX_DELETED_INCIDENT_TRACK = 500;
+const deletedIncidentRegistry = new Set<string>();
+const deletedIncidentListeners = new Set<() => void>();
+
+export function markIncidentDeletedLocally(id: string): void {
+  const normalized = id.trim();
+  if (!normalized) return;
+  if (!deletedIncidentRegistry.has(normalized)) {
+    if (deletedIncidentRegistry.size >= MAX_DELETED_INCIDENT_TRACK) {
+      const oldest = deletedIncidentRegistry.values().next().value;
+      if (oldest !== undefined) deletedIncidentRegistry.delete(oldest);
+    }
+    deletedIncidentRegistry.add(normalized);
+  }
+  for (const listener of deletedIncidentListeners) {
+    listener();
+  }
+}
+
+export function isIncidentDeletedLocally(id: string): boolean {
+  return deletedIncidentRegistry.has(id.trim());
+}
+
+export function subscribeDeletedIncidents(listener: () => void): () => void {
+  deletedIncidentListeners.add(listener);
+  return () => {
+    deletedIncidentListeners.delete(listener);
+  };
+}
+
+export function clearDeletedIncidentsRegistryForTests(): void {
+  deletedIncidentRegistry.clear();
+}
+
 function serializeCameraIdsParam(
   cameraIds?: string[] | string,
 ): { empty: true } | { empty: false; value?: string } {
@@ -54,6 +92,29 @@ function serializeCameraIdsParam(
   return { empty: false, value: trimmed || undefined };
 }
 
+function emptyAnalyticsSummary(): IncidentAnalyticsSummary {
+  const zeroSeverity = { count: 0, resolved: 0, actualMttrMinutes: 0 };
+  return {
+    totalIncidents: 0,
+    openIncidents: 0,
+    resolvedIncidents: 0,
+    trueViolations: 0,
+    falseAlarms: 0,
+    meanTimeToResolveHours: 0,
+    severityBreakdown: {
+      CRITICAL: { ...zeroSeverity },
+      HIGH: { ...zeroSeverity },
+      MEDIUM: { ...zeroSeverity },
+      LOW: { ...zeroSeverity },
+    },
+    byViolationType: [],
+    byCamera: [],
+    byDate: [],
+    byHour: [],
+    dailyRollupRows: [],
+  };
+}
+
 export const incidentService = {
   /**
    * GET /api/v1/incidents
@@ -64,7 +125,8 @@ export const incidentService = {
     options?: { signal?: AbortSignal; suppressToast?: boolean },
   ): Promise<{ items: IncidentItem[]; meta?: PaginationMeta }> {
     const camIds = serializeCameraIdsParam(params?.cameraIds);
-    if (camIds.empty) {
+    const idsParam = serializeCameraIdsParam(params?.ids);
+    if (camIds.empty || idsParam.empty) {
       const page = params?.page ?? 1;
       const limit = params?.limit ?? 20;
       return {
@@ -75,10 +137,11 @@ export const incidentService = {
 
     let sanitizedParams: Record<string, unknown> | undefined;
     if (params) {
-      const { zoneId: _ignoredZoneId, cameraIds: _rawCamIds, ...rest } = params;
+      const { zoneId: _ignoredZoneId, cameraIds: _rawCamIds, ids: _rawIds, ...rest } = params;
       sanitizedParams = {
         ...rest,
         ...(camIds.value ? { cameraIds: camIds.value } : {}),
+        ...(idsParam.value ? { ids: idsParam.value } : {}),
       };
     }
 
@@ -252,6 +315,47 @@ export const incidentService = {
         requiredCounts.some((key) => !Number.isSafeInteger(data[key]) || data[key] < 0) ||
         data.resolved < data.closed) {
       throw new Error("Invalid incident status counts");
+    }
+    return data;
+  },
+
+  /**
+   * GET /api/v1/incidents/analytics-summary
+   * Tổng hợp phân tích sự cố (KPI, phân bổ mức độ, loại vi phạm, camera, ngày, giờ) trong 1 truy vấn.
+   */
+  async getAnalyticsSummary(
+    params?: IncidentAnalyticsSummaryQuery,
+    options?: { signal?: AbortSignal; suppressToast?: boolean },
+  ): Promise<IncidentAnalyticsSummary> {
+    const camIds = serializeCameraIdsParam(params?.cameraIds);
+    if (camIds.empty) {
+      return emptyAnalyticsSummary();
+    }
+
+    let sanitizedParams: Record<string, unknown> | undefined;
+    if (params) {
+      const supported = {
+        siteId: params.siteId || undefined,
+        cameraId: params.cameraId || undefined,
+        cameraIds: camIds.value,
+        fromDate: params.fromDate || undefined,
+        toDate: params.toDate || undefined,
+        startDate: params.startDate || undefined,
+        endDate: params.endDate || undefined,
+      };
+      sanitizedParams = Object.fromEntries(
+        Object.entries(supported).filter(([, value]) => value !== undefined),
+      );
+    }
+
+    const res = await apiClient.get<unknown>("/incidents/analytics-summary", {
+      params: sanitizedParams,
+      signal: options?.signal,
+      ...(options?.suppressToast ? { suppressToast: true } : {}),
+    } as Record<string, unknown>);
+    const data = unwrapData<IncidentAnalyticsSummary>(res);
+    if (!data || typeof data !== "object" || !data.severityBreakdown) {
+      throw new Error("Invalid incident analytics summary");
     }
     return data;
   },
@@ -455,6 +559,23 @@ export const incidentService = {
   },
 
   /**
+   * GET /api/v1/evidences/:id/access-logs
+   * Truy xuất nhật ký truy cập bằng chứng số (Chain of Custody: VIEW, DOWNLOAD, VERIFY, DELETE).
+   */
+  async getEvidenceAccessLogs(
+    evidenceId: string,
+    params?: EvidenceAccessLogQuery,
+    options?: { signal?: AbortSignal; suppressToast?: boolean },
+  ): Promise<{ items: EvidenceAccessLogItem[]; meta?: PaginationMeta }> {
+    const res = await apiClient.get<unknown>(`/evidences/${evidenceId}/access-logs`, {
+      params,
+      signal: options?.signal,
+      ...(options?.suppressToast ? { suppressToast: true } : {}),
+    } as Record<string, unknown>);
+    return unwrapPaginated<EvidenceAccessLogItem>(res);
+  },
+
+  /**
    * DELETE /api/v1/incidents/:id
    * Xóa hồ sơ sự cố.
    */
@@ -462,6 +583,7 @@ export const incidentService = {
     const res = await apiClient.delete<unknown, any>(
       `/incidents/${id}`,
     );
+    markIncidentDeletedLocally(id);
     return { message: res?.message || "Incident deleted successfully" };
   },
 

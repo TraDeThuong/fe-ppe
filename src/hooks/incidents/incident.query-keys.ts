@@ -1,4 +1,10 @@
-import type { FeedbackDatasetQueryParams, IncidentQueryParams, IncidentStatusCountsFilters } from "@/types";
+import type {
+  EvidenceAccessLogQuery,
+  FeedbackDatasetQueryParams,
+  IncidentAnalyticsSummaryQuery,
+  IncidentQueryParams,
+  IncidentStatusCountsFilters,
+} from "@/types";
 
 export type IncidentStatusCountsQueryParams = Omit<IncidentStatusCountsFilters, "siteId"> & {
   siteId?: string | null;
@@ -50,6 +56,10 @@ export const incidentKeys = {
     const statusKey = incidentKeys.statusCounts(params);
     return [...statusKey, "breakdown"] as const;
   },
+  analyticsSummary: (params?: IncidentAnalyticsSummaryQuery) =>
+    params === undefined
+      ? ([...incidentKeys.all, "analytics-summary"] as const)
+      : ([...incidentKeys.all, "analytics-summary", params] as const),
   feedbackDatasetCount: (params: FeedbackDatasetQueryParams) =>
     [...incidentKeys.all, "feedback-dataset-count", params] as const,
   details: () => [...incidentKeys.all, "detail"] as const,
@@ -60,4 +70,8 @@ export const incidentKeys = {
   evidences: () => [...incidentKeys.all, "evidences"] as const,
   evidenceList: (params?: unknown) => [...incidentKeys.evidences(), "list", params ?? {}] as const,
   evidenceDetail: (id: string) => [...incidentKeys.evidences(), "detail", id] as const,
+  evidenceAccessLogs: (evidenceId: string, params?: EvidenceAccessLogQuery) =>
+    params === undefined
+      ? ([...incidentKeys.evidences(), "access-logs", evidenceId] as const)
+      : ([...incidentKeys.evidences(), "access-logs", evidenceId, params] as const),
 };

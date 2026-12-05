@@ -1,4 +1,5 @@
 import type {
+  IncidentAnalyticsSummary,
   IncidentQueryParams,
   IncidentSeverity,
   IncidentStatusCounts,
@@ -24,8 +25,10 @@ export type IncidentCountFilters = Pick<
   | "search"
   | "severity"
   | "violationType"
+  | "status"
   | "assignedTo"
   | "assignedToMe"
+  | "hasActiveAssignment"
 >;
 
 /** Các tham số `/incidents/status-counts` thực sự áp dụng. */
@@ -75,6 +78,8 @@ export function hasExtendedCountFilters(filters: IncidentCountFilters): boolean 
     filters.search?.trim() ||
       filters.severity ||
       filters.violationType ||
+      filters.status ||
+      filters.hasActiveAssignment !== undefined ||
       hasAssigneeFilter(filters),
   );
 }
@@ -188,14 +193,61 @@ export interface IncidentBreakdown {
   byViolationType: Partial<Record<ViolationType, number>>;
 }
 
+export interface FetchIncidentBreakdownOptions {
+  fetchAnalyticsSummary?: (
+    params: StatusCountsSupportedFilters,
+  ) => Promise<IncidentAnalyticsSummary>;
+}
+
 /**
- * Phân bố theo mức độ và loại vi phạm trong đúng phạm vi "Tất cả" của bộ lọc hiện tại
- * (8 request nhỏ). Một chiều đã bị lọc cố định thì các giá trị khác bằng 0, không cần gọi.
+ * Chuyển đổi response `GET /incidents/analytics-summary` sang `IncidentBreakdown`:
+ * cộng dồn `byViolationType` qua các mức độ và điền đủ 0 cho cả 4 mức độ & 4 loại vi phạm.
+ */
+export function analyticsSummaryToBreakdown(
+  summary: IncidentAnalyticsSummary,
+): IncidentBreakdown {
+  const bySeverity: Partial<Record<IncidentSeverity, number>> = {};
+  for (const severity of INCIDENT_COUNT_SEVERITIES) {
+    const raw = summary.severityBreakdown?.[severity]?.count;
+    bySeverity[severity] =
+      typeof raw === "number" && Number.isFinite(raw) && raw > 0 ? raw : 0;
+  }
+
+  const byViolationType: Partial<Record<ViolationType, number>> = {};
+  for (const violationType of INCIDENT_COUNT_VIOLATION_TYPES) {
+    byViolationType[violationType] = 0;
+  }
+
+  for (const row of summary.byViolationType ?? []) {
+    const key = String(row.violationType || "").trim().toUpperCase() as ViolationType;
+    if (!INCIDENT_COUNT_VIOLATION_TYPES.includes(key)) continue;
+    const count =
+      typeof row.count === "number" && Number.isFinite(row.count) && row.count > 0
+        ? row.count
+        : 0;
+    byViolationType[key] = (byViolationType[key] ?? 0) + count;
+  }
+
+  return { bySeverity, byViolationType };
+}
+
+/**
+ * Phân bố theo mức độ và loại vi phạm trong đúng phạm vi "Tất cả" của bộ lọc hiện tại:
+ * - Khi không có bộ lọc mở rộng và có `fetchAnalyticsSummary`: 1 request `GET /incidents/analytics-summary`.
+ * - Khi có bộ lọc mở rộng (search, status, severity, violationType, assignee): fallback đếm từng chiều bằng `fetchPage`.
  */
 export async function fetchIncidentBreakdown(
   fetchPage: IncidentPageFetcher,
   filters: IncidentCountFilters,
+  options?: FetchIncidentBreakdownOptions,
 ): Promise<IncidentBreakdown> {
+  if (!hasExtendedCountFilters(filters) && options?.fetchAnalyticsSummary) {
+    const summary = await options.fetchAnalyticsSummary(
+      pickStatusCountsFilters(filters),
+    );
+    return analyticsSummaryToBreakdown(summary);
+  }
+
   const base = scopedParams(filters);
   const [severityCounts, violationCounts] = await Promise.all([
     Promise.all(

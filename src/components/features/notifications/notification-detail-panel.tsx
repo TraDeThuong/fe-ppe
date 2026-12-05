@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
+  AlertTriangle,
+  Archive,
   Camera,
   Check,
   CheckCheck,
@@ -29,6 +31,10 @@ import { Button } from "@/components/ui/button";
 import { useCan } from "@/hooks/use-can";
 import { useEntityLookup } from "@/hooks/use-entity-lookup";
 import { useIncidentDetail } from "@/hooks/incidents/use-incident-detail";
+import {
+  useNotificationIncidentExistence,
+  type IncidentExistenceStatus,
+} from "@/hooks/notifications/use-notification-enrichment";
 import { getNotificationChannels, isNotificationRead } from "@/lib/notification-inbox";
 import {
   formatExactNotificationTime,
@@ -55,11 +61,14 @@ export interface NotificationDetailPanelProps {
   notification: NotificationItemDto | null;
   /** Cụm đa vi phạm / cùng đối tượng mà thông báo đang chọn thuộc về (nếu có) */
   cluster?: NotificationPersonCluster | null;
+  incidentStatus?: IncidentExistenceStatus;
   onSelectClusterMember?: (notification: NotificationItemDto) => void;
   onMarkAsRead?: (id: string) => void;
   onMarkManyAsRead?: (ids: string[]) => void;
   isMarkingManyRead?: boolean;
   isMarkingRead?: boolean;
+  onArchive?: (id: string) => void;
+  isArchiving?: boolean;
   onDelete?: (id: string) => void;
   isDeleting?: boolean;
   onClose?: () => void;
@@ -104,11 +113,14 @@ function getIncidentStatusDisplay(status: string | undefined, isVietnamese: bool
 export function NotificationDetailPanel({
   notification,
   cluster = null,
+  incidentStatus,
   onSelectClusterMember,
   onMarkAsRead,
   onMarkManyAsRead,
   isMarkingManyRead = false,
   isMarkingRead = false,
+  onArchive,
+  isArchiving = false,
   onDelete,
   isDeleting = false,
   onClose,
@@ -118,6 +130,7 @@ export function NotificationDetailPanel({
   const isVietnamese = locale === "vi-VN";
   const can = useCan();
   const canReadIncidents = can("PPE_INCIDENT_READ");
+  const canArchiveNotification = can("NOTIFICATION_UPDATE");
 
   const [imgError, setImgError] = useState(false);
   const [signedEvidenceUrl, setSignedEvidenceUrl] = useState<string | null>(null);
@@ -129,7 +142,19 @@ export function NotificationDetailPanel({
   );
 
   const incidentId = parsed?.incidentId || "";
-  const shouldHydrateIncident = Boolean(incidentId) && canReadIncidents;
+  const { statusMap: localExistenceMap } = useNotificationIncidentExistence(
+    incidentStatus === undefined && incidentId ? [incidentId] : [],
+    { enabled: incidentStatus === undefined && Boolean(incidentId) && canReadIncidents },
+  );
+  const effectiveIncidentStatus: IncidentExistenceStatus | undefined =
+    incidentStatus ?? (incidentId ? localExistenceMap.get(incidentId) : undefined);
+
+  const isIncidentDeleted = Boolean(incidentId) && effectiveIncidentStatus === "deleted";
+  const suppressLinkedPreview =
+    Boolean(incidentId) &&
+    (effectiveIncidentStatus === "loading" || effectiveIncidentStatus === "deleted");
+  const shouldHydrateIncident =
+    Boolean(incidentId) && canReadIncidents && effectiveIncidentStatus === "exists";
 
   const { data: incident, isLoading: isIncidentLoading } = useIncidentDetail(
     incidentId,
@@ -148,6 +173,7 @@ export function NotificationDetailPanel({
   }, [incident]);
 
   const directEvidenceUrl = useMemo(() => {
+    if (suppressLinkedPreview) return "";
     if (notification?.evidenceUrl) {
       return resolveEvidenceUrl(notification.evidenceUrl);
     }
@@ -157,14 +183,14 @@ export function NotificationDetailPanel({
     const rawUrl = snapshotEvidence?.url || snapshotEvidence?.storageKey;
     if (!rawUrl || isDockerInternalMinioUrl(rawUrl)) return "";
     return resolveEvidenceUrl(rawUrl);
-  }, [notification?.evidenceUrl, incident?.snapshotUrl, snapshotEvidence]);
+  }, [suppressLinkedPreview, notification?.evidenceUrl, incident?.snapshotUrl, snapshotEvidence]);
 
   useEffect(() => {
     setImgError(false);
     setSignedEvidenceUrl(null);
     setLightboxOpen(false);
 
-    if (directEvidenceUrl || !snapshotEvidence?.id) return;
+    if (suppressLinkedPreview || directEvidenceUrl || !snapshotEvidence?.id) return;
 
     let cancelled = false;
     void incidentService
@@ -181,7 +207,7 @@ export function NotificationDetailPanel({
     return () => {
       cancelled = true;
     };
-  }, [directEvidenceUrl, snapshotEvidence?.id, notification?.id]);
+  }, [suppressLinkedPreview, directEvidenceUrl, snapshotEvidence?.id, notification?.id]);
 
   const previewImageUrl = directEvidenceUrl || signedEvidenceUrl || "";
 
@@ -206,6 +232,8 @@ export function NotificationDetailPanel({
   }
 
   const isUnread = !isNotificationRead(notification);
+  const isArchived = Boolean(notification.archivedAt);
+  const showArchiveAction = !isArchived && Boolean(onArchive) && canArchiveNotification;
   const severity = notification.severity || "NORMAL";
   const sevConfig = SEVERITY_META[severity] || SEVERITY_META.NORMAL;
   const SeverityIcon = sevConfig.icon;
@@ -543,6 +571,28 @@ export function NotificationDetailPanel({
               )}
             </div>
 
+            {isIncidentDeleted && (
+              <div
+                role="status"
+                data-testid="notification-deleted-incident-banner"
+                className="flex items-start gap-2.5 rounded-2xl border border-warning/35 bg-warning/10 p-3 text-xs text-warning"
+              >
+                <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+                <div className="space-y-0.5">
+                  <p className="font-bold">
+                    {isVietnamese
+                      ? "Sự cố liên kết đã bị xóa khỏi hệ thống"
+                      : "Linked incident has been deleted"}
+                  </p>
+                  <p className="text-[11px] opacity-90">
+                    {isVietnamese
+                      ? "Hồ sơ sự cố và tệp bằng chứng đính kèm không còn khả dụng để truy cập."
+                      : "The linked incident record and evidence attachments are no longer available."}
+                  </p>
+                </div>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {/* Công trường / Khu vực */}
               <div className="rounded-2xl border border-black/[0.04] bg-background/65 p-3.5 shadow-[inset_2.5px_2.5px_6px_var(--shadow-dark),inset_-2.5px_-2.5px_6px_var(--shadow-light)] dark:border-white/[0.05]">
@@ -775,28 +825,45 @@ export function NotificationDetailPanel({
           />
 
           <div className="flex flex-wrap items-center gap-2">
-            {parsed.incidentHref && (
-              <Link href={parsed.incidentHref}>
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="sm"
-                  className="gap-1.5 rounded-xl bg-gradient-to-r from-primary via-primary to-accent/90 px-3.5 font-extrabold shadow-[4px_4px_10px_var(--shadow-dark),-3px_-3px_8px_var(--shadow-light)] transition-all duration-200 hover:-translate-y-0.5 hover:brightness-105 active:translate-y-0 active:shadow-[inset_2px_2px_5px_rgba(0,0,0,0.25)]"
-                >
-                  <span>
-                    {parsed.isGroupLink
-                      ? isVietnamese
-                        ? `Mở nhóm xử lý (${parsed.groupCount} sự cố)`
-                        : `Open group (${parsed.groupCount})`
-                      : parsed.kind === "COMMENT"
+            {isIncidentDeleted ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled
+                className="gap-1.5 rounded-xl border-warning/35 bg-warning/10 text-warning opacity-80"
+              >
+                <AlertTriangle className="size-3.5" />
+                <span>
+                  {isVietnamese
+                    ? "Sự cố đã bị xóa"
+                    : "Incident deleted"}
+                </span>
+              </Button>
+            ) : (
+              parsed.incidentHref && (
+                <Link href={parsed.incidentHref}>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    className="gap-1.5 rounded-xl bg-gradient-to-r from-primary via-primary to-accent/90 px-3.5 font-extrabold shadow-[4px_4px_10px_var(--shadow-dark),-3px_-3px_8px_var(--shadow-light)] transition-all duration-200 hover:-translate-y-0.5 hover:brightness-105 active:translate-y-0 active:shadow-[inset_2px_2px_5px_rgba(0,0,0,0.25)]"
+                  >
+                    <span>
+                      {parsed.isGroupLink
                         ? isVietnamese
-                          ? "Mở khung trao đổi"
-                          : "Open discussion"
-                        : t("notifications.actions.viewIncident")}
-                  </span>
-                  <ExternalLink className="size-3.5" />
-                </Button>
-              </Link>
+                          ? `Mở nhóm xử lý (${parsed.groupCount} sự cố)`
+                          : `Open group (${parsed.groupCount})`
+                        : parsed.kind === "COMMENT"
+                          ? isVietnamese
+                            ? "Mở khung trao đổi"
+                            : "Open discussion"
+                          : t("notifications.actions.viewIncident")}
+                    </span>
+                    <ExternalLink className="size-3.5" />
+                  </Button>
+                </Link>
+              )
             )}
 
             {notification.actionUrl && !parsed.incidentHref && (
@@ -815,7 +882,7 @@ export function NotificationDetailPanel({
           </div>
 
           {/* Khay nút hành động phụ khắc chìm */}
-          {(isUnread && onMarkAsRead) || onDelete ? (
+          {(isUnread && onMarkAsRead) || showArchiveAction || onDelete ? (
             <div className="ml-auto flex items-center gap-1.5 rounded-2xl bg-background/65 p-1 shadow-[inset_2px_2px_4px_var(--shadow-dark),inset_-2px_-2px_4px_var(--shadow-light)]">
               {isUnread && onMarkAsRead && (
                 <Button
@@ -828,6 +895,22 @@ export function NotificationDetailPanel({
                 >
                   <Check className="size-3.5 text-success" />
                   <span>{t("notifications.actions.markRead")}</span>
+                </Button>
+              )}
+
+              {showArchiveAction && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => onArchive?.(notification.id)}
+                  disabled={isArchiving}
+                  aria-label={isVietnamese ? "Lưu trữ" : "Archive"}
+                  title={isVietnamese ? "Lưu trữ" : "Archive"}
+                  className="h-8 gap-1.5 rounded-xl border-border/45 bg-surface text-xs font-bold text-muted-foreground shadow-[2.5px_2.5px_5px_var(--shadow-dark),-2px_-2px_5px_var(--shadow-light)] transition-all hover:border-primary/40 hover:text-primary active:shadow-[inset_2px_2px_4px_var(--shadow-dark)]"
+                >
+                  <Archive className="size-3.5" />
+                  <span>{isVietnamese ? "Lưu trữ" : "Archive"}</span>
                 </Button>
               )}
 

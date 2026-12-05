@@ -153,13 +153,42 @@ export interface IncidentCommentItem {
 
 export interface IncidentStatusHistoryItem {
   id: string;
-  incidentId: string;
-  oldStatus: string;
-  newStatus: string;
+  incidentId?: string;
+  oldStatus: IncidentStatus | string | null;
+  newStatus: IncidentStatus | string;
   changedBy: string;
   changedByName?: string;
+  changedByRole?: string;
   changedAt: string;
   reason?: string | null;
+}
+
+export const EVIDENCE_ACCESS_ACTION = {
+  VIEW: "VIEW",
+  DOWNLOAD: "DOWNLOAD",
+  VERIFY: "VERIFY",
+  DELETE: "DELETE",
+} as const;
+
+export type EvidenceAccessAction =
+  (typeof EVIDENCE_ACCESS_ACTION)[keyof typeof EVIDENCE_ACCESS_ACTION];
+
+export interface EvidenceAccessLogItem {
+  id: string;
+  evidenceId: string;
+  userId: string | null;
+  userName: string | null;
+  userRole: string | null;
+  action: EvidenceAccessAction | string;
+  ipAddress: string | null;
+  userAgent: string | null;
+  accessedAt: string;
+}
+
+export interface EvidenceAccessLogQuery {
+  page?: number;
+  limit?: number;
+  action?: EvidenceAccessAction;
 }
 
 export interface IncidentItem {
@@ -201,6 +230,7 @@ export interface IncidentItem {
 export interface IncidentQueryParams {
   page?: number;
   limit?: number;
+  ids?: string[] | string;
   search?: string;
   siteId?: string;
   /** Bộ lọc phân khu tầng UI — được ánh xạ sang `cameraIds` trước khi gọi BE */
@@ -251,6 +281,76 @@ export type IncidentStatusCountsFilters = Pick<
   "siteId" | "cameraId" | "cameraIds" | "fromDate" | "toDate" |
   "search" | "severity" | "violationType" | "assignedTo" | "assignedToMe"
 >;
+
+export interface IncidentAnalyticsSummaryQuery {
+  siteId?: string;
+  cameraId?: string;
+  cameraIds?: string[] | string;
+  fromDate?: string;
+  toDate?: string;
+  startDate?: string;
+  endDate?: string;
+}
+
+export interface IncidentAnalyticsSeverityItem {
+  count: number;
+  resolved: number;
+  actualMttrMinutes: number;
+}
+
+export interface IncidentAnalyticsViolationTypeItem {
+  violationType: ViolationType | string;
+  severity: IncidentSeverity | string;
+  count: number;
+}
+
+export interface IncidentAnalyticsCameraItem {
+  cameraId: string;
+  totalViolations: number;
+  confirmedCount: number;
+  falseAlarmCount: number;
+  resolvedCount: number;
+}
+
+export interface IncidentAnalyticsDateItem {
+  date: string;
+  totalIncidents: number;
+  trueViolations: number;
+  falseAlarms: number;
+  resolvedCount: number;
+}
+
+export interface IncidentAnalyticsHourItem {
+  hour: number;
+  severity: IncidentSeverity | string;
+  count: number;
+}
+
+export interface IncidentAnalyticsDailyRollupRow {
+  cameraId: string | null;
+  violationType: ViolationType | string;
+  severity: IncidentSeverity | string;
+  totalCount: number;
+  confirmedCount: number;
+  resolvedCount: number;
+  falseAlarmCount: number;
+}
+
+export interface IncidentAnalyticsSummary {
+  totalIncidents: number;
+  openIncidents: number;
+  resolvedIncidents: number;
+  trueViolations: number;
+  falseAlarms: number;
+  meanTimeToResolveHours: number;
+  severityBreakdown: Partial<Record<IncidentSeverity, IncidentAnalyticsSeverityItem>> &
+    Record<string, IncidentAnalyticsSeverityItem>;
+  byViolationType: IncidentAnalyticsViolationTypeItem[];
+  byCamera: IncidentAnalyticsCameraItem[];
+  byDate: IncidentAnalyticsDateItem[];
+  byHour: IncidentAnalyticsHourItem[];
+  dailyRollupRows: IncidentAnalyticsDailyRollupRow[];
+}
 
 export type FeedbackDatasetLabel = "TRUE_VIOLATION" | "FALSE_ALARM";
 

@@ -113,6 +113,7 @@ export function useCameraStudioController(cameraId: string) {
     engineError,
     productionMode,
     autoSyncEnabled,
+    dispatchEnabled,
     models,
     videos: liveVideos,
     getSessionForCamera,
@@ -286,6 +287,8 @@ export function useCameraStudioController(cameraId: string) {
   const {
     stats,
     setStats,
+    beginStopping,
+    resetStopping,
     isRunning,
     effectiveStats,
     liveEvidences,
@@ -294,6 +297,9 @@ export function useCameraStudioController(cameraId: string) {
     liveCameraId,
     activeTab,
     runningSession,
+    isStopping,
+    dispatchEnabled: engineOnline ? dispatchEnabled : undefined,
+    modelVersionId: effectiveSafety?.modelVersion?.id ?? null,
     onRefreshAiEngine: refreshAiEngine,
     onInvalidateIncidents: invalidateCameraIncidents,
   });
@@ -326,6 +332,7 @@ export function useCameraStudioController(cameraId: string) {
         return;
       }
 
+      resetStopping();
       setIsStarting(true);
       try {
         if (
@@ -408,6 +415,7 @@ export function useCameraStudioController(cameraId: string) {
       overrideSource,
       productionMode,
       refreshAiEngine,
+      resetStopping,
       selectedModel,
       setStats,
       syncCameraProcessingState,
@@ -465,6 +473,7 @@ export function useCameraStudioController(cameraId: string) {
 
   const handleStopStream = useCallback(async () => {
     if (!canManage) return;
+    beginStopping();
     setIsStopping(true);
     try {
       if (camera?.id && canManage) {
@@ -478,8 +487,12 @@ export function useCameraStudioController(cameraId: string) {
           throw stopErr;
         }
       }
-      setStats((prev) => (prev ? { ...prev, status: "stopped" } : prev));
-      void refreshAiEngine();
+      setStats((prev) =>
+        prev
+          ? { ...prev, status: "stopped" }
+          : { camera_id: liveCameraId, camera_uuid: camera?.id ?? null, status: "stopped" },
+      );
+      await refreshAiEngine();
       toast.success(
         isVietnamese
           ? `Đã dừng Live Tracking ${liveCameraId}`
@@ -497,6 +510,7 @@ export function useCameraStudioController(cameraId: string) {
       setIsStopping(false);
     }
   }, [
+    beginStopping,
     camera?.id,
     canManage,
     isVietnamese,

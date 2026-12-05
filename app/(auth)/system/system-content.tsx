@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { LayoutGrid, ScrollText, Settings2, ShieldAlert, Table2, Wrench } from "lucide-react";
+import { LayoutGrid, ScrollText, Settings2, ShieldAlert, Table2, Trash2, Wrench } from "lucide-react";
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,8 @@ import {
   type SystemStatKey,
   type SystemTabKey,
 } from "@/components/features/system";
+import { AdminOrphanMediaCleanupDialog } from "@/components/features/system/system-info-panel";
+import { isAdminRole } from "@/lib/roles";
 import {
   useDebounce,
   useFeatureFlags,
@@ -59,7 +61,7 @@ const URL_TO_STAT: Record<string, SystemStatKey> = {
 export default function SystemContent() {
   const { t, locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
-  const { status: authStatus } = useAuth();
+  const { status: authStatus, user } = useAuth();
   const can = useCan();
   const router = useRouter();
   const pathname = usePathname();
@@ -67,6 +69,7 @@ export default function SystemContent() {
 
   // Kiểm tra quyền RBAC quản trị hệ thống & điều hướng liên quan
   const canManage = can("SYSTEM_CONFIG_MANAGE");
+  const canCleanupMedia = isAdminRole(user?.role) && can("FILE_MANAGE");
   const canAccessMaintenance =
     can("MAINTENANCE_READ") || can("MAINTENANCE_MANAGE");
   const canReadAuditLogs = can("AUDIT_LOG_READ");
@@ -155,6 +158,7 @@ export default function SystemContent() {
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [toggleDialogOpen, setToggleDialogOpen] = useState(false);
+  const [cleanupMediaOpen, setCleanupMediaOpen] = useState(false);
 
   const [selectedConfig, setSelectedConfig] = useState<SystemConfigItem | null>(null);
   const [pendingFlag, setPendingFlag] = useState<SystemConfigItem | null>(null);
@@ -349,6 +353,21 @@ export default function SystemContent() {
             <span>{t("system.auditLogsBtn")}</span>
           </Button>
         </Link>
+      )}
+
+      {canCleanupMedia && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => setCleanupMediaOpen(true)}
+          className="flex items-center gap-1.5 rounded-xl border-warning/40 text-xs h-8 text-warning hover:bg-warning/10"
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+          <span>
+            {isVietnamese ? "Dọn dẹp tệp mồ côi" : "Cleanup Orphan Media"}
+          </span>
+        </Button>
       )}
 
       <RefreshButton
@@ -599,6 +618,13 @@ export default function SystemContent() {
         loading={isToggling}
 
       />
+
+      {canCleanupMedia && (
+        <AdminOrphanMediaCleanupDialog
+          open={cleanupMediaOpen}
+          onClose={() => setCleanupMediaOpen(false)}
+        />
+      )}
     </div>
   );
 }

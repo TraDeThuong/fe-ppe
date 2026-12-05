@@ -196,7 +196,7 @@ export const systemService = {
     ];
 
     const allTargets: HealthTarget[] = [...serviceTargets, ...infraTargets];
-    const HEALTHY_THRESHOLD_MS = 250;
+    const HEALTHY_THRESHOLD_MS = 800;
     const probeRequestOptions = { timeout: 3000, suppressToast: true };
 
     const formatUptimeStr = (seconds?: number): string => {

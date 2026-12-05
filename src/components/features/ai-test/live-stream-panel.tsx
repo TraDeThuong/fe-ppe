@@ -1,10 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
 import { toast } from "@/lib/toast";
 import {
   Activity,
   AlertTriangle,
+  BookmarkCheck,
   ChevronDown,
   Play,
   Radio,
@@ -17,7 +19,16 @@ import { RefreshIconButton } from "@/components/ui/refresh-action";
 import { Input, Switch } from "@/components/ui/form";
 import { Select, type SelectOption } from "@/components/ui/form/selection-controls/select";
 import { Loader } from "@/components/ui/loader";
+import {
+  MAX_LIVE_CONFIRM_SEC,
+  toSafeLiveCameraId,
+} from "@/components/features/cameras/camera-live-helpers";
+import { aiMetricsKeys } from "@/hooks/ai-metrics/ai-metrics.query-keys";
+import { useCameras } from "@/hooks/cameras/use-cameras";
+import { useCan } from "@/hooks/use-can";
+import { vietnamToday } from "@/lib/dashboard-data";
 import { useLocale } from "@/providers/locale-provider";
+import { aiMetricsService, isValidUuid } from "@/services/ai-metrics.service";
 import {
   aiSandboxService,
   isAiEndpointNotFoundError,
@@ -38,9 +49,87 @@ import type {
   ModelInfo,
 } from "@/types/ai-test.types";
 
+interface SustainDecimalInputProps {
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  fallback: number;
+  disabled?: boolean;
+  onChange: (value: number) => void;
+  ariaLabel?: string;
+}
+
+function SustainDecimalInput({
+  value,
+  min,
+  max,
+  step = 0.5,
+  fallback,
+  disabled,
+  onChange,
+  ariaLabel,
+}: SustainDecimalInputProps) {
+  const [draft, setDraft] = useState<string>(() => String(value));
+  const isFocusedRef = useRef(false);
+
+  useEffect(() => {
+    if (!isFocusedRef.current) {
+      setDraft(String(value));
+    }
+  }, [value]);
+
+  const clampValue = (num: number) =>
+    Math.min(max, Math.max(min, Number(num.toFixed(1))));
+
+  return (
+    <Input
+      size="sm"
+      type="number"
+      min={min}
+      max={max}
+      step={step}
+      disabled={disabled}
+      aria-label={ariaLabel}
+      value={draft}
+      onFocus={() => {
+        isFocusedRef.current = true;
+      }}
+      onChange={(e) => {
+        const raw = e.target.value;
+        if (raw === "" && e.target.validity?.badInput) {
+          return;
+        }
+        setDraft(raw);
+        const normalized = raw.trim().replace(",", ".");
+        if (!normalized || normalized.endsWith(".")) {
+          return;
+        }
+        const parsed = Number(normalized);
+        if (Number.isFinite(parsed) && parsed >= min && parsed <= max) {
+          onChange(Number(parsed.toFixed(1)));
+        }
+      }}
+      onBlur={() => {
+        isFocusedRef.current = false;
+        const normalized = draft.trim().replace(",", ".");
+        const parsed = Number(normalized);
+        const committed =
+          normalized && Number.isFinite(parsed)
+            ? clampValue(parsed)
+            : clampValue(fallback);
+        onChange(committed);
+        setDraft(String(committed));
+      }}
+      className="w-20 text-center font-mono font-bold text-primary"
+    />
+  );
+}
+
 export interface LiveStreamPanelProps {
   models: ModelInfo[];
   maxSessions?: number | null;
+  dispatchEnabled?: boolean;
   liveUploadSupported?: boolean;
   activeCameraId: string | null;
   onActiveCameraChange: (cameraId: string | null) => void;
@@ -53,6 +142,7 @@ export interface LiveStreamPanelProps {
 export function LiveStreamPanel({
   models,
   maxSessions = null,
+  dispatchEnabled,
   liveUploadSupported = true,
   activeCameraId,
   onActiveCameraChange,
@@ -62,6 +152,19 @@ export function LiveStreamPanel({
   refreshNonce = 0,
 }: LiveStreamPanelProps) {
   const { t, locale } = useLocale();
+  const isVietnamese = locale === "vi-VN";
+  const can = useCan();
+  const canManageModel = can("PPE_MODEL_MANAGE");
+  const canReadCameras = can("PPE_CAMERA_READ");
+  const queryClient = useContext(QueryClientContext);
+  const { data: dbCamerasData } = useCameras(
+    { page: 1, limit: 100 },
+    { enabled: canManageModel && canReadCameras },
+  );
+  const dbCameras = useMemo(() => dbCamerasData?.items ?? [], [dbCamerasData?.items]);
+  const [selectedDbCameraId, setSelectedDbCameraId] = useState<string>("");
+  const [isSavingTelemetry, setIsSavingTelemetry] = useState(false);
+
   const [liveVideos, setLiveVideos] = useState<LiveVideoItem[]>([]);
   const [sessions, setSessions] = useState<LiveSessionInfo[]>([]);
 
@@ -89,6 +192,8 @@ export function LiveStreamPanel({
   const [isConfigExpanded, setIsConfigExpanded] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const pollSeqRef = useRef<number>(0);
+  const isStoppingRef = useRef<boolean>(false);
 
   useEffect(() => {
     if (models.length === 0) return;
@@ -118,6 +223,16 @@ export function LiveStreamPanel({
         if (running.source) {
           setSource((prev) => prev || running.source || "");
         }
+        setStats({
+          camera_id: running.camera_id,
+          camera_uuid: running.camera_uuid,
+          site_id: running.site_id,
+          status: running.status,
+          managed: running.managed,
+          dispatch_enabled: running.dispatch_enabled,
+          metrics: running.metrics,
+          error: running.error,
+        });
         setStreamNonce(Date.now());
       }
     } catch {
@@ -131,23 +246,49 @@ export function LiveStreamPanel({
     void loadVideosAndSessions();
   }, [loadVideosAndSessions, refreshNonce]);
 
-  // Poll live stats every 800ms for activeCameraId
+  const activeSessionRecord = useMemo(
+    () => sessions.find((s) => s.camera_id === activeCameraId),
+    [activeCameraId, sessions],
+  );
+  const activeSessionStatus = stats?.status ?? activeSessionRecord?.status;
+  const isSessionActive =
+    Boolean(activeCameraId) &&
+    !isStopping &&
+    (activeSessionStatus === "running" ||
+      activeSessionStatus === "initializing" ||
+      activeSessionStatus === "reconnecting");
+
+  // Poll live stats every 800ms ONLY while activeCameraId has an active session and is not stopping
   useEffect(() => {
     if (!activeCameraId) {
       setStats(null);
       onLiveEvidencesChange([]);
       return;
     }
+    if (!isSessionActive || isStopping) {
+      return;
+    }
 
     let cancelled = false;
+    const effectSeq = pollSeqRef.current;
+
     const poll = async () => {
+      if (cancelled || isStoppingRef.current || effectSeq !== pollSeqRef.current) return;
+      const reqSeq = pollSeqRef.current;
       try {
         const data = await aiSandboxService.getLiveStats(activeCameraId);
-        if (cancelled) return;
+        if (cancelled || isStoppingRef.current || reqSeq !== pollSeqRef.current) return;
         setStats(data);
         onLiveEvidencesChange(normalizeLiveEvidences(activeCameraId, data).map(routeSandboxEvidence));
-      } catch {
-        // Keep last stats cleanly
+      } catch (err) {
+        if (
+          !cancelled &&
+          !isStoppingRef.current &&
+          reqSeq === pollSeqRef.current &&
+          isAiEndpointNotFoundError(err)
+        ) {
+          setStats((prev) => (prev ? { ...prev, status: "stopped" } : null));
+        }
       }
     };
 
@@ -160,7 +301,7 @@ export function LiveStreamPanel({
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [activeCameraId, onLiveEvidencesChange]);
+  }, [activeCameraId, isSessionActive, isStopping, onLiveEvidencesChange]);
 
   const modelOptions = useMemo<SelectOption[]>(
     () =>
@@ -202,6 +343,9 @@ export function LiveStreamPanel({
       return;
     }
 
+    isStoppingRef.current = false;
+    setIsStopping(false);
+    pollSeqRef.current += 1;
     setIsStarting(true);
     try {
       const started = await aiSandboxService.startLiveStream({
@@ -210,14 +354,23 @@ export function LiveStreamPanel({
         model: selectedModel || null,
         target_fps: targetFps,
         ai_fps: aiFps,
-        confirmation_duration_s: confirmHelmetSec,
-        confirmation_duration_vest_s: confirmVestSec,
+        confirmation_duration_s: Math.min(MAX_LIVE_CONFIRM_SEC, Math.max(0.5, confirmHelmetSec)),
+        confirmation_duration_vest_s: Math.min(MAX_LIVE_CONFIRM_SEC, Math.max(0.5, confirmVestSec)),
         enable_no_helmet: enableNoHelmet,
         enable_no_vest: enableNoVest,
         enable_restricted_area: enableRestrictedArea,
         enable_scene_cut: enableSceneCut,
       });
       const resolvedId = started.camera_id || cleanCamId;
+      setStats({
+        camera_id: resolvedId,
+        camera_uuid: started.camera_uuid ?? null,
+        site_id: started.site_id ?? null,
+        status: started.status ?? "initializing",
+        managed: started.managed,
+        dispatch_enabled: started.dispatch_enabled,
+        metrics: started.metrics,
+      });
       onActiveCameraChange(resolvedId);
       setStreamNonce(Date.now());
       toast.success(t("aiTest.live.toasts.started", { cameraId: resolvedId }));
@@ -237,8 +390,8 @@ export function LiveStreamPanel({
       await aiSandboxService.updateLiveConfig(targetId, {
         target_fps: targetFps,
         ai_fps: aiFps,
-        confirmation_duration_s: confirmHelmetSec,
-        confirmation_duration_vest_s: confirmVestSec,
+        confirmation_duration_s: Math.min(MAX_LIVE_CONFIRM_SEC, Math.max(0.5, confirmHelmetSec)),
+        confirmation_duration_vest_s: Math.min(MAX_LIVE_CONFIRM_SEC, Math.max(0.5, confirmVestSec)),
         enable_no_helmet: enableNoHelmet,
         enable_no_vest: enableNoVest,
         enable_restricted_area: enableRestrictedArea,
@@ -255,19 +408,29 @@ export function LiveStreamPanel({
   const handleStopStream = async (targetCamId?: string) => {
     const targetId = targetCamId || activeCameraId;
     if (!targetId) return;
-    setIsStopping(true);
+    const stoppingActive = targetId === activeCameraId;
+    if (stoppingActive) {
+      isStoppingRef.current = true;
+      pollSeqRef.current += 1;
+      setIsStopping(true);
+      setStats((prev) =>
+        prev
+          ? { ...prev, status: "stopped" }
+          : { camera_id: targetId, status: "stopped" },
+      );
+      onLiveEvidencesChange([]);
+    }
     try {
       await aiSandboxService.stopLiveStream(targetId);
       toast.success(t("aiTest.live.toasts.stopped", { cameraId: targetId }));
       await loadVideosAndSessions();
-      if (targetId === activeCameraId) {
-        const refreshed = await aiSandboxService.getLiveStats(targetId).catch(() => null);
-        if (refreshed) setStats(refreshed);
-      }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t("aiTest.live.toasts.stopFailed"));
     } finally {
-      setIsStopping(false);
+      if (stoppingActive) {
+        isStoppingRef.current = false;
+        setIsStopping(false);
+      }
     }
   };
 
@@ -299,10 +462,15 @@ export function LiveStreamPanel({
   };
 
   const isRunning =
-    stats?.status === "running" ||
-    stats?.status === "initializing" ||
-    stats?.status === "reconnecting";
+    !isStopping &&
+    (stats?.status === "running" ||
+      stats?.status === "initializing" ||
+      stats?.status === "reconnecting");
   const metrics = stats?.metrics;
+  const resolvedDispatchEnabled =
+    stats?.dispatch_enabled ??
+    activeSessionRecord?.dispatch_enabled ??
+    dispatchEnabled;
   const recentViolations = stats?.recent_violations ?? [];
   const liveEvidences = useMemo(
     () => (activeCameraId ? normalizeLiveEvidences(activeCameraId, stats ?? undefined).map(routeSandboxEvidence) : []),
@@ -316,6 +484,101 @@ export function LiveStreamPanel({
     enableRestrictedArea,
     enableSceneCut,
   ].filter(Boolean).length;
+
+  const dbCameraOptions = useMemo<SelectOption[]>(
+    () =>
+      dbCameras.map((cam) => ({
+        value: cam.id,
+        label: `${cam.code} — ${cam.name}`,
+        description: cam.siteName || cam.status,
+      })),
+    [dbCameras],
+  );
+
+  const matchedDbCamera = useMemo(() => {
+    if (!activeCameraId) return undefined;
+    return dbCameras.find(
+      (cam) =>
+        cam.id === activeCameraId ||
+        cam.code === activeCameraId ||
+        toSafeLiveCameraId(cam) === activeCameraId,
+    );
+  }, [activeCameraId, dbCameras]);
+
+  const resolvedDbCameraId =
+    selectedDbCameraId ||
+    (isValidUuid(stats?.camera_uuid) ? stats.camera_uuid : matchedDbCamera?.id ?? "");
+
+  const measuredFps =
+    typeof metrics?.fps === "number" && Number.isFinite(metrics.fps) && metrics.fps > 0
+      ? metrics.fps
+      : typeof metrics?.ai_fps_actual === "number" &&
+          Number.isFinite(metrics.ai_fps_actual) &&
+          metrics.ai_fps_actual > 0
+        ? metrics.ai_fps_actual
+        : 0;
+  const measuredLatencyMs =
+    typeof metrics?.inference_latency_ms === "number" &&
+    Number.isFinite(metrics.inference_latency_ms) &&
+    metrics.inference_latency_ms > 0
+      ? metrics.inference_latency_ms
+      : 0;
+  const canSaveTelemetry =
+    canManageModel &&
+    isValidUuid(resolvedDbCameraId) &&
+    measuredFps > 0 &&
+    measuredLatencyMs > 0 &&
+    !isSavingTelemetry;
+
+  const handleSaveTelemetry = async () => {
+    if (!canSaveTelemetry) return;
+    setIsSavingTelemetry(true);
+    try {
+      await aiMetricsService.recordAiPerformance({
+        cameraId: resolvedDbCameraId,
+        ...(isValidUuid(stats?.model_version_id)
+          ? { modelVersionId: stats.model_version_id }
+          : {}),
+        statDate: vietnamToday(),
+        fps: measuredFps,
+        latencyMs: measuredLatencyMs,
+        ...(typeof metrics?.p95_latency_ms === "number" &&
+        Number.isFinite(metrics.p95_latency_ms) &&
+        metrics.p95_latency_ms >= 0
+          ? { p95LatencyMs: metrics.p95_latency_ms }
+          : {}),
+        ...(typeof metrics?.e2e_alert_latency_ms === "number" &&
+        Number.isFinite(metrics.e2e_alert_latency_ms) &&
+        metrics.e2e_alert_latency_ms >= 0
+          ? { e2eAlertLatencyMs: metrics.e2e_alert_latency_ms }
+          : {}),
+        frameCount:
+          typeof metrics?.frames_processed === "number" &&
+          Number.isFinite(metrics.frames_processed) &&
+          metrics.frames_processed >= 1
+            ? Math.round(metrics.frames_processed)
+            : 1,
+      });
+      if (queryClient) {
+        void queryClient.invalidateQueries({ queryKey: aiMetricsKeys.all });
+      }
+      toast.success(
+        isVietnamese
+          ? "Đã lưu snapshot hiệu năng AI từ Sandbox vào Reporting Service!"
+          : "Saved Sandbox AI performance telemetry snapshot!",
+      );
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : isVietnamese
+            ? "Không thể lưu hiệu năng AI."
+            : "Unable to save AI telemetry.",
+      );
+    } finally {
+      setIsSavingTelemetry(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -667,24 +930,19 @@ export function LiveStreamPanel({
                           </span>
                         </div>
                         <p className="mt-0.5 pl-3.5 font-mono text-[10px] text-muted-foreground">
-                          {t("aiTest.live.appliesToRule", { rule: timer.ruleTag })}
+                          {t("aiTest.live.appliesToRule", { rule: timer.ruleTag })} · 0.5–{MAX_LIVE_CONFIRM_SEC}s
                         </p>
                       </div>
 
-                      <Input
-                        size="sm"
-                        type="number"
+                      <SustainDecimalInput
                         min={0.5}
-                        max={30}
+                        max={MAX_LIVE_CONFIRM_SEC}
                         step={0.5}
                         disabled={!timer.enabled}
                         value={timer.value}
-                        onChange={(e) =>
-                          timer.onChange(
-                            Math.max(0.5, Number(e.target.value) || timer.fallback),
-                          )
-                        }
-                        className="w-20 text-center font-mono font-bold text-primary"
+                        fallback={timer.fallback}
+                        ariaLabel={timer.label}
+                        onChange={timer.onChange}
                       />
                     </div>
                   ))}
@@ -807,9 +1065,22 @@ export function LiveStreamPanel({
                           <button
                             type="button"
                             onClick={() => {
+                              isStoppingRef.current = false;
+                              setIsStopping(false);
+                              pollSeqRef.current += 1;
                               onActiveCameraChange(sess.camera_id);
                               setCameraId(sess.camera_id);
                               if (sess.source) setSource(sess.source);
+                              setStats({
+                                camera_id: sess.camera_id,
+                                camera_uuid: sess.camera_uuid,
+                                site_id: sess.site_id,
+                                status: sess.status,
+                                managed: sess.managed,
+                                dispatch_enabled: sess.dispatch_enabled,
+                                metrics: sess.metrics,
+                                error: sess.error,
+                              });
                               setStreamNonce(Date.now());
                             }}
                             className="inline-flex cursor-pointer items-center gap-1.5"
@@ -903,6 +1174,22 @@ export function LiveStreamPanel({
                       {activeCameraId}
                     </span>
                   )}
+                  {typeof resolvedDispatchEnabled === "boolean" && (
+                    <span
+                      data-testid="sandbox-dispatch-mode-badge"
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                        resolvedDispatchEnabled
+                          ? "border border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                          : "border border-amber-500/30 bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                      }`}
+                    >
+                      {resolvedDispatchEnabled
+                        ? "Production 24/7 (Auto-Incident)"
+                        : isVietnamese
+                          ? "Sandbox (Test · Không lưu sự cố)"
+                          : "Sandbox (Test · No DB Incidents)"}
+                    </span>
+                  )}
                 </div>
                 <p className="text-[11px] font-medium text-muted-foreground">
                   {t("aiTest.live.viewportSubtitle")}
@@ -968,7 +1255,7 @@ export function LiveStreamPanel({
             <span className="pointer-events-none absolute bottom-4 left-4 h-4 w-4 rounded-bl-lg border-b-2 border-l-2 border-primary/40" />
             <span className="pointer-events-none absolute bottom-4 right-4 h-4 w-4 rounded-br-lg border-b-2 border-r-2 border-primary/40" />
 
-            {activeCameraId && isRunning ? (
+            {activeCameraId && isRunning && !isStopping ? (
               <div className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-2xl bg-foreground/[0.03] p-1 shadow-[4px_4px_10px_rgba(0,0,0,0.12)]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -1189,6 +1476,74 @@ export function LiveStreamPanel({
               </div>
             </div>
           </div>
+
+          {/* =====================================================================
+      KHỐI 1.5: LƯU HIỆU NĂNG AI SANDBOX VÀO REPORTING SERVICE (PPE_MODEL_MANAGE)
+     ===================================================================== */}
+          {canManageModel && (
+            <div className="space-y-3 rounded-[22px] border border-white/40 bg-background p-4 shadow-[8px_8px_16px_rgba(0,0,0,0.1),-8px_-8px_16px_rgba(255,255,255,0.75),inset_1px_1px_1px_rgba(255,255,255,0.6)] dark:border-white/[0.05] dark:shadow-[8px_8px_16px_rgba(0,0,0,0.45),-6px_-6px_12px_rgba(255,255,255,0.03)]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-extrabold text-foreground">
+                    {isVietnamese
+                      ? "Lưu hiệu năng AI vào Reporting"
+                      : "Save Telemetry to Reporting"}
+                  </p>
+                  <p className="text-[11px] text-muted-foreground">
+                    {measuredFps > 0 && measuredLatencyMs > 0
+                      ? `${measuredFps.toFixed(1)} FPS · ${measuredLatencyMs.toFixed(1)} ms`
+                      : isVietnamese
+                        ? "Cần FPS > 0 và Latency > 0 khi stream đang chạy"
+                        : "Requires live FPS > 0 and Latency > 0"}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={!canSaveTelemetry}
+                  onClick={() => void handleSaveTelemetry()}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-primary/25 bg-background px-3.5 py-2 text-xs font-bold text-primary shadow-[4px_4px_8px_rgba(0,0,0,0.09),-4px_-4px_8px_rgba(255,255,255,0.75)] transition-all hover:bg-primary/5 disabled:pointer-events-none disabled:opacity-45 dark:shadow-[4px_4px_8px_rgba(0,0,0,0.45)]"
+                >
+                  <BookmarkCheck className="size-3.5" />
+                  <span>
+                    {isSavingTelemetry
+                      ? isVietnamese
+                        ? "Đang lưu..."
+                        : "Saving..."
+                      : isVietnamese
+                        ? "Lưu hiệu năng AI"
+                        : "Save Telemetry"}
+                  </span>
+                </button>
+              </div>
+
+              {canReadCameras && (
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-semibold text-muted-foreground">
+                    {isVietnamese
+                      ? "Camera DB gắn kết quả đo"
+                      : "Target DB Camera"}
+                  </label>
+                  <Select
+                    size="sm"
+                    options={dbCameraOptions}
+                    value={resolvedDbCameraId}
+                    onValueChange={setSelectedDbCameraId}
+                    placeholder={
+                      isVietnamese
+                        ? "Chọn Camera DB để lưu hiệu năng..."
+                        : "Select DB camera for telemetry..."
+                    }
+                    emptyMessage={
+                      isVietnamese
+                        ? "Chưa có Camera DB khả dụng"
+                        : "No DB cameras available"
+                    }
+                  />
+                </div>
+              )}
+            </div>
+          )}
 
           {/* =====================================================================
       KHỐI 2: RECENT VIOLATIONS FEED (NHẬT KÝ SỰ KIỆN ĐÚC NỔI + KHAY LÕM)

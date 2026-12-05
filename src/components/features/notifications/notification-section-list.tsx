@@ -10,6 +10,7 @@ import {
   Inbox,
 } from "lucide-react";
 import { useLocale } from "@/providers/locale-provider";
+import type { IncidentExistenceStatus } from "@/hooks/notifications/use-notification-enrichment";
 import type {
   NotificationPersonCluster,
   NotificationSectionGroup,
@@ -35,8 +36,11 @@ export interface NotificationSectionListProps {
   onMarkManyAsRead?: (ids: string[]) => void;
   isMarkingManyRead?: boolean;
   markingReadId?: string | null;
+  onArchive?: (id: string) => void;
+  archivingId?: string | null;
   onDelete?: (id: string) => void;
   deletingId?: string | null;
+  incidentStatusMap?: Map<string, IncidentExistenceStatus>;
   onResetFilters?: () => void;
   hasActiveFilters?: boolean;
   className?: string;
@@ -54,8 +58,11 @@ export function NotificationSectionList({
   onMarkManyAsRead,
   isMarkingManyRead = false,
   markingReadId,
+  onArchive,
+  archivingId,
   onDelete,
   deletingId,
+  incidentStatusMap,
   onResetFilters,
   hasActiveFilters = false,
   className = "",
@@ -225,6 +232,9 @@ export function NotificationSectionList({
                         onMarkManyAsRead={onMarkManyAsRead}
                         isMarkingManyRead={isMarkingManyRead}
                         markingReadId={markingReadId}
+                        onArchive={onArchive}
+                        archivingId={archivingId}
+                        incidentStatusMap={incidentStatusMap}
                       />
                     ) : (
                       <NotificationItem
@@ -234,8 +244,15 @@ export function NotificationSectionList({
                         onSelect={(notif) => onSelect?.(notif, cluster)}
                         onMarkAsRead={onMarkAsRead}
                         isMarkingRead={markingReadId === cluster.primary.id}
+                        onArchive={onArchive}
+                        isArchiving={archivingId === cluster.primary.id}
                         onDelete={onDelete}
                         isDeleting={deletingId === cluster.primary.id}
+                        incidentStatus={
+                          cluster.primary.incidentId
+                            ? incidentStatusMap?.get(cluster.primary.incidentId)
+                            : undefined
+                        }
                       />
                     ),
                   )}

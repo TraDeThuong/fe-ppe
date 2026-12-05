@@ -1,9 +1,157 @@
 "use client";
 
-import { Activity, Clock, Database, ExternalLink, FileText, HardDrive, Info, Layers, Radio, Server, Shield } from "lucide-react";
+import { useState } from "react";
+import { Activity, Clock, Database, ExternalLink, FileText, HardDrive, Info, Layers, Radio, Server, Shield, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { env } from "@/config/env";
+import { useAuth } from "@/contexts/AuthContext";
+import { useCan } from "@/hooks/use-can";
+import { isAdminRole } from "@/lib/roles";
+import { toast } from "@/lib/toast";
 import { useLocale } from "@/providers/locale-provider";
-import type { SystemHealthReport } from "@/types";
+import { mediaService } from "@/services/media.service";
+import type { CleanupFilesResponse, SystemHealthReport } from "@/types";
+
+export const DEFAULT_UNCONFIRMED_MAX_AGE_HOURS = 24;
+export const MIN_SOFT_DELETED_RETENTION_DAYS = 30;
+
+export function buildOrphanCleanupPayload(
+  unconfirmedMaxAgeHours = DEFAULT_UNCONFIRMED_MAX_AGE_HOURS,
+  softDeletedRetentionDays = MIN_SOFT_DELETED_RETENTION_DAYS,
+) {
+  const safeHours =
+    Number.isFinite(unconfirmedMaxAgeHours) && unconfirmedMaxAgeHours >= 1
+      ? Math.floor(unconfirmedMaxAgeHours)
+      : DEFAULT_UNCONFIRMED_MAX_AGE_HOURS;
+  const safeDays =
+    Number.isFinite(softDeletedRetentionDays) &&
+    softDeletedRetentionDays >= MIN_SOFT_DELETED_RETENTION_DAYS
+      ? Math.floor(softDeletedRetentionDays)
+      : MIN_SOFT_DELETED_RETENTION_DAYS;
+  return {
+    unconfirmedMaxAgeHours: safeHours,
+    softDeletedRetentionDays: safeDays,
+  };
+}
+
+export function normalizeCleanupCounts(res: CleanupFilesResponse) {
+  return {
+    unconfirmedCleaned: res.unconfirmedCleaned ?? res.unconfirmedDeleted ?? 0,
+    softDeletedCleaned: res.softDeletedCleaned ?? res.softDeletedPurged ?? 0,
+    cleanedAt: res.cleanedAt,
+  };
+}
+
+export function AdminOrphanMediaCleanupDialog({
+  open,
+  onClose,
+  onCompleted,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onCompleted?: (result: ReturnType<typeof normalizeCleanupCounts>) => void;
+}) {
+  const { locale } = useLocale();
+  const isVietnamese = locale === "vi-VN";
+  const [unconfirmedHours, setUnconfirmedHours] = useState(
+    DEFAULT_UNCONFIRMED_MAX_AGE_HOURS,
+  );
+  const [retentionDays, setRetentionDays] = useState(
+    MIN_SOFT_DELETED_RETENTION_DAYS,
+  );
+  const [loading, setLoading] = useState(false);
+
+  const handleConfirm = async () => {
+    setLoading(true);
+    try {
+      const payload = buildOrphanCleanupPayload(unconfirmedHours, retentionDays);
+      const res = await mediaService.cleanupOrphanFiles(payload);
+      const summary = normalizeCleanupCounts(res);
+      toast.success(
+        isVietnamese
+          ? `Đã dọn dẹp ${summary.unconfirmedCleaned} tệp chưa xác nhận và ${summary.softDeletedCleaned} tệp đã xóa mềm.`
+          : `Cleaned ${summary.unconfirmedCleaned} unconfirmed files and ${summary.softDeletedCleaned} soft-deleted files.`,
+      );
+      onCompleted?.(summary);
+      onClose();
+    } catch (err) {
+      toast.error(
+        err instanceof Error && err.message
+          ? err.message
+          : isVietnamese
+            ? "Dọn dẹp tệp mồ côi thất bại."
+            : "Failed to cleanup orphan media files.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <ConfirmDialog
+      open={open}
+      onClose={onClose}
+      onConfirm={handleConfirm}
+      variant="warning"
+      loading={loading}
+      icon={<Trash2 className="h-5 w-5" />}
+      title={isVietnamese ? "Dọn dẹp tệp mồ côi" : "Cleanup Orphan Media"}
+      description={
+        isVietnamese
+          ? "Xóa vĩnh viễn các tệp tải lên chưa xác nhận quá hạn và các tệp đã xóa mềm vượt quá thời gian lưu giữ tối thiểu 30 ngày trên Object Storage."
+          : "Permanently purge expired unconfirmed uploads and soft-deleted media files older than the mandatory 30-day retention floor."
+      }
+      confirmText={isVietnamese ? "Chạy dọn dẹp" : "Run Cleanup"}
+    >
+      <div className="grid grid-cols-1 gap-3 rounded-xl border border-border/40 bg-surface/60 p-3 text-xs sm:grid-cols-2">
+        <label className="space-y-1">
+          <span className="block font-semibold text-foreground">
+            {isVietnamese
+              ? "Tệp chưa xác nhận (giờ)"
+              : "Unconfirmed max age (hours)"}
+          </span>
+          <input
+            type="number"
+            min={1}
+            step={1}
+            value={unconfirmedHours}
+            onChange={(e) =>
+              setUnconfirmedHours(
+                Math.max(1, Number(e.target.value) || DEFAULT_UNCONFIRMED_MAX_AGE_HOURS),
+              )
+            }
+            disabled={loading}
+            className="w-full rounded-lg border border-border/50 bg-background px-2.5 py-1.5 font-mono text-xs text-foreground"
+          />
+        </label>
+        <label className="space-y-1">
+          <span className="block font-semibold text-foreground">
+            {isVietnamese
+              ? "Lưu giữ xóa mềm (≥ 30 ngày)"
+              : "Soft-delete retention (≥ 30 days)"}
+          </span>
+          <input
+            type="number"
+            min={MIN_SOFT_DELETED_RETENTION_DAYS}
+            step={1}
+            value={retentionDays}
+            onChange={(e) =>
+              setRetentionDays(
+                Math.max(
+                  MIN_SOFT_DELETED_RETENTION_DAYS,
+                  Number(e.target.value) || MIN_SOFT_DELETED_RETENTION_DAYS,
+                ),
+              )
+            }
+            disabled={loading}
+            className="w-full rounded-lg border border-border/50 bg-background px-2.5 py-1.5 font-mono text-xs text-foreground"
+          />
+        </label>
+      </div>
+    </ConfirmDialog>
+  );
+}
 
 export interface SystemInfoPanelProps {
   healthReport?: SystemHealthReport;
@@ -12,6 +160,13 @@ export interface SystemInfoPanelProps {
 export function SystemInfoPanel({ healthReport }: SystemInfoPanelProps) {
   const { t, locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
+  const { user } = useAuth();
+  const can = useCan();
+  const canCleanupMedia = isAdminRole(user?.role) && can("FILE_MANAGE");
+  const [cleanupOpen, setCleanupOpen] = useState(false);
+  const [lastCleanup, setLastCleanup] = useState<ReturnType<
+    typeof normalizeCleanupCounts
+  > | null>(null);
 
   const healthy = healthReport?.healthyCount ?? 0;
   const total = healthReport?.totalServices ?? 0;
@@ -187,6 +342,57 @@ export function SystemInfoPanel({ healthReport }: SystemInfoPanelProps) {
       );
     })}
   </div>
+
+  {canCleanupMedia && (
+    <section
+      data-testid="admin-orphan-media-cleanup"
+      className="rounded-[22px] border border-warning/30 bg-surface p-4 sm:p-5 shadow-[7px_7px_16px_var(--shadow-dark),-7px_-7px_16px_rgba(255,255,255,0.85)] dark:bg-card"
+    >
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <HardDrive className="h-4 w-4 text-warning" />
+            <h4 className="text-sm font-extrabold text-foreground">
+              {isVietnamese
+                ? "Dọn dẹp tệp mồ côi (Media Storage)"
+                : "Cleanup Orphan Media (Media Storage)"}
+            </h4>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {isVietnamese
+              ? "Thu hồi dung lượng MinIO từ các tệp chưa xác nhận (> 24h) và tệp đã xóa mềm (≥ 30 ngày)."
+              : "Reclaim MinIO storage from unconfirmed uploads (> 24h) and soft-deleted files (≥ 30 days)."}
+          </p>
+          {lastCleanup && (
+            <p className="text-xs font-semibold text-success">
+              {isVietnamese
+                ? `Lần chạy gần nhất: ${lastCleanup.unconfirmedCleaned} tệp chưa xác nhận · ${lastCleanup.softDeletedCleaned} tệp đã xóa mềm.`
+                : `Last run: ${lastCleanup.unconfirmedCleaned} unconfirmed · ${lastCleanup.softDeletedCleaned} soft-deleted purged.`}
+            </p>
+          )}
+        </div>
+
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => setCleanupOpen(true)}
+          className="shrink-0 gap-1.5 rounded-xl border-warning/40 text-xs font-bold text-warning hover:bg-warning/10"
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+          <span>
+            {isVietnamese ? "Dọn dẹp tệp mồ côi" : "Cleanup Orphan Media"}
+          </span>
+        </Button>
+      </div>
+
+      <AdminOrphanMediaCleanupDialog
+        open={cleanupOpen}
+        onClose={() => setCleanupOpen(false)}
+        onCompleted={setLastCleanup}
+      />
+    </section>
+  )}
 </div>
   );
 }

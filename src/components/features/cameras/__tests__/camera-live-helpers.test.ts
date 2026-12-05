@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  MAX_LIVE_CONFIRM_SEC,
+  MAX_STORED_CONFIRM_SEC,
   buildCameraHotConfigPayload,
   buildCameraStartPayload,
   canAutoStartCameraSource,
@@ -697,7 +699,9 @@ test("toLiveRoiPolygons ignores zero-area site placeholders and converts plotted
   ]);
 });
 
-test("#83: thời gian xác nhận giữ tới 60s khi đọc từ DB, chỉ kẹp 30s khi gửi sang AI live", () => {
+test("#83 & R4: thời gian xác nhận đồng bộ tối đa 60s giữa DB và AI live", () => {
+  assert.equal(MAX_LIVE_CONFIRM_SEC, 60);
+  assert.equal(MAX_STORED_CONFIRM_SEC, 60);
   const defaults = deriveLiveDefaultsFromConfig(null, {
     siteId: "site-1",
     siteName: null,
@@ -714,14 +718,13 @@ test("#83: thời gian xác nhận giữ tới 60s khi đọc từ DB, chỉ k�
     source: "CAMERA_OVERRIDE",
     resolvedAt: "",
   } as never);
-  // Không bị cắt xuống 30 → lưu lại không ghi đè giá trị 45s của DB
   assert.equal(defaults.confirmHelmetSec, 45);
   assert.equal(defaults.confirmVestSec, 60);
 
   const startPayload = buildCameraStartPayload(sampleCamera, { source: "sample.mp4", ...defaults });
-  assert.equal(startPayload.confirmation_duration_s, 30);
-  assert.equal(startPayload.confirmation_duration_vest_s, 30);
+  assert.equal(startPayload.confirmation_duration_s, 45);
+  assert.equal(startPayload.confirmation_duration_vest_s, 60);
   const hotPayload = buildCameraHotConfigPayload(defaults);
-  assert.equal(hotPayload.confirmation_duration_s, 30);
-  assert.equal(hotPayload.confirmation_duration_vest_s, 30);
+  assert.equal(hotPayload.confirmation_duration_s, 45);
+  assert.equal(hotPayload.confirmation_duration_vest_s, 60);
 });

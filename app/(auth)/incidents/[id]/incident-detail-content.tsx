@@ -6,13 +6,14 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
+  ArrowRight,
   ArrowLeft,
   ExternalLink,
+  History,
   Layers,
   RefreshCw,
 } from "lucide-react";
 import { NM } from "@/components/features/ai-test/nm-styles";
-import { ResourceAuditTrailCard } from "@/components/features/audit-logs";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -55,6 +56,7 @@ import {
   IncidentAssignmentCard,
   IncidentCommentsTimeline,
   IncidentChecksumVerifier,
+  IncidentStatusBadge,
   ReviewIncidentModal,
   AssignIncidentModal,
   ResolveIncidentModal,
@@ -75,6 +77,20 @@ import {
 
 interface IncidentDetailContentProps {
   id: string;
+}
+
+export function buildTriggerAlertPayload(incident: IncidentItem) {
+  return {
+    incidentId: incident.id,
+    siteId: incident.siteId,
+    cameraId: incident.cameraId,
+    violationType: incident.violationType,
+    severity: (incident.severity || "HIGH") as NotificationSeverity,
+    // Ảnh vi phạm chính (ưu tiên SNAPSHOT, bỏ video và ảnh mẫu) gửi dưới dạng đường dẫn nội bộ
+    // `/api/v1/incidents/evidences/:id/download`: notification-service chỉ nhận dạng này hoặc URL MinIO
+    // tin cậy và tự tải ảnh qua kênh M2M, nên không lộ link thô localhost:9000 và không hết hạn.
+    evidenceUrl: getTrustedEvidenceDownloadPath(incident),
+  };
 }
 
 export default function IncidentDetailContent({ id }: IncidentDetailContentProps) {
@@ -448,18 +464,9 @@ function IncidentDetailBody({ id }: IncidentDetailContentProps) {
     if (!incident) return;
     setIsNotifying(true);
     try {
-      await notificationService.triggerIncidentNotification({
-        incidentId: incident.id,
-        siteId: incident.siteId,
-        cameraId: incident.cameraId,
-        violationType: incident.violationType,
-        severity: (incident.severity || "HIGH") as NotificationSeverity,
-        channels: ["IN_APP", "EMAIL"],
-        // Ảnh vi phạm chính (ưu tiên SNAPSHOT, bỏ video và ảnh mẫu) gửi dưới dạng đường dẫn nội bộ
-        // `/api/v1/incidents/evidences/:id/download`: notification-service chỉ nhận dạng này hoặc URL MinIO
-        // tin cậy và tự tải ảnh qua kênh M2M, nên không lộ link thô localhost:9000 và không hết hạn.
-        evidenceUrl: getTrustedEvidenceDownloadPath(incident),
-      });
+      await notificationService.triggerIncidentNotification(
+        buildTriggerAlertPayload(incident),
+      );
       toast.success(
         isVietnamese
           ? "Đã gửi lại thông báo cảnh báo tới cán bộ phụ trách."
@@ -479,6 +486,9 @@ function IncidentDetailBody({ id }: IncidentDetailContentProps) {
       // nếu môi trường có cấu hình NEXT_PUBLIC_EVIDENCE_PUBLIC_BASE_URL.
       const res = await incidentService.getEvidenceDownloadUrl(ev.id, {
         action: "DOWNLOAD",
+      });
+      void queryClient.invalidateQueries({
+        queryKey: incidentKeys.evidenceAccessLogs(ev.id),
       });
       const targetUrl = resolveEvidenceDownloadTarget(res.downloadUrl, ev.storageKey);
       if (!targetUrl) {
@@ -815,10 +825,11 @@ function IncidentDetailBody({ id }: IncidentDetailContentProps) {
 
           {commentsTimeline}
 
-          <ResourceAuditTrailCard
-            targetType="INCIDENT"
-            targetId={incident.id}
-            title={isVietnamese ? "Nhật ký Tác động Sự cố" : "Incident Audit Trail"}
+          <IncidentAuditTrailCard
+            statusHistory={incident.statusHistory}
+            usersById={usersById}
+            locale={locale}
+            isVietnamese={isVietnamese}
           />
         </div>
       </div>
@@ -918,5 +929,111 @@ function IncidentDetailBody({ id }: IncidentDetailContentProps) {
         confirmText={t("common.delete")}
       />
     </div>
+  );
+}
+
+const SYSTEM_ACTOR_UUID = "00000000-0000-0000-0000-000000000000";
+
+export function IncidentAuditTrailCard({
+  statusHistory,
+  usersById,
+  locale,
+  isVietnamese,
+}: {
+  statusHistory?: IncidentItem["statusHistory"];
+  usersById: Map<string, { name: string; email?: string; role?: string }>;
+  locale: string;
+  isVietnamese: boolean;
+}) {
+  const entries = useMemo(() => {
+    if (!statusHistory || statusHistory.length === 0) return [];
+    return [...statusHistory].sort(
+      (a, b) => Date.parse(a.changedAt) - Date.parse(b.changedAt),
+    );
+  }, [statusHistory]);
+
+  return (
+    <section
+      data-testid="incident-audit-trail-card"
+      className="space-y-3.5 rounded-2xl border border-border/40 bg-surface p-5 shadow-[4px_4px_10px_rgba(0,0,0,0.06),-4px_-4px_10px_rgba(255,255,255,0.7)] dark:shadow-[4px_4px_10px_rgba(0,0,0,0.3)]"
+    >
+      <div className="flex items-center justify-between gap-2 border-b border-border/30 pb-3">
+        <div className="flex items-center gap-2">
+          <History className="h-4 w-4 text-primary" />
+          <h4 className="font-bold text-sm text-foreground">
+            {isVietnamese ? "Nhật ký Tác động Sự cố" : "Incident Audit Trail"}
+          </h4>
+        </div>
+        <span className="rounded-full bg-background/80 px-2 py-0.5 font-mono text-[11px] font-semibold text-muted-foreground">
+          {entries.length}
+        </span>
+      </div>
+
+      {entries.length === 0 ? (
+        <p className="rounded-xl border border-dashed border-border/40 p-3 text-center text-xs text-muted-foreground">
+          {isVietnamese
+            ? "Chưa có lịch sử chuyển trạng thái cho sự cố này."
+            : "No status transition history recorded for this incident."}
+        </p>
+      ) : (
+        <ol className="space-y-2.5">
+          {entries.map((entry) => {
+            const isSystemActor = entry.changedBy === SYSTEM_ACTOR_UUID;
+            const lookup = !isSystemActor ? usersById.get(entry.changedBy) : undefined;
+            const actorName =
+              entry.changedByName ||
+              (isSystemActor
+                ? "Hệ thống AI"
+                : lookup?.name || entry.changedBy);
+            const actorRole =
+              entry.changedByRole ||
+              (isSystemActor ? "SYSTEM" : lookup?.role);
+
+            return (
+              <li
+                key={entry.id}
+                className="space-y-1.5 rounded-xl border border-border/35 bg-background/70 p-3 text-xs"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {entry.oldStatus ? (
+                      <IncidentStatusBadge status={entry.oldStatus} />
+                    ) : (
+                      <span className="inline-flex items-center rounded-full border border-border/50 bg-muted/40 px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                        {isVietnamese ? "Khởi tạo" : "Initial"}
+                      </span>
+                    )}
+                    <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
+                    <IncidentStatusBadge status={entry.newStatus} />
+                  </div>
+
+                  <time
+                    dateTime={entry.changedAt}
+                    className="font-mono text-[10.5px] text-muted-foreground"
+                  >
+                    {new Date(entry.changedAt).toLocaleString(locale)}
+                  </time>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <span className="font-semibold text-foreground">{actorName}</span>
+                  {actorRole && (
+                    <span className="rounded bg-muted/60 px-1.5 py-px font-mono text-[10px] font-medium text-muted-foreground">
+                      {actorRole}
+                    </span>
+                  )}
+                </div>
+
+                {entry.reason && (
+                  <p className="rounded-lg bg-surface/80 px-2.5 py-1.5 text-[11px] leading-relaxed text-muted-foreground">
+                    {entry.reason}
+                  </p>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </section>
   );
 }

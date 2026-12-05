@@ -339,7 +339,7 @@ describe("Dashboard Components", () => {
   });
 
   describe("DashboardAiStatusCard", () => {
-    it("renders YOLO11 model status, mAP, and latency", () => {
+    it("renders YOLO11 model status, latency, and throughput without mAP@50 tile", () => {
       const html = renderWithProviders(
         <DashboardAiStatusCard
           activeVersion={{
@@ -365,7 +365,10 @@ describe("Dashboard Components", () => {
       assert.ok(html.includes("v2.1.0"));
       assert.ok(!html.includes("vv2.1.0"));
       assert.ok(!html.includes("Real-time metrics"));
-      assert.ok(html.includes("93.2%"));
+      assert.ok(!html.includes("mAP@50"));
+      assert.ok(!html.includes("93.2%"));
+      assert.ok(html.includes("grid-cols-2"));
+      assert.ok(!html.includes("grid-cols-3"));
       assert.ok(html.includes("18ms"));
       assert.ok(html.includes("28 FPS"));
     });
@@ -964,7 +967,10 @@ describe("Dashboard Components", () => {
 
       assert.ok(html.includes("14.8ms"));
       assert.ok(html.includes("27.4 FPS"));
-      assert.ok(html.includes("94.2%"));
+      assert.ok(!html.includes("mAP@50"));
+      assert.ok(!html.includes("94.2%"));
+      assert.ok(html.includes("grid-cols-2"));
+      assert.ok(!html.includes("grid-cols-3"));
       assert.ok(html.includes("Telemetry thực tế"));
       assert.ok(!html.includes("Benchmark khai báo"));
     });

@@ -347,11 +347,20 @@ export function EditCameraModal({
             siteId={siteId || camera?.siteId}
             isVietnamese={isVietnamese}
             disabled={loading}
+            currentStreamUrl={streamUrl}
             onBusyChange={setVideoUploading}
             onUploaded={(url) => {
               setStreamUrl(url);
               setSourceType("FILE");
               setError(null);
+            }}
+            onSelectExistingUrl={(url) => {
+              setStreamUrl(url);
+              setSourceType("FILE");
+              setError(null);
+            }}
+            onDeletedMatchingUrl={() => {
+              setStreamUrl("");
             }}
           />
         </div>

@@ -14,6 +14,7 @@ import {
 } from "@/lib/notification-grouping-engine";
 import { isNotificationRead } from "@/lib/notification-inbox";
 import {
+  AlertTriangle,
   Bell,
   CheckCheck,
   Volume2,
@@ -35,6 +36,7 @@ import { stripEmojis } from "@/lib/strip-emojis";
 import {
   useUnreadCount,
   useNotifications,
+  useNotificationIncidentExistence,
   useMarkAllAsRead,
   useMarkAsRead,
   useMarkManyAsRead,
@@ -106,6 +108,12 @@ export function NotificationBell() {
   const { data: notificationData, isLoading } = useNotifications(
     { limit: 20 },
     { enabled: open && canReadNotifications },
+  );
+
+  const bellNotifications = notificationData?.data || [];
+  const { statusMap: incidentStatusMap } = useNotificationIncidentExistence(
+    bellNotifications,
+    { enabled: open && canReadNotifications && bellNotifications.length > 0 },
   );
 
   const markAllMutation = useMarkAllAsRead();
@@ -222,6 +230,17 @@ export function NotificationBell() {
       markAsReadMutation.mutate(unreadIds[0]);
     }
     setOpen(false);
+    const incStatus = item.incidentId
+      ? incidentStatusMap.get(item.incidentId)
+      : undefined;
+    if (incStatus === "deleted") {
+      toast.info(
+        isVietnamese
+          ? "Sự cố liên kết đã bị xóa khỏi hệ thống."
+          : "Linked incident has been deleted.",
+      );
+      return;
+    }
     const parsed = parseNotificationDisplay(item, isVietnamese);
     if (parsed.incidentHref) {
       router.push(parsed.incidentHref);
@@ -333,6 +352,11 @@ export function NotificationBell() {
                 const item = cluster.primary;
                 const isRead = cluster.unreadCount === 0;
                 const parsedItem = parseNotificationDisplay(item, isVietnamese);
+                const incStatus = item.incidentId
+                  ? incidentStatusMap.get(item.incidentId)
+                  : undefined;
+                const isIncidentDeleted =
+                  Boolean(item.incidentId) && incStatus === "deleted";
                 const multiLabels = cluster.isMultiViolation
                   ? cluster.violationCodes
                       .map((code) => formatViolationTypeLabel(code, isVietnamese))
@@ -379,22 +403,31 @@ export function NotificationBell() {
                           : parsedItem.cleanBody || stripEmojis(notificationIncidentTarget(item).content))}
                     </p>
                     {item.incidentId && (
-                      <div className="mt-1 flex items-center gap-1 text-[10px] font-semibold text-primary">
-                        <span>
-                          {parsedItem.isGroupLink
-                            ? isVietnamese
-                              ? "Mở nhóm xử lý"
-                              : "Open incident group"
-                            : parsedItem.kind === "COMMENT"
+                      isIncidentDeleted ? (
+                        <div className="mt-1 inline-flex items-center gap-1 rounded bg-warning/10 px-1.5 py-0.5 text-[10px] font-semibold text-warning">
+                          <AlertTriangle className="size-2.5" />
+                          <span>
+                            {isVietnamese ? "Sự cố đã bị xóa" : "Incident deleted"}
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="mt-1 flex items-center gap-1 text-[10px] font-semibold text-primary">
+                          <span>
+                            {parsedItem.isGroupLink
                               ? isVietnamese
-                                ? "Mở trao đổi"
-                                : "Open discussion"
-                              : isVietnamese
-                                ? "Mở hồ sơ sự cố"
-                                : "Open incident"}
-                        </span>
-                        <ExternalLink className="size-2.5" />
-                      </div>
+                                ? "Mở nhóm xử lý"
+                                : "Open incident group"
+                              : parsedItem.kind === "COMMENT"
+                                ? isVietnamese
+                                  ? "Mở trao đổi"
+                                  : "Open discussion"
+                                : isVietnamese
+                                  ? "Mở hồ sơ sự cố"
+                                  : "Open incident"}
+                          </span>
+                          <ExternalLink className="size-2.5" />
+                        </div>
+                      )
                     )}
                   </div>
                 </div>

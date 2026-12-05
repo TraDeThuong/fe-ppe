@@ -3,7 +3,13 @@ import { describe, it } from "node:test";
 import {
   CAMERA_VIDEO_FOLDER,
   CAMERA_VIDEO_MAX_BYTES,
+  CAMERA_VIDEO_MIME,
   CameraVideoUploadError,
+  canDeleteCameraVideos,
+  canListCameraVideos,
+  deleteCameraVideo,
+  doesDeletedVideoMatchUrl,
+  listCameraVideos,
   uploadCameraVideo,
   validateCameraVideoFile,
   type CameraVideoUploadDeps,
@@ -125,5 +131,83 @@ describe("uploadCameraVideo", () => {
       (error: unknown) => error instanceof CameraVideoUploadError && /link công khai/.test(error.message),
     );
     assert.equal(noUrl.calls.some((c) => c.startsWith("probe")), false);
+  });
+});
+
+describe("camera-videos list, delete & permission helpers", () => {
+  it("enforces FILE_READ/FILE_MANAGE/PPE_CAMERA_MANAGE for listing and FILE_DELETE/FILE_MANAGE/PPE_CAMERA_MANAGE for deleting", () => {
+    assert.equal(canListCameraVideos((p) => p === "PPE_CAMERA_MANAGE"), true);
+    assert.equal(canListCameraVideos((p) => p === "FILE_READ"), true);
+    assert.equal(canListCameraVideos((p) => p === "PPE_CAMERA_READ"), false);
+
+    assert.equal(canDeleteCameraVideos((p) => p === "PPE_CAMERA_MANAGE"), true);
+    assert.equal(canDeleteCameraVideos((p) => p === "FILE_DELETE"), true);
+    assert.equal(canDeleteCameraVideos((p) => p === "FILE_READ"), false);
+  });
+
+  it("lists camera-videos with video/mp4 filter, deletes file by id, and matches deleted streamUrl", async () => {
+    const listedQueries: unknown[] = [];
+    const items = await listCameraVideos({
+      getFiles: async (params) => {
+        listedQueries.push(params);
+        return {
+          items: [
+            {
+              id: "file-mp4-1",
+              userId: "u-1",
+              originalName: "gate.mp4",
+              fileName: "gate.mp4",
+              mimeType: CAMERA_VIDEO_MIME,
+              size: 1024,
+              bucketKey: "camera-videos/site-1/gate.mp4",
+              folder: CAMERA_VIDEO_FOLDER,
+              isPublic: true,
+              isConfirmed: true,
+              url: "http://localhost:9000/ppe-evidences/camera-videos/site-1/gate.mp4",
+              createdAt: "2026-12-01T00:00:00.000Z",
+              updatedAt: "2026-12-01T00:00:00.000Z",
+            },
+          ],
+        };
+      },
+    });
+    assert.equal(items.length, 1);
+    assert.deepEqual(listedQueries[0], {
+      folder: CAMERA_VIDEO_FOLDER,
+      mimeType: CAMERA_VIDEO_MIME,
+      sortBy: "createdAt",
+      order: "desc",
+      page: 1,
+      limit: 20,
+    });
+
+    const deletedIds: string[] = [];
+    const delRes = await deleteCameraVideo("file-mp4-1", {
+      deleteFile: async (id) => {
+        deletedIds.push(id);
+        return { message: "Deleted" };
+      },
+    });
+    assert.deepEqual(deletedIds, ["file-mp4-1"]);
+    assert.equal(delRes.message, "Deleted");
+
+    assert.equal(
+      doesDeletedVideoMatchUrl(
+        "http://localhost:9000/ppe-evidences/camera-videos/site-1/gate.mp4",
+        items[0],
+      ),
+      true,
+    );
+    assert.equal(
+      doesDeletedVideoMatchUrl(
+        "https://cdn.example.com/camera-videos/site-1/gate.mp4",
+        { url: undefined, bucketKey: "camera-videos/site-1/gate.mp4" },
+      ),
+      true,
+    );
+    assert.equal(
+      doesDeletedVideoMatchUrl("rtsp://192.168.1.10/stream", items[0]),
+      false,
+    );
   });
 });

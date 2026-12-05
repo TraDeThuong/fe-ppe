@@ -13,8 +13,9 @@ export function useNotificationArchiveAccount() {
   return auth?.status === "authenticated" && can("NOTIFICATION_READ") ? auth.user?.id : undefined;
 }
 
-type ServerArchiveAction =
+export type ServerArchiveAction =
   | { type: "manual" }
+  | { type: "archive"; id: string }
   | { type: "restore"; id: string };
 
 export function useNotificationArchiveActions() {
@@ -31,6 +32,11 @@ export function useNotificationArchiveActions() {
   return {
     move: async (action: ServerArchiveAction): Promise<number> => {
       if (!userId) throw new Error("Vui lòng đăng nhập để cập nhật lưu trữ thông báo.");
+      if (action.type === "archive") {
+        await notificationService.archiveNotification(action.id);
+        await invalidateAll();
+        return 1;
+      }
       if (action.type === "restore") {
         await notificationService.unarchiveNotification(action.id);
         await invalidateAll();

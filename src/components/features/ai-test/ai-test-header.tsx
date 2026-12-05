@@ -24,6 +24,7 @@ export interface AiTestHeaderProps {
   models: ModelInfo[];
   activeLiveCameraId: string | null;
   activeJobId: string | null;
+  offlineJobsSupported?: boolean;
   galleryCount: number;
   isRefreshing: boolean;
   onRefreshAll: () => void;
@@ -37,11 +38,13 @@ export function AiTestHeader({
   models,
   activeLiveCameraId,
   activeJobId,
+  offlineJobsSupported = true,
   galleryCount,
   isRefreshing,
   onRefreshAll,
 }: AiTestHeaderProps) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const isVietnamese = locale === "vi-VN";
   const defaultModel = models.find((m) => m.is_default) ?? models[0];
 
   const tabItems: {
@@ -68,8 +71,14 @@ export function AiTestHeader({
       label: t("aiTest.header.tabs.player.label"),
       caption: t("aiTest.header.tabs.player.caption"),
       icon: <Film className="size-4" />,
-      badge: activeJobId ? t("aiTest.header.tabs.player.badgeLoaded") : undefined,
-      useAccent: false,
+      badge: !offlineJobsSupported
+        ? isVietnamese
+          ? "Chỉ Sandbox"
+          : "Sandbox only"
+        : activeJobId
+          ? t("aiTest.header.tabs.player.badgeLoaded")
+          : undefined,
+      useAccent: !offlineJobsSupported,
     },
     {
       value: "gallery",

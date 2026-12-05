@@ -8,7 +8,24 @@ import { LocaleProvider } from "@/providers/locale-provider";
 import { AuthContext, type AuthContextValue } from "@/contexts/AuthContext";
 import { RealtimeContext, type RealtimeContextValue } from "@/contexts/RealtimeContext";
 import { notificationKeys } from "@/hooks/notifications/notification.query-keys";
+import { useUnreadCount } from "@/hooks/notifications/use-unread-count";
+import { useNotificationArchiveActions } from "@/hooks/notifications/use-notification-archive";
+import {
+  batchVerifyIncidentIds,
+  resolveIncidentExistenceStatus,
+  type IncidentExistenceStatus,
+} from "@/hooks/notifications/use-notification-enrichment";
+import { apiClient } from "@/lib/axios";
+import {
+  clearDeletedIncidentsRegistryForTests,
+  incidentService,
+  markIncidentDeletedLocally,
+} from "@/services/incident.service";
+import { notificationService } from "@/services/notification.service";
 import { NotificationConsoleHeader } from "../notification-console-header";
+import { NotificationItem } from "../notification-item";
+import { NotificationPersonClusterCard } from "../notification-person-cluster-card";
+import { NotificationMobileInbox } from "../mobile/notification-mobile-inbox";
 import { NotificationTabs } from "../notification-tabs";
 import { NotificationKpiSummary } from "../notification-kpi-summary";
 import { NotificationEmailLogsTab } from "../notification-email-logs-tab";
@@ -62,21 +79,25 @@ function renderNotifications(element: React.ReactElement, user: MeDto) {
     lastAlert: null,
   };
 
-  return renderToString(
-    React.createElement(
-      QueryClientProvider,
-      { client: queryClient },
+  try {
+    return renderToString(
       React.createElement(
-        AuthContext.Provider,
-        { value: authValue },
+        QueryClientProvider,
+        { client: queryClient },
         React.createElement(
-          RealtimeContext.Provider,
-          { value: realtimeValue },
-          React.createElement(LocaleProvider, null, element),
+          AuthContext.Provider,
+          { value: authValue },
+          React.createElement(
+            RealtimeContext.Provider,
+            { value: realtimeValue },
+            React.createElement(LocaleProvider, null, element),
+          ),
         ),
       ),
-    ),
-  );
+    );
+  } finally {
+    queryClient.clear();
+  }
 }
 
 const ADMIN_USER: MeDto = {
@@ -596,37 +617,41 @@ describe("Notifications UI & Logic", () => {
       lastAlert: null,
     };
 
-    const html = renderToString(
-      React.createElement(
-        QueryClientProvider,
-        { client: queryClient },
+    try {
+      const html = renderToString(
         React.createElement(
-          AuthContext.Provider,
-          { value: authValue },
+          QueryClientProvider,
+          { client: queryClient },
           React.createElement(
-            RealtimeContext.Provider,
-            { value: realtimeValue },
+            AuthContext.Provider,
+            { value: authValue },
             React.createElement(
-              LocaleProvider,
-              null,
-              React.createElement(NotificationTemplateDetailPanel, {
-                template: emailTpl,
-                canEdit: true,
-                mode: "view",
-                onModeChange: () => {},
-                onTestSend: () => {},
-              }),
+              RealtimeContext.Provider,
+              { value: realtimeValue },
+              React.createElement(
+                LocaleProvider,
+                null,
+                React.createElement(NotificationTemplateDetailPanel, {
+                  template: emailTpl,
+                  canEdit: true,
+                  mode: "view",
+                  onModeChange: () => {},
+                  onTestSend: () => {},
+                }),
+              ),
             ),
           ),
         ),
-      ),
-    );
+      );
 
-    assert.ok(
-      html.includes('disabled=""') &&
-        (html.includes("Hệ thống gửi thông báo đang tạm tắt") ||
-          html.includes("Notifications are currently disabled")),
-    );
+      assert.ok(
+        html.includes('disabled=""') &&
+          (html.includes("Hệ thống gửi thông báo đang tạm tắt") ||
+            html.includes("Notifications are currently disabled")),
+      );
+    } finally {
+      queryClient.clear();
+    }
   });
 
   it("renders pause warning banner in NotificationPreferencesCard and disables dispatch buttons in NotificationConsoleHeader when feature.notifications.enabled is false", () => {
@@ -648,73 +673,77 @@ describe("Notifications UI & Logic", () => {
       lastAlert: null,
     };
 
-    const prefsHtml = renderToString(
-      React.createElement(
-        QueryClientProvider,
-        { client: queryClient },
+    try {
+      const prefsHtml = renderToString(
         React.createElement(
-          AuthContext.Provider,
-          { value: authValue },
+          QueryClientProvider,
+          { client: queryClient },
           React.createElement(
-            RealtimeContext.Provider,
-            { value: realtimeValue },
+            AuthContext.Provider,
+            { value: authValue },
             React.createElement(
-              LocaleProvider,
-              null,
-              React.createElement(NotificationPreferencesCard, {}),
+              RealtimeContext.Provider,
+              { value: realtimeValue },
+              React.createElement(
+                LocaleProvider,
+                null,
+                React.createElement(NotificationPreferencesCard, {}),
+              ),
             ),
           ),
         ),
-      ),
-    );
+      );
 
-    assert.ok(
-      prefsHtml.includes(
-        "Hệ thống gửi thông báo và email tự động đang bị Quản trị viên tạm dừng. Các cảnh báo tự động, email và thao tác phát thông báo tạm thời bị vô hiệu hóa.",
-      ) ||
+      assert.ok(
         prefsHtml.includes(
-          "Automated notifications and email dispatch are currently paused by the Administrator.",
-        ),
-    );
+          "Hệ thống gửi thông báo và email tự động đang bị Quản trị viên tạm dừng. Các cảnh báo tự động, email và thao tác phát thông báo tạm thời bị vô hiệu hóa.",
+        ) ||
+          prefsHtml.includes(
+            "Automated notifications and email dispatch are currently paused by the Administrator.",
+          ),
+      );
 
-    const headerHtml = renderToString(
-      React.createElement(
-        QueryClientProvider,
-        { client: queryClient },
+      const headerHtml = renderToString(
         React.createElement(
-          AuthContext.Provider,
-          { value: authValue },
+          QueryClientProvider,
+          { client: queryClient },
           React.createElement(
-            RealtimeContext.Provider,
-            { value: realtimeValue },
+            AuthContext.Provider,
+            { value: authValue },
             React.createElement(
-              LocaleProvider,
-              null,
-              React.createElement(NotificationConsoleHeader, {
-                isConnected: true,
-                isRefreshing: false,
-                onRefresh: () => {},
-                totalCount: 10,
-                unreadCount: 2,
-                canBroadcast: true,
-                onOpenCustomDispatch: () => {},
-                onOpenBroadcast: () => {},
-              }),
+              RealtimeContext.Provider,
+              { value: realtimeValue },
+              React.createElement(
+                LocaleProvider,
+                null,
+                React.createElement(NotificationConsoleHeader, {
+                  isConnected: true,
+                  isRefreshing: false,
+                  onRefresh: () => {},
+                  totalCount: 10,
+                  unreadCount: 2,
+                  canBroadcast: true,
+                  onOpenCustomDispatch: () => {},
+                  onOpenBroadcast: () => {},
+                }),
+              ),
             ),
           ),
         ),
-      ),
-    );
+      );
 
-    assert.ok(headerHtml.includes('disabled=""'));
-    assert.ok(
-      headerHtml.includes(
-        "Hệ thống gửi thông báo và email tự động đang bị Quản trị viên tạm dừng",
-      ) ||
+      assert.ok(headerHtml.includes('disabled=""'));
+      assert.ok(
         headerHtml.includes(
-          "Automated notifications and email dispatch are currently paused by Administrator",
-        ),
-    );
+          "Hệ thống gửi thông báo và email tự động đang bị Quản trị viên tạm dừng",
+        ) ||
+          headerHtml.includes(
+            "Automated notifications and email dispatch are currently paused by Administrator",
+          ),
+      );
+    } finally {
+      queryClient.clear();
+    }
   });
 });
 
@@ -761,21 +790,25 @@ function renderZaloCard(
     logout: async () => {},
     setUser: () => {},
   };
-  return renderToString(
-    React.createElement(
-      QueryClientProvider,
-      { client: queryClient },
+  try {
+    return renderToString(
       React.createElement(
-        AuthContext.Provider,
-        { value: authValue },
+        QueryClientProvider,
+        { client: queryClient },
         React.createElement(
-          RealtimeContext.Provider,
-          { value: { isConnected: true, lastAlert: null } },
-          React.createElement(LocaleProvider, null, React.createElement(ZaloBotChannelCard)),
+          AuthContext.Provider,
+          { value: authValue },
+          React.createElement(
+            RealtimeContext.Provider,
+            { value: { isConnected: true, lastAlert: null } },
+            React.createElement(LocaleProvider, null, React.createElement(ZaloBotChannelCard)),
+          ),
         ),
       ),
-    ),
-  );
+    );
+  } finally {
+    queryClient.clear();
+  }
 }
 
 function getSwitchTag(html: string): string {
@@ -927,5 +960,421 @@ describe("Zalo Bot channel (ZALO_BOT)", () => {
   it("renders ZALO_BOT channel badge label", () => {
     assert.equal(getChannelDisplay("ZALO_BOT").label, "Zalo Bot");
     assert.notEqual(getChannelDisplay("ZALO_BOT").icon, getChannelDisplay("IN_APP").icon);
+  });
+});
+
+describe("Notifications R2 (unread-count, archive & zero-404 stale incidentId guard)", () => {
+  it("useUnreadCount calls GET /notifications/unread-count via notificationService.getUnreadCount", async () => {
+    const { JSDOM } = await import("jsdom");
+    const { createRoot } = await import("react-dom/client");
+    const { act } = await import("react");
+
+    const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>");
+    const prevWin = globalThis.window;
+    const prevDoc = globalThis.document;
+    const globals = globalThis as unknown as {
+      window: Window;
+      document: Document;
+      IS_REACT_ACT_ENVIRONMENT?: boolean;
+    };
+    const prevAct = globals.IS_REACT_ACT_ENVIRONMENT;
+    globals.window = dom.window as unknown as Window;
+    globals.document = dom.window.document;
+    globals.IS_REACT_ACT_ENVIRONMENT = true;
+
+    const origGet = apiClient.get;
+    const calledUrls: string[] = [];
+    apiClient.get = (async (url: string) => {
+      calledUrls.push(url);
+      if (url === "/notifications/unread-count") {
+        return { unreadCount: 7 };
+      }
+      return { data: [], meta: { page: 1, limit: 1, total: 0, totalPages: 0 } };
+    }) as any;
+
+    let observedCount: number | undefined;
+    function Probe() {
+      const q = useUnreadCount({ enabled: true });
+      observedCount = q.data;
+      return null;
+    }
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: 0 } },
+    });
+    const root = createRoot(dom.window.document.getElementById("root")!);
+
+    try {
+      await act(async () => {
+        root.render(
+          React.createElement(
+            QueryClientProvider,
+            { client: queryClient },
+            React.createElement(
+              AuthContext.Provider,
+              {
+                value: {
+                  user: ADMIN_USER,
+                  status: "authenticated",
+                  logout: async () => {},
+                  setUser: () => {},
+                },
+              },
+              React.createElement(Probe),
+            ),
+          ),
+        );
+      });
+      for (let i = 0; i < 20 && observedCount === undefined; i += 1) {
+        await act(async () => {
+          await new Promise((r) => setTimeout(r, 10));
+        });
+      }
+      assert.deepEqual(calledUrls, ["/notifications/unread-count"]);
+      assert.equal(observedCount, 7);
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      queryClient.clear();
+      apiClient.get = origGet;
+      globals.window = prevWin;
+      globals.document = prevDoc;
+      globals.IS_REACT_ACT_ENVIRONMENT = prevAct;
+      dom.window.close();
+    }
+  });
+
+  it("useNotificationArchiveActions supports { type: 'archive', id } and invalidates lists & unread-count", async () => {
+    const { JSDOM } = await import("jsdom");
+    const { createRoot } = await import("react-dom/client");
+    const { act } = await import("react");
+
+    const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>");
+    const prevWin = globalThis.window;
+    const prevDoc = globalThis.document;
+    const globals = globalThis as unknown as {
+      window: Window;
+      document: Document;
+      IS_REACT_ACT_ENVIRONMENT?: boolean;
+    };
+    const prevAct = globals.IS_REACT_ACT_ENVIRONMENT;
+    globals.window = dom.window as unknown as Window;
+    globals.document = dom.window.document;
+    globals.IS_REACT_ACT_ENVIRONMENT = true;
+
+    const origPatch = apiClient.patch;
+    const patchedUrls: string[] = [];
+    apiClient.patch = (async (url: string) => {
+      patchedUrls.push(url);
+      return { message: "Archived" };
+    }) as any;
+
+    let moveFn: ReturnType<typeof useNotificationArchiveActions>["move"] | undefined;
+    function Probe() {
+      moveFn = useNotificationArchiveActions().move;
+      return null;
+    }
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: 0 } },
+    });
+    const invalidated: unknown[] = [];
+    const origInvalidate = queryClient.invalidateQueries.bind(queryClient);
+    queryClient.invalidateQueries = ((filters?: any) => {
+      invalidated.push(filters?.queryKey);
+      return origInvalidate(filters);
+    }) as any;
+
+    const root = createRoot(dom.window.document.getElementById("root")!);
+
+    try {
+      await act(async () => {
+        root.render(
+          React.createElement(
+            QueryClientProvider,
+            { client: queryClient },
+            React.createElement(
+              AuthContext.Provider,
+              {
+                value: {
+                  user: ADMIN_USER,
+                  status: "authenticated",
+                  logout: async () => {},
+                  setUser: () => {},
+                },
+              },
+              React.createElement(Probe),
+            ),
+          ),
+        );
+      });
+      assert.ok(moveFn);
+      const count = await moveFn!({ type: "archive", id: "notif-123" });
+      assert.equal(count, 1);
+      assert.deepEqual(patchedUrls, ["/notifications/notif-123/archive"]);
+      assert.ok(
+        invalidated.some(
+          (k) => JSON.stringify(k) === JSON.stringify(notificationKeys.lists()),
+        ),
+      );
+      assert.ok(
+        invalidated.some(
+          (k) => JSON.stringify(k) === JSON.stringify(notificationKeys.unreadCount()),
+        ),
+      );
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      queryClient.clear();
+      apiClient.patch = origPatch;
+      globals.window = prevWin;
+      globals.document = prevDoc;
+      globals.IS_REACT_ACT_ENVIRONMENT = prevAct;
+      dom.window.close();
+    }
+  });
+
+  it("renders Archive button only when !isArchived and user has NOTIFICATION_UPDATE", () => {
+    const activeItem: NotificationItemDto = { ...SAMPLE_ITEMS[0], archivedAt: null };
+    const archivedItem: NotificationItemDto = {
+      ...SAMPLE_ITEMS[0],
+      archivedAt: "2026-11-25T10:00:00.000Z",
+    };
+
+    const allowedHtml = renderNotifications(
+      React.createElement(NotificationItem, {
+        notification: activeItem,
+        onArchive: () => {},
+      }),
+      ADMIN_USER,
+    );
+    assert.ok(allowedHtml.includes('aria-label="Lưu trữ"') || allowedHtml.includes('aria-label="Archive"'));
+
+    const detailAllowedHtml = renderNotifications(
+      React.createElement(NotificationDetailPanel, {
+        notification: activeItem,
+        onArchive: () => {},
+      }),
+      ADMIN_USER,
+    );
+    assert.ok(detailAllowedHtml.includes('aria-label="Lưu trữ"') || detailAllowedHtml.includes('aria-label="Archive"'));
+
+    const archivedHtml = renderNotifications(
+      React.createElement(NotificationItem, {
+        notification: archivedItem,
+        onArchive: () => {},
+      }),
+      ADMIN_USER,
+    );
+    assert.equal(
+      archivedHtml.includes('aria-label="Lưu trữ"') || archivedHtml.includes('aria-label="Archive"'),
+      false,
+    );
+
+    const noPermHtml = renderNotifications(
+      React.createElement(NotificationItem, {
+        notification: activeItem,
+        onArchive: () => {},
+      }),
+      SAFETY_MANAGER_USER,
+    );
+    assert.equal(
+      noPermHtml.includes('aria-label="Lưu trữ"') || noPermHtml.includes('aria-label="Archive"'),
+      false,
+    );
+  });
+
+  it("batch-verifies incidentIds in chunks of <=100 via GET /incidents?ids=... and handles deleted/loading/unavailable states with zero 404s", async () => {
+    clearDeletedIncidentsRegistryForTests();
+
+    const uuid1 = "01933b2e-1111-7000-8000-000000000001";
+    const uuid2 = "01933b2e-2222-7000-8000-000000000002";
+    const calls: Array<{ ids?: string[] | string; limit?: number }> = [];
+
+    const existing = await batchVerifyIncidentIds(
+      [uuid1, uuid2, uuid1, "not-a-uuid"],
+      async (params) => {
+        calls.push({ ids: params.ids, limit: params.limit });
+        return { items: [{ id: uuid1 }], meta: { page: 1, limit: 2, total: 1, totalPages: 1 } };
+      },
+    );
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].limit, 2);
+    assert.deepEqual(calls[0].ids, [uuid1, uuid2]);
+    assert.equal(existing.has(uuid1), true);
+    assert.equal(existing.has(uuid2), false);
+
+    assert.equal(
+      resolveIncidentExistenceStatus({
+        id: uuid1,
+        deletedLocally: false,
+        canReadIncidents: true,
+        enabled: true,
+        inActiveCatalog: false,
+        querySuccess: false,
+        queryError: false,
+        queryLoading: true,
+      }),
+      "loading",
+    );
+    assert.equal(
+      resolveIncidentExistenceStatus({
+        id: uuid1,
+        deletedLocally: false,
+        canReadIncidents: false,
+        enabled: true,
+        inActiveCatalog: false,
+        querySuccess: false,
+        queryError: false,
+        queryLoading: false,
+      }),
+      "unavailable",
+    );
+    assert.equal(
+      resolveIncidentExistenceStatus({
+        id: uuid2,
+        deletedLocally: false,
+        canReadIncidents: true,
+        enabled: true,
+        inActiveCatalog: false,
+        querySuccess: true,
+        queryError: false,
+        queryLoading: false,
+        verifiedIds: existing,
+      }),
+      "deleted",
+    );
+    markIncidentDeletedLocally(uuid1);
+    assert.equal(
+      resolveIncidentExistenceStatus({
+        id: uuid1,
+        deletedLocally: true,
+        canReadIncidents: true,
+        enabled: true,
+        inActiveCatalog: true,
+        querySuccess: true,
+        queryError: false,
+        queryLoading: false,
+        verifiedIds: existing,
+      }),
+      "deleted",
+    );
+    clearDeletedIncidentsRegistryForTests();
+
+    const deletedNotif: NotificationItemDto = {
+      ...SAMPLE_ITEMS[0],
+      incidentId: uuid2,
+      evidenceUrl: "/api/v1/incidents/evidences/ev-deleted/download",
+    };
+
+    const deletedDetailHtml = renderNotifications(
+      React.createElement(NotificationDetailPanel, {
+        notification: deletedNotif,
+        incidentStatus: "deleted",
+      }),
+      ADMIN_USER,
+    );
+    assert.ok(deletedDetailHtml.includes('data-testid="notification-deleted-incident-banner"'));
+    assert.equal(deletedDetailHtml.includes(`/incidents/${uuid2}`), false);
+    assert.equal(deletedDetailHtml.includes("ev-deleted"), false);
+
+    const loadingDetailHtml = renderNotifications(
+      React.createElement(NotificationDetailPanel, {
+        notification: deletedNotif,
+        incidentStatus: "loading",
+      }),
+      ADMIN_USER,
+    );
+    assert.equal(loadingDetailHtml.includes('data-testid="notification-deleted-incident-banner"'), false);
+    assert.equal(loadingDetailHtml.includes("ev-deleted"), false);
+
+    const loadingItemHtml = renderNotifications(
+      React.createElement(NotificationItem, {
+        notification: deletedNotif,
+        incidentStatus: "loading",
+      }),
+      ADMIN_USER,
+    );
+    assert.equal(loadingItemHtml.includes("ev-deleted"), false);
+
+    const deletedItemHtml = renderNotifications(
+      React.createElement(NotificationItem, {
+        notification: deletedNotif,
+        incidentStatus: "deleted",
+      }),
+      ADMIN_USER,
+    );
+    assert.equal(deletedItemHtml.includes(`/incidents/${uuid2}`), false);
+    assert.equal(deletedItemHtml.includes("ev-deleted"), false);
+    assert.ok(deletedItemHtml.includes("Sự cố đã bị xóa") || deletedItemHtml.includes("Incident deleted"));
+
+    const clusterDeletedHtml = renderNotifications(
+      React.createElement(NotificationPersonClusterCard, {
+        cluster: {
+          key: "cl-del",
+          primary: deletedNotif,
+          items: [
+            deletedNotif,
+            { ...deletedNotif, id: "n-del-2", incidentId: uuid1 },
+          ],
+          count: 2,
+          unreadCount: 2,
+          channels: ["IN_APP"],
+          earliestAt: deletedNotif.createdAt,
+          latestAt: deletedNotif.createdAt,
+          highestSeverity: "HIGH",
+          violationCodes: ["NO_HELMET", "NO_VEST"],
+          isMultiViolation: true,
+          trackId: 7,
+          cameraId: "cam-1",
+          cameraCode: "CAM-01",
+          siteName: "Site A",
+          bestSpatialIoUPct: null,
+          matchReasons: ["EXACT_TRACK"],
+        },
+        incidentStatusMap: new Map<string, IncidentExistenceStatus>([
+          [uuid2, "deleted"],
+          [uuid1, "deleted"],
+        ]),
+      }),
+      ADMIN_USER,
+    );
+    assert.ok(clusterDeletedHtml.includes("Sự cố đã xóa") || clusterDeletedHtml.includes("Incident deleted"));
+    assert.equal(clusterDeletedHtml.includes(`href="/incidents/${uuid2}"`), false);
+
+    const mobileDeletedHtml = renderNotifications(
+      React.createElement(NotificationMobileInbox, {
+        activeTab: "inbox",
+        allowedTabs: ["inbox"],
+        onTabChange: () => {},
+        items: [deletedNotif],
+        loading: false,
+        onRetry: () => {},
+        page: 1,
+        totalPages: 1,
+        onPageChange: () => {},
+        filter: { search: "" },
+        onFilterChange: () => {},
+        hasActiveFilters: false,
+        onResetFilters: () => {},
+        periodFilter: { mode: "all", anchorDate: "2026-11-28", customStart: "2026-11-28", customEnd: "2026-11-28" },
+        today: "2026-11-28",
+        onPeriodFilterChange: () => {},
+        notificationsEnabled: true,
+        onMarkAsRead: () => {},
+        onMarkAllRead: () => {},
+        isMarkingAllRead: false,
+        onOpenDetail: () => {},
+        canBroadcast: false,
+        onOpenBroadcast: () => {},
+        onOpenCustomDispatch: () => {},
+        incidentStatusMap: new Map<string, IncidentExistenceStatus>([[uuid2, "deleted"]]),
+      }),
+      ADMIN_USER,
+    );
+    assert.equal(mobileDeletedHtml.includes(`href="/incidents/${uuid2}"`), false);
+    assert.ok(mobileDeletedHtml.includes("Sự cố đã xóa") || mobileDeletedHtml.includes("Incident deleted"));
   });
 });

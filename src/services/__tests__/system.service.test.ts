@@ -175,5 +175,43 @@ describe("systemService.checkServicesHealth", () => {
     assert.equal(traefik?.details?.verifiedVia, "active-gateway-traffic");
     assert.equal(report.healthyCount, 11);
   });
+
+  it("uses HEALTHY_THRESHOLD_MS = 800 so ~505ms Docker responses stay HEALTHY and >=800ms are DEGRADED", async () => {
+    apiClient.defaults.adapter = async (config) => ({
+      status: 200,
+      statusText: "OK",
+      headers: {},
+      config,
+      data: { success: true, data: { status: "ok" } },
+    });
+
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      if (url.includes("target=ai")) {
+        return new Response(JSON.stringify({ ok: true, latencyMs: 505 }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      if (url.includes("target=minio")) {
+        return new Response(JSON.stringify({ ok: true, latencyMs: 850 }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({ ok: true, latencyMs: 20 }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    };
+
+    const report = await systemService.checkServicesHealth();
+    const ai = report.services.find((s) => s.serviceCode === "ai-service")!;
+    const minio = report.services.find((s) => s.serviceCode === "minio-storage")!;
+    assert.equal(ai.status, "HEALTHY");
+    assert.equal(ai.details?.thresholdMs, 800);
+    assert.equal(minio.status, "DEGRADED");
+    assert.equal(minio.details?.thresholdMs, 800);
+  });
 });
 

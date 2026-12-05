@@ -2,6 +2,7 @@ import { apiClient, LONG_REQUEST_TIMEOUT_MS } from "@/lib/axios";
 import { unwrapArray, unwrapData, unwrapPaginated } from "@/lib/api-unwrap";
 import { downloadBlob } from "@/lib/file-download";
 import { collectCatalog } from "@/lib/table-utils";
+import { aiMetricsService } from "./ai-metrics.service";
 import type {
   AggregateDailyPayload,
   AiPerformanceStatDto,
@@ -11,6 +12,7 @@ import type {
   GenerateReportDto,
   HourlyRiskResponseDto,
   PaginationMeta,
+  RecordAiPerformancePayload,
   ReportDownloadResult,
   ReportGenerationDto,
   ReportHistoryQueryDto,
@@ -251,6 +253,15 @@ export const reportingService = {
     } catch {
       return [];
     }
+  },
+
+  /**
+   * POST /api/v1/statistics/record-ai-performance
+   */
+  async recordAiPerformance(
+    dto: RecordAiPerformancePayload,
+  ): Promise<AiPerformanceStatDto> {
+    return aiMetricsService.recordAiPerformance(dto);
   },
 
   /**

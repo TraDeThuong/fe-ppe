@@ -519,6 +519,7 @@ export function CreateCameraModal({
             siteId={siteId || defaultSiteId}
             isVietnamese={isVietnamese}
             disabled={loading}
+            currentStreamUrl={streamUrl}
             onBusyChange={setVideoUploading}
             onUploaded={(url) => {
               setStreamUrl(url);
@@ -528,6 +529,14 @@ export function CreateCameraModal({
               if (!isCodeManual || !code.trim() || isCodeTaken(code, existingCameraCodes)) {
                 handleRandomizeCode("VIDEO");
               }
+            }}
+            onSelectExistingUrl={(url) => {
+              setStreamUrl(url);
+              setSourceType("FILE");
+              setError(null);
+            }}
+            onDeletedMatchingUrl={() => {
+              setStreamUrl("");
             }}
           />
           {streamUrl.includes(":8554/webcam") && (

@@ -443,10 +443,10 @@ function clampFps(value: number, fallback: number): number {
  */
 export const MAX_STORED_CONFIRM_SEC = 60;
 /**
- * Trần mà AI live API chấp nhận (ai-service live_api.py: ConfirmSeconds le=30).
- * Giá trị lưu > 30s vẫn giữ nguyên ở DB, chỉ phiên live gửi sang AI bị kẹp về 30s.
+ * Trần mà AI live API chấp nhận (ai-service live_api.py: ConfirmSeconds le=60).
+ * Khớp với giới hạn 60s của site-service.
  */
-export const MAX_LIVE_CONFIRM_SEC = 30;
+export const MAX_LIVE_CONFIRM_SEC = 60;
 
 /** Kẹp giá trị đọc từ DB / lưu xuống DB (tối đa 60s). */
 export function clampStoredConfirmSec(value: number, fallback: number): number {
@@ -454,7 +454,7 @@ export function clampStoredConfirmSec(value: number, fallback: number): number {
   return Math.min(MAX_STORED_CONFIRM_SEC, Math.max(0.5, Number(value.toFixed(1))));
 }
 
-/** Kẹp giá trị gửi sang AI live (tối đa 30s). */
+/** Kẹp giá trị gửi sang AI live (tối đa 60s). */
 function clampConfirmSec(value: number, fallback: number): number {
   if (!Number.isFinite(value)) return fallback;
   return Math.min(MAX_LIVE_CONFIRM_SEC, Math.max(0.5, Number(value.toFixed(1))));

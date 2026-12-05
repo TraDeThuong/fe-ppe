@@ -1,8 +1,15 @@
 "use client";
 
-import { AlertTriangle, ArrowUpRight, Images } from "lucide-react";
+import { useContext, useState } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
+import { AlertTriangle, ArrowUpRight, BookmarkCheck, Images } from "lucide-react";
 import { NM } from "@/components/features/ai-test/nm-styles";
+import { aiMetricsKeys } from "@/hooks/ai-metrics/ai-metrics.query-keys";
+import { useCan } from "@/hooks/use-can";
+import { vietnamToday } from "@/lib/dashboard-data";
+import { toast } from "@/lib/toast";
 import { useLocale } from "@/providers/locale-provider";
+import { aiMetricsService, isValidUuid } from "@/services/ai-metrics.service";
 import {
   formatTimeSec,
   formatViolationLabel,
@@ -14,17 +21,100 @@ export interface CameraLiveTelemetryProps {
   stats: LiveStatsResponse | null;
   galleryCount: number;
   onOpenGallery: () => void;
+  cameraId?: string;
+  modelVersionId?: string | null;
 }
 
 export function CameraLiveTelemetry({
   stats,
   galleryCount,
   onOpenGallery,
+  cameraId: cameraIdProp,
+  modelVersionId: modelVersionIdProp,
 }: CameraLiveTelemetryProps) {
   const { locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
+  const canManageModel = useCan()("PPE_MODEL_MANAGE");
+  const queryClient = useContext(QueryClientContext);
+  const [isSavingTelemetry, setIsSavingTelemetry] = useState(false);
+
   const metrics = stats?.metrics;
   const recentViolations = stats?.recent_violations ?? [];
+
+  const resolvedCameraId = cameraIdProp ?? stats?.camera_uuid ?? "";
+  const resolvedModelVersionId = modelVersionIdProp ?? stats?.model_version_id ?? null;
+
+  const measuredFps =
+    typeof metrics?.fps === "number" && Number.isFinite(metrics.fps) && metrics.fps > 0
+      ? metrics.fps
+      : typeof metrics?.ai_fps_actual === "number" &&
+          Number.isFinite(metrics.ai_fps_actual) &&
+          metrics.ai_fps_actual > 0
+        ? metrics.ai_fps_actual
+        : 0;
+  const measuredLatencyMs =
+    typeof metrics?.inference_latency_ms === "number" &&
+    Number.isFinite(metrics.inference_latency_ms) &&
+    metrics.inference_latency_ms > 0
+      ? metrics.inference_latency_ms
+      : 0;
+
+  const canSaveTelemetry =
+    canManageModel &&
+    isValidUuid(resolvedCameraId) &&
+    measuredFps > 0 &&
+    measuredLatencyMs > 0 &&
+    !isSavingTelemetry;
+
+  const handleSaveTelemetry = async () => {
+    if (!canSaveTelemetry) return;
+    setIsSavingTelemetry(true);
+    try {
+      await aiMetricsService.recordAiPerformance({
+        cameraId: resolvedCameraId,
+        ...(isValidUuid(resolvedModelVersionId)
+          ? { modelVersionId: resolvedModelVersionId }
+          : {}),
+        statDate: vietnamToday(),
+        fps: measuredFps,
+        latencyMs: measuredLatencyMs,
+        ...(typeof metrics?.p95_latency_ms === "number" &&
+        Number.isFinite(metrics.p95_latency_ms) &&
+        metrics.p95_latency_ms >= 0
+          ? { p95LatencyMs: metrics.p95_latency_ms }
+          : {}),
+        ...(typeof metrics?.e2e_alert_latency_ms === "number" &&
+        Number.isFinite(metrics.e2e_alert_latency_ms) &&
+        metrics.e2e_alert_latency_ms >= 0
+          ? { e2eAlertLatencyMs: metrics.e2e_alert_latency_ms }
+          : {}),
+        frameCount:
+          typeof metrics?.frames_processed === "number" &&
+          Number.isFinite(metrics.frames_processed) &&
+          metrics.frames_processed >= 1
+            ? Math.round(metrics.frames_processed)
+            : 1,
+      });
+      if (queryClient) {
+        void queryClient.invalidateQueries({ queryKey: aiMetricsKeys.all });
+      }
+      toast.success(
+        isVietnamese
+          ? "Đã lưu snapshot hiệu năng AI vào Reporting Service!"
+          : "Saved AI performance telemetry snapshot!",
+      );
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : isVietnamese
+            ? "Không thể lưu hiệu năng AI."
+            : "Unable to save AI telemetry.",
+      );
+    } finally {
+      setIsSavingTelemetry(false);
+    }
+  };
 
   return (
     <div className="space-y-6 xl:col-span-5">
@@ -179,6 +269,41 @@ export function CameraLiveTelemetry({
           </div>
         </div>
       </div>
+
+      {/* 1.5 Save AI Telemetry Action (PPE_MODEL_MANAGE) */}
+      {canManageModel && (
+        <div className={`flex flex-wrap items-center justify-between gap-3 rounded-[20px] px-4 py-3 ${NM.extruded}`}>
+          <div className="min-w-0">
+            <p className="text-xs font-extrabold text-foreground">
+              {isVietnamese ? "Ghi nhận Hiệu năng AI" : "Record AI Performance"}
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              {measuredFps > 0 && measuredLatencyMs > 0
+                ? `${measuredFps.toFixed(1)} FPS · ${measuredLatencyMs.toFixed(1)} ms`
+                : isVietnamese
+                  ? "Cần FPS > 0 và Latency > 0 từ luồng đang chạy"
+                  : "Requires live FPS > 0 and Latency > 0"}
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={!canSaveTelemetry}
+            onClick={() => void handleSaveTelemetry()}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-primary disabled:pointer-events-none disabled:opacity-45 ${NM.tactileBtn}`}
+          >
+            <BookmarkCheck className="size-3.5" />
+            <span>
+              {isSavingTelemetry
+                ? isVietnamese
+                  ? "Đang lưu..."
+                  : "Saving..."
+                : isVietnamese
+                  ? "Lưu hiệu năng AI"
+                  : "Save Telemetry"}
+            </span>
+          </button>
+        </div>
+      )}
 
       {/* 2. Recent Violations Feed & Quick Jump to Evidence Gallery */}
       <section className={`relative overflow-hidden rounded-[26px] p-4 sm:p-5 ${NM.chassis}`}>

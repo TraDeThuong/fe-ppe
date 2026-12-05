@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { Camera, Maximize2, Play, Radio, RefreshCw, Wrench } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { NM } from "@/components/features/ai-test/nm-styles";
@@ -21,6 +21,7 @@ export interface CameraLiveViewportProps {
   stats: LiveStatsResponse | null;
   streamNonce: number;
   isStarting: boolean;
+  isStopping?: boolean;
   canStart: boolean;
   canManageCamera?: boolean;
   onStartStream: () => void;
@@ -36,6 +37,7 @@ export function CameraLiveViewport({
   stats,
   streamNonce,
   isStarting,
+  isStopping = false,
   canStart,
   canManageCamera = false,
   onStartStream,
@@ -48,11 +50,27 @@ export function CameraLiveViewport({
   const imgRef = useRef<HTMLImageElement | null>(null);
   const retryTimerRef = useRef<number | null>(null);
 
-  const isRunning = stats?.status === "running";
-  const isReconnecting = stats?.status === "reconnecting";
+  const isRunning = stats?.status === "running" && !isStopping;
+  const isReconnecting = !isStopping && stats?.status === "reconnecting";
   const isWaitingForStream =
-    isStarting || stats?.status === "initializing" || isReconnecting;
-  const hasFailed = stats?.status === "error";
+    !isStopping &&
+    (isStarting || stats?.status === "initializing" || isReconnecting);
+  const hasFailed = !isStopping && stats?.status === "error";
+
+  useEffect(() => {
+    if (!isRunning || isStopping) {
+      if (retryTimerRef.current !== null) {
+        window.clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = null;
+      }
+    }
+    return () => {
+      if (retryTimerRef.current !== null) {
+        window.clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = null;
+      }
+    };
+  }, [isRunning, isStopping]);
   const sessionError = hasFailed
     ? stats?.error ||
       (isVietnamese ? "Không thể mở luồng AI." : "Unable to open the AI stream.")
@@ -150,6 +168,24 @@ export function CameraLiveViewport({
               <span className="rounded-lg bg-primary/10 px-2.5 py-0.5 font-mono text-xs font-extrabold text-primary">
                 {liveCameraId}
               </span>
+              {typeof stats?.dispatch_enabled === "boolean" && (
+                <span
+                  data-testid="live-dispatch-mode-badge"
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                    stats.dispatch_enabled
+                      ? "border border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                      : "border border-amber-500/30 bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                  }`}
+                >
+                  {stats.dispatch_enabled
+                    ? isVietnamese
+                      ? "Production 24/7 (Auto-Incident)"
+                      : "Production 24/7 (Auto-Incident)"
+                    : isVietnamese
+                      ? "Sandbox (Test · Không lưu sự cố)"
+                      : "Sandbox (Test · No DB Incidents)"}
+                </span>
+              )}
             </div>
             <p className="truncate text-[11px] font-medium text-muted-foreground">
               {cameraName} • Optical Inference &amp; Bounding Box Viewport
@@ -214,6 +250,7 @@ export function CameraLiveViewport({
               src={aiTestService.getLiveStreamUrl(liveCameraId, streamNonce)}
               alt={`AI Live MJPEG Stream ${liveCameraId}`}
               onError={() => {
+                if (!isRunning || isStopping) return;
                 if (retryTimerRef.current !== null) {
                   window.clearTimeout(retryTimerRef.current);
                 }

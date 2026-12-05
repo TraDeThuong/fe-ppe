@@ -1,11 +1,88 @@
 "use client";
 
-import { memo } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { RotateCcw, ShieldCheck } from "lucide-react";
 import { NM } from "@/components/features/ai-test/nm-styles";
 import { Input, Switch } from "@/components/ui/form";
 import { useLocale } from "@/providers/locale-provider";
 import { MAX_STORED_CONFIRM_SEC } from "@/components/features/cameras/camera-live-helpers";
+
+interface SustainDecimalInputProps {
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  fallback: number;
+  disabled?: boolean;
+  onChange: (value: number) => void;
+  ariaLabel?: string;
+}
+
+function SustainDecimalInput({
+  value,
+  min,
+  max,
+  step = 0.5,
+  fallback,
+  disabled,
+  onChange,
+  ariaLabel,
+}: SustainDecimalInputProps) {
+  const [draft, setDraft] = useState<string>(() => String(value));
+  const isFocusedRef = useRef(false);
+
+  useEffect(() => {
+    if (!isFocusedRef.current) {
+      setDraft(String(value));
+    }
+  }, [value]);
+
+  const clampValue = (num: number) =>
+    Math.min(max, Math.max(min, Number(num.toFixed(1))));
+
+  return (
+    <Input
+      size="sm"
+      type="number"
+      min={min}
+      max={max}
+      step={step}
+      disabled={disabled}
+      aria-label={ariaLabel}
+      value={draft}
+      onFocus={() => {
+        isFocusedRef.current = true;
+      }}
+      onChange={(e) => {
+        const raw = e.target.value;
+        if (raw === "" && e.target.validity?.badInput) {
+          return;
+        }
+        setDraft(raw);
+        const normalized = raw.trim().replace(",", ".");
+        if (!normalized || normalized.endsWith(".")) {
+          return;
+        }
+        const parsed = Number(normalized);
+        if (Number.isFinite(parsed) && parsed >= min && parsed <= max) {
+          onChange(Number(parsed.toFixed(1)));
+        }
+      }}
+      onBlur={() => {
+        isFocusedRef.current = false;
+        const normalized = draft.trim().replace(",", ".");
+        const parsed = Number(normalized);
+        const committed =
+          normalized && Number.isFinite(parsed)
+            ? clampValue(parsed)
+            : clampValue(fallback);
+        onChange(committed);
+        setDraft(String(committed));
+      }}
+      className="w-20 text-center font-mono font-bold text-primary"
+    />
+  );
+}
 
 export interface CameraLiveRulesTrayProps {
   safetySource?: string;
@@ -166,27 +243,19 @@ export const CameraLiveRulesTray = memo(function CameraLiveRulesTray({
                   </span>
                 </div>
                 <p className="mt-0.5 pl-3.5 font-mono text-[10px] text-muted-foreground">
-                  {isVietnamese ? "Áp dụng cho" : "Applies to"} {timer.ruleTag}
+                  {isVietnamese ? "Áp dụng cho" : "Applies to"} {timer.ruleTag} · 1–{MAX_STORED_CONFIRM_SEC}s
                 </p>
               </div>
 
-              <Input
-                size="sm"
-                type="number"
+              <SustainDecimalInput
                 min={1}
                 max={MAX_STORED_CONFIRM_SEC}
                 step={0.5}
                 disabled={!timer.enabled || !canEditRules}
                 value={timer.value}
-                onChange={(e) =>
-                  timer.onChange(
-                    Math.min(
-                      MAX_STORED_CONFIRM_SEC,
-                      Math.max(1, Number(e.target.value) || timer.fallback),
-                    ),
-                  )
-                }
-                className="w-20 text-center font-mono font-bold text-primary"
+                fallback={timer.fallback}
+                ariaLabel={timer.label}
+                onChange={timer.onChange}
               />
             </div>
           ))}

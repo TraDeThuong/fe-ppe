@@ -7,7 +7,6 @@ import {
   Sparkles,
   Gauge,
   Zap,
-  Crosshair,
   Activity,
   Layers3,
 } from "lucide-react";
@@ -64,12 +63,6 @@ export function DashboardAiStatusCard({
   const versionTag =
     isModelActive && normalizedVersion ? `v${normalizedVersion}` : "--";
 
-  const mapValue =
-    typeof activeVersion?.metrics?.mAP50 === "number" &&
-    Number.isFinite(activeVersion.metrics.mAP50)
-      ? `${(activeVersion.metrics.mAP50 * 100).toFixed(1)}%`
-      : "--";
-
   const isLiveTelemetry = telemetry?.source === "telemetry";
 
   const resolvedLatencyMs =
@@ -124,12 +117,6 @@ export function DashboardAiStatusCard({
       value: latencyValue,
       icon: Gauge,
       color: "text-primary",
-    },
-    {
-      label: "mAP@50",
-      value: mapValue,
-      icon: Crosshair,
-      color: "text-accent",
     },
     {
       label: t("dashboard.aiStatus.throughput"),
@@ -277,7 +264,7 @@ export function DashboardAiStatusCard({
           </span>
         </div>
 
-        <div className="grid grid-cols-3 gap-2.5">
+        <div className="grid grid-cols-2 gap-2.5">
           {metrics.map((metric) => {
             const Icon = metric.icon;
 

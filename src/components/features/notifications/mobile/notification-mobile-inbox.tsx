@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
+  AlertTriangle,
   Archive,
   BellOff,
   BellRing,
@@ -22,6 +23,8 @@ import {
 
 import { BottomSheet } from "@ui/bottom-sheet";
 import { FilterChip, FilterChipRow } from "@ui/filter-chip";
+import { useCan } from "@/hooks/use-can";
+import type { IncidentExistenceStatus } from "@/hooks/notifications/use-notification-enrichment";
 import type { IncidentPeriodFilter, IncidentPeriodMode } from "@/lib/incident-period";
 import { formatRelativeNotificationTime, parseNotificationDisplay } from "@/lib/notification-display";
 import { isNotificationRead } from "@/lib/notification-inbox";
@@ -37,15 +40,25 @@ function NotificationMobileItem({
   item,
   onMarkAsRead,
   onOpenDetail,
+  onArchive,
+  isArchiving = false,
+  canArchive = false,
+  incidentStatus,
 }: {
   item: NotificationItemDto;
   onMarkAsRead: (id: string) => void;
   onOpenDetail: (item: NotificationItemDto) => void;
+  onArchive?: (id: string) => void;
+  isArchiving?: boolean;
+  canArchive?: boolean;
+  incidentStatus?: IncidentExistenceStatus;
 }) {
   const { t, locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
   const parsed = parseNotificationDisplay(item, isVietnamese);
   const unread = !isNotificationRead(item);
+  const isIncidentDeleted = Boolean(item.incidentId) && incidentStatus === "deleted";
+  const showArchive = !item.archivedAt && canArchive && Boolean(onArchive);
   const severity = item.severity || "NORMAL";
   const accent = SEVERITY_META[severity]?.accentBarClass ?? "bg-primary";
 
@@ -100,21 +113,26 @@ function NotificationMobileItem({
             </span>
           )}
           {groupLabel && ` · ${groupLabel}`}
+          {isIncidentDeleted && (
+            <span className="ml-1 inline-flex items-center gap-1 font-semibold text-warning">
+              · <AlertTriangle className="inline size-3.5" aria-hidden="true" />
+              {isVietnamese ? "Sự cố đã xóa" : "Incident deleted"}
+            </span>
+          )}
         </span>
       </span>
-      {parsed.incidentHref && (
+      {!isIncidentDeleted && parsed.incidentHref && (
         <ChevronRight className="size-5 shrink-0 self-center text-muted-foreground/60" aria-hidden="true" />
       )}
     </>
   );
 
-  const className = `flex w-full gap-3 rounded-2xl border p-3 text-left transition-shadow active:shadow-nm-pressed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
+  const className = `flex min-w-0 flex-1 gap-3 rounded-2xl border p-3 text-left transition-shadow active:shadow-nm-pressed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
     unread ? "border-primary/30 bg-background shadow-nm-sm" : "border-border/70 bg-background"
   }`;
 
-  // Thông báo gắn sự cố: chạm là mở thẳng sự cố (luồng: nhận cảnh báo → xem ảnh → xử lý).
-  if (parsed.incidentHref) {
-    return (
+  const primaryRow =
+    !isIncidentDeleted && parsed.incidentHref ? (
       <Link
         href={parsed.incidentHref}
         onClick={() => {
@@ -124,20 +142,37 @@ function NotificationMobileItem({
       >
         {content}
       </Link>
+    ) : (
+      <button
+        type="button"
+        onClick={() => {
+          if (unread) onMarkAsRead(item.id);
+          onOpenDetail(item);
+        }}
+        className={className}
+      >
+        {content}
+      </button>
     );
+
+  if (!showArchive) {
+    return primaryRow;
   }
 
   return (
-    <button
-      type="button"
-      onClick={() => {
-        if (unread) onMarkAsRead(item.id);
-        onOpenDetail(item);
-      }}
-      className={className}
-    >
-      {content}
-    </button>
+    <div className="flex items-stretch gap-1.5">
+      {primaryRow}
+      <button
+        type="button"
+        onClick={() => onArchive?.(item.id)}
+        disabled={isArchiving}
+        aria-label={isVietnamese ? "Lưu trữ" : "Archive"}
+        title={isVietnamese ? "Lưu trữ" : "Archive"}
+        className="flex w-11 shrink-0 items-center justify-center rounded-2xl border border-border/70 bg-background text-muted-foreground transition-colors active:bg-foreground/5 hover:text-primary disabled:opacity-40"
+      >
+        <Archive className="size-4" aria-hidden="true" />
+      </button>
+    </div>
   );
 }
 
@@ -174,6 +209,9 @@ export interface NotificationMobileInboxProps {
   onMarkAsRead: (id: string) => void;
   onMarkAllRead: () => void;
   isMarkingAllRead: boolean;
+  onArchive?: (id: string) => void;
+  archivingId?: string | null;
+  incidentStatusMap?: Map<string, IncidentExistenceStatus>;
   onOpenDetail: (item: NotificationItemDto) => void;
   canBroadcast: boolean;
   onOpenBroadcast: () => void;
@@ -209,6 +247,9 @@ export function NotificationMobileInbox({
   onMarkAsRead,
   onMarkAllRead,
   isMarkingAllRead,
+  onArchive,
+  archivingId,
+  incidentStatusMap,
   onOpenDetail,
   canBroadcast,
   onOpenBroadcast,
@@ -216,6 +257,8 @@ export function NotificationMobileInbox({
 }: NotificationMobileInboxProps) {
   const { t, locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
+  const can = useCan();
+  const canArchive = can("NOTIFICATION_UPDATE");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
 
@@ -437,7 +480,17 @@ export function NotificationMobileInbox({
           <ul aria-label={isVietnamese ? "Danh sách thông báo" : "Notification list"} className="space-y-2.5">
             {items.map((item) => (
               <li key={item.id}>
-                <NotificationMobileItem item={item} onMarkAsRead={onMarkAsRead} onOpenDetail={onOpenDetail} />
+                <NotificationMobileItem
+                  item={item}
+                  onMarkAsRead={onMarkAsRead}
+                  onOpenDetail={onOpenDetail}
+                  onArchive={onArchive}
+                  isArchiving={archivingId === item.id}
+                  canArchive={canArchive}
+                  incidentStatus={
+                    item.incidentId ? incidentStatusMap?.get(item.incidentId) : undefined
+                  }
+                />
               </li>
             ))}
           </ul>

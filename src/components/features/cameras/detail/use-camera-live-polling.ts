@@ -70,6 +70,9 @@ export interface UseCameraLivePollingOptions {
   liveCameraId: string;
   activeTab: CameraStudioTab;
   runningSession?: LiveSessionInfo;
+  isStopping?: boolean;
+  dispatchEnabled?: boolean;
+  modelVersionId?: string | null;
   onRefreshAiEngine: () => Promise<unknown>;
   onInvalidateIncidents: () => void;
 }
@@ -79,6 +82,9 @@ export function useCameraLivePolling({
   liveCameraId,
   activeTab,
   runningSession,
+  isStopping = false,
+  dispatchEnabled,
+  modelVersionId,
   onRefreshAiEngine,
   onInvalidateIncidents,
 }: UseCameraLivePollingOptions) {
@@ -87,14 +93,56 @@ export function useCameraLivePolling({
   const [stats, setStats] = useState<LiveStatsResponse | null>(null);
   const prevViolationsCountRef = useRef<number | null>(null);
   const lastAutoSyncAtRef = useRef<number>(0);
+  const pollGenRef = useRef<number>(0);
+  const stoppingRef = useRef<boolean>(isStopping);
+  const prevRunningStatusRef = useRef<string | undefined>(runningSession?.status);
+
+  stoppingRef.current = isStopping;
+
+  const beginStopping = () => {
+    pollGenRef.current += 1;
+    stoppingRef.current = true;
+    setStats((prev) =>
+      prev
+        ? { ...prev, status: "stopped" }
+        : {
+            camera_id: liveCameraId,
+            camera_uuid: camera?.id ?? null,
+            dispatch_enabled: dispatchEnabled,
+            status: "stopped",
+          },
+    );
+  };
+
+  const resetStopping = () => {
+    pollGenRef.current += 1;
+    stoppingRef.current = false;
+  };
+
+  useEffect(() => {
+    const prevStatus = prevRunningStatusRef.current;
+    const nextStatus = runningSession?.status;
+    prevRunningStatusRef.current = nextStatus;
+    if (
+      !isStopping &&
+      prevStatus !== "running" &&
+      nextStatus === "running" &&
+      stats?.status === "stopped"
+    ) {
+      setStats(null);
+    }
+  }, [isStopping, runningSession?.status, stats?.status]);
+
+  const explicitlyStopped = isStopping || stats?.status === "stopped";
 
   const isSessionActive =
-    runningSession?.status === "running" ||
-    runningSession?.status === "initializing" ||
-    runningSession?.status === "reconnecting" ||
-    stats?.status === "running" ||
-    stats?.status === "initializing" ||
-    stats?.status === "reconnecting";
+    !explicitlyStopped &&
+    (runningSession?.status === "running" ||
+      runningSession?.status === "initializing" ||
+      runningSession?.status === "reconnecting" ||
+      stats?.status === "running" ||
+      stats?.status === "initializing" ||
+      stats?.status === "reconnecting");
 
   useEffect(() => {
     if (runningSession?.status === "stopped" && stats?.status === "running") {
@@ -102,16 +150,19 @@ export function useCameraLivePolling({
     }
   }, [runningSession?.status, stats?.status]);
 
-  // Poll GET /api/live/{liveCameraId}/stats ONLY when session is active and Live tab is visible
+  // Poll GET /api/live/{liveCameraId}/stats ONLY when session is active, Live tab is visible, and not stopping
   useEffect(() => {
-    if (!liveCameraId || !isSessionActive || activeTab !== "live") return;
+    if (!liveCameraId || !isSessionActive || activeTab !== "live" || isStopping) return;
     let cancelled = false;
+    const effectGen = pollGenRef.current;
 
     const poll = async () => {
       if (typeof document !== "undefined" && document.hidden) return;
+      if (stoppingRef.current || effectGen !== pollGenRef.current) return;
+      const requestGen = pollGenRef.current;
       try {
         const data = await aiTestService.getLiveStats(liveCameraId);
-        if (!cancelled) {
+        if (!cancelled && !stoppingRef.current && requestGen === pollGenRef.current) {
           setStats((prev) => mergePolledStats(prev, data));
           if (canManageCamera && data.status === "running") {
             const now = Date.now();
@@ -127,7 +178,12 @@ export function useCameraLivePolling({
           }
         }
       } catch (err) {
-        if (!cancelled && isAiEndpointNotFoundError(err)) {
+        if (
+          !cancelled &&
+          !stoppingRef.current &&
+          requestGen === pollGenRef.current &&
+          isAiEndpointNotFoundError(err)
+        ) {
           setStats((prev) => (prev ? { ...prev, status: "stopped" } : null));
           void onRefreshAiEngine();
         }
@@ -158,7 +214,7 @@ export function useCameraLivePolling({
         document.removeEventListener("visibilitychange", handleVisibility);
       }
     };
-  }, [activeTab, canManageCamera, isSessionActive, liveCameraId, onRefreshAiEngine, runningSession?.managed, runningSession?.status, stats?.status]);
+  }, [activeTab, canManageCamera, isSessionActive, isStopping, liveCameraId, onRefreshAiEngine, runningSession?.managed, runningSession?.status, stats?.status]);
 
   // Refresh DB Incidents on SSE violation alerts or sandbox live violation confirmation
   useEffect(() => {
@@ -219,21 +275,52 @@ export function useCameraLivePolling({
     [liveCameraId, rawEvidences, recentViolations],
   );
 
-  const effectiveStats: LiveStatsResponse | null =
+  const resolvedDispatchEnabled =
+    stats?.dispatch_enabled ??
+    runningSession?.dispatch_enabled ??
+    dispatchEnabled;
+
+  const baseEffectiveStats: LiveStatsResponse | null =
     stats ??
     (runningSession
       ? {
           camera_id: liveCameraId,
+          camera_uuid: runningSession.camera_uuid ?? camera?.id ?? null,
+          site_id: runningSession.site_id ?? camera?.siteId ?? null,
           status: runningSession.status,
+          managed: runningSession.managed,
+          dispatch_enabled: runningSession.dispatch_enabled,
           reconnect_count: runningSession.reconnect_count,
           error: runningSession.error,
           metrics: runningSession.metrics,
         }
       : null);
 
+  const effectiveStats: LiveStatsResponse | null = baseEffectiveStats
+    ? {
+        ...baseEffectiveStats,
+        camera_uuid: baseEffectiveStats.camera_uuid ?? camera?.id ?? null,
+        model_version_id:
+          baseEffectiveStats.model_version_id ?? modelVersionId ?? null,
+        dispatch_enabled:
+          baseEffectiveStats.dispatch_enabled ?? resolvedDispatchEnabled,
+        status: isStopping ? "stopped" : baseEffectiveStats.status,
+      }
+    : isStopping
+      ? {
+          camera_id: liveCameraId,
+          camera_uuid: camera?.id ?? null,
+          model_version_id: modelVersionId ?? null,
+          dispatch_enabled: resolvedDispatchEnabled,
+          status: "stopped",
+        }
+      : null;
+
   return {
     stats,
     setStats,
+    beginStopping,
+    resetStopping,
     isRunning: effectiveStats?.status === "running",
     effectiveStats,
     liveEvidences,

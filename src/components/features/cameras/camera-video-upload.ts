@@ -155,3 +155,51 @@ export function probePublicVideoUrl(
     video.src = url;
   });
 }
+
+export function canListCameraVideos(can: (permission: string) => boolean): boolean {
+  return can("FILE_READ") || can("FILE_MANAGE") || can("PPE_CAMERA_MANAGE");
+}
+
+export function canDeleteCameraVideos(can: (permission: string) => boolean): boolean {
+  return can("FILE_DELETE") || can("FILE_MANAGE") || can("PPE_CAMERA_MANAGE");
+}
+
+export async function listCameraVideos(
+  deps?: {
+    getFiles?: typeof mediaService.getFiles;
+  },
+): Promise<MediaFileItemDto[]> {
+  const getFiles = deps?.getFiles ?? mediaService.getFiles;
+  const res = await getFiles({
+    folder: CAMERA_VIDEO_FOLDER,
+    mimeType: CAMERA_VIDEO_MIME,
+    sortBy: "createdAt",
+    order: "desc",
+    page: 1,
+    limit: 20,
+  });
+  return res.items ?? [];
+}
+
+export async function deleteCameraVideo(
+  fileId: string,
+  deps?: {
+    deleteFile?: typeof mediaService.deleteFile;
+  },
+): Promise<{ message: string }> {
+  const deleteFile = deps?.deleteFile ?? mediaService.deleteFile;
+  return deleteFile(fileId);
+}
+
+export function doesDeletedVideoMatchUrl(
+  currentStreamUrl: string | undefined,
+  deletedFile: Pick<MediaFileItemDto, "url" | "bucketKey">,
+): boolean {
+  const current = (currentStreamUrl ?? "").trim();
+  if (!current) return false;
+  const fileUrl = (deletedFile.url ?? "").trim();
+  if (fileUrl && current === fileUrl) return true;
+  const bucketKey = (deletedFile.bucketKey ?? "").trim();
+  if (bucketKey && current.endsWith(`/${bucketKey}`)) return true;
+  return false;
+}

@@ -47,6 +47,7 @@ function AiSandboxStudio() {
   const [liveRefreshNonce, setLiveRefreshNonce] = useState<number>(0);
   const [offlineJobsSupported, setOfflineJobsSupported] = useState<boolean>(true);
   const [maxSessions, setMaxSessions] = useState<number | null>(null);
+  const [dispatchEnabled, setDispatchEnabled] = useState<boolean>(false);
 
   const [models, setModels] = useState<ModelInfo[]>([]);
   const [jobs, setJobs] = useState<JobSummary[]>([]);
@@ -97,6 +98,9 @@ function AiSandboxStudio() {
 
       if (runtimeRes.status === "fulfilled") {
         setMaxSessions(runtimeRes.value.max_sessions);
+        setDispatchEnabled(Boolean(runtimeRes.value.dispatch_enabled));
+      } else {
+        setDispatchEnabled(false);
       }
 
       if (jobsRes.status === "fulfilled") {
@@ -154,6 +158,7 @@ function AiSandboxStudio() {
         models={models}
         activeLiveCameraId={activeLiveCameraId}
         activeJobId={activeJobId}
+        offlineJobsSupported={offlineJobsSupported}
         galleryCount={combinedEvidences.length}
         isRefreshing={isRefreshing}
         onRefreshAll={() => {
@@ -166,6 +171,7 @@ function AiSandboxStudio() {
         <LiveStreamPanel
           models={models}
           maxSessions={maxSessions}
+          dispatchEnabled={dispatchEnabled}
           liveUploadSupported={backendOnline}
           activeCameraId={activeLiveCameraId}
           refreshNonce={liveRefreshNonce}

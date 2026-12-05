@@ -125,6 +125,13 @@ export function useIncidentBreakdown(
       fetchIncidentBreakdown(
         (query) => incidentService.getIncidents(query, { signal, suppressToast: true }),
         { ...normalizedParams, siteId: normalizedParams.siteId || undefined },
+        {
+          fetchAnalyticsSummary: (filterParams) =>
+            incidentService.getAnalyticsSummary(filterParams, {
+              signal,
+              suppressToast: true,
+            }),
+        },
       ),
     enabled: options?.enabled ?? true,
     staleTime: 60 * 1000,

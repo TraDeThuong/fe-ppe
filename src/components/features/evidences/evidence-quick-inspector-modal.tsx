@@ -2,11 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeftRight,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Columns2,
   Copy,
   Download,
@@ -15,6 +18,7 @@ import {
   EyeOff,
   FileCode2,
   Film,
+  History,
   KeyRound,
   Link2,
   Loader2,
@@ -37,6 +41,7 @@ import {
   useIncidentDetail,
   useVerifyEvidenceMutation,
 } from "@/hooks/incidents";
+import { incidentKeys } from "@/hooks/incidents/incident.query-keys";
 import { fetchEvidenceViewUrl, useEvidenceViewUrl } from "@/hooks/incidents/use-evidences";
 import { useEntityLookup } from "@/hooks/use-entity-lookup";
 import {
@@ -55,6 +60,7 @@ import {
   type EvidenceItem,
   type IncidentItem,
 } from "@/types";
+import { EvidenceAccessLogsPanel } from "./evidence-access-logs-panel";
 import { EvidenceAiHudOverlay } from "./evidence-status-pill";
 
 type InspectorDisplayMode = "single" | "split" | "slider";
@@ -109,6 +115,8 @@ export function EvidenceQuickInspectorModal({
   const [displayMode, setDisplayMode] = useState<InspectorDisplayMode>("single");
   const [sliderPos, setSliderPos] = useState(50);
   const [isCopyingLink, setIsCopyingLink] = useState(false);
+  const [showAccessLogs, setShowAccessLogs] = useState(false);
+  const queryClient = useQueryClient();
 
   const verifyMutation = useVerifyEvidenceMutation();
   const { data: cachedIntegrity } = useEvidenceIntegrity(current?.id ?? "", false);
@@ -158,8 +166,31 @@ export function EvidenceQuickInspectorModal({
   const handleVerifyNow = useCallback(() => {
     // Cùng guard với nút "Giám định": tệp chưa có SHA-256 gốc thì BE trả 400.
     if (!current?.metadata?.checksum) return;
-    verifyMutation.mutate(current.id);
-  }, [current, verifyMutation]);
+    verifyMutation.mutate(current.id, {
+      onSuccess: () => {
+        void queryClient.invalidateQueries({
+          queryKey: incidentKeys.evidenceAccessLogs(current.id),
+        });
+      },
+    });
+  }, [current, verifyMutation, queryClient]);
+
+  const handleDownloadWithLog = useCallback(
+    (evidence: EvidenceItem) => {
+      onDownload(evidence);
+      void queryClient.invalidateQueries({
+        queryKey: incidentKeys.evidenceAccessLogs(evidence.id),
+      });
+      if (typeof window !== "undefined") {
+        window.setTimeout(() => {
+          void queryClient.invalidateQueries({
+            queryKey: incidentKeys.evidenceAccessLogs(evidence.id),
+          });
+        }, 500);
+      }
+    },
+    [onDownload, queryClient],
+  );
 
   const hasPrev = activeIndex > 0;
   const hasNext = activeIndex < items.length - 1;
@@ -193,7 +224,7 @@ export function EvidenceQuickInspectorModal({
         handleVerifyNow();
       } else if (e.key === "d" || e.key === "D") {
         e.preventDefault();
-        onDownload(current);
+        handleDownloadWithLog(current);
       } else if ((e.key === "+" || e.key === "=") && !isVideo) {
         e.preventDefault();
         setZoom((z) => Math.min(4, Number((z + 0.5).toFixed(2))));
@@ -222,7 +253,7 @@ export function EvidenceQuickInspectorModal({
     isVideo,
     onChangeIndex,
     handleVerifyNow,
-    onDownload,
+    handleDownloadWithLog,
   ]);
 
   if (!current) return null;
@@ -376,7 +407,7 @@ export function EvidenceQuickInspectorModal({
             <Button
               size="sm"
               variant="primary"
-              onClick={() => onDownload(current)}
+              onClick={() => handleDownloadWithLog(current)}
               className="gap-1.5 text-xs"
             >
               <Download className="h-3.5 w-3.5" />
@@ -888,6 +919,36 @@ export function EvidenceQuickInspectorModal({
                 {current.storageKey}
               </button>
             </div>
+          </section>
+
+          {/* 4. Chain of Custody Access Logs */}
+          <section className="space-y-2 rounded-2xl border border-border/40 bg-background/70 p-3.5">
+            <button
+              type="button"
+              aria-expanded={showAccessLogs}
+              onClick={() => setShowAccessLogs((v) => !v)}
+              className="flex w-full cursor-pointer items-center justify-between gap-2 text-left"
+            >
+              <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-foreground">
+                <History className="h-4 w-4 text-primary" />
+                <span>{isVi ? "Nhật ký Truy cập (Chain of Custody)" : "Chain of Custody"}</span>
+              </span>
+              {showAccessLogs ? (
+                <ChevronUp className="h-4 w-4 text-muted-foreground" />
+              ) : (
+                <ChevronDown className="h-4 w-4 text-muted-foreground" />
+              )}
+            </button>
+
+            {showAccessLogs && (
+              <div className="pt-1">
+                <EvidenceAccessLogsPanel
+                  evidenceId={current.id}
+                  enabled={open && showAccessLogs}
+                  compact
+                />
+              </div>
+            )}
           </section>
         </aside>
       </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeftRight,
   Camera,
@@ -10,6 +11,7 @@ import {
   Eye,
   EyeOff,
   FilePlus2,
+  History,
   Image as ImageIcon,
   ImageOff,
   Layers,
@@ -21,6 +23,8 @@ import {
   Video,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { EvidenceAccessLogsPanel } from "@/components/features/evidences/evidence-access-logs-panel";
+import { incidentKeys } from "@/hooks/incidents/incident.query-keys";
 import { useLocale } from "@/providers/locale-provider";
 import { EVIDENCE_TYPE, type BoundingBox, type EvidenceItem } from "@/types";
 import { AiBoundingBoxHud } from "./viewer/ai-bounding-box-hud";
@@ -71,6 +75,7 @@ export function IncidentEvidenceViewer({
 }: IncidentEvidenceViewerProps) {
   const { locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
+  const queryClient = useQueryClient();
 
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [viewMode, setViewMode] = useState<"single" | "split">(defaultViewMode);
@@ -78,6 +83,7 @@ export function IncidentEvidenceViewer({
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
   const [isPortrait, setIsPortrait] = useState(false);
   const [imgLoadFailed, setImgLoadFailed] = useState(false);
+  const [showAccessLogs, setShowAccessLogs] = useState(false);
 
   const { galleryPhotos, incidentFallbackUrl, violationLabel, confidencePct } =
     useIncidentGalleryPhotos({
@@ -314,11 +320,36 @@ export function IncidentEvidenceViewer({
           </Button>
 
           {/* Thao tác trên tệp minh chứng (trước đây ở khối "Tệp Minh chứng Đính kèm" riêng) */}
+          {activeEvidenceItem && (
+            <Button
+              variant="outline"
+              size="sm"
+              aria-expanded={showAccessLogs}
+              onClick={() => setShowAccessLogs((v) => !v)}
+              className={`h-8 gap-1 rounded-xl text-xs font-medium transition-all ${
+                showAccessLogs
+                  ? "border-primary/50 bg-primary/10 font-semibold text-primary"
+                  : "text-foreground hover:bg-surface-elevated"
+              }`}
+              title={isVietnamese ? "Nhật ký truy cập bằng chứng (Chain of Custody)" : "Evidence access logs (Chain of Custody)"}
+            >
+              <History className="size-3.5" />
+              <span className="hidden md:inline">
+                {isVietnamese ? "Nhật ký" : "Custody"}
+              </span>
+            </Button>
+          )}
+
           {onDownloadOriginal && activeEvidenceItem && (
             <Button
               variant="outline"
               size="sm"
-              onClick={() => onDownloadOriginal(activeEvidenceItem)}
+              onClick={() => {
+                onDownloadOriginal(activeEvidenceItem);
+                void queryClient.invalidateQueries({
+                  queryKey: incidentKeys.evidenceAccessLogs(activeEvidenceItem.id),
+                });
+              }}
               className="h-8 gap-1 rounded-xl text-xs font-medium text-foreground hover:bg-surface-elevated"
               title={isVietnamese ? "Tải bản gốc (có ghi nhật ký truy cập)" : "Download original (access logged)"}
             >
@@ -645,7 +676,12 @@ export function IncidentEvidenceViewer({
         {onDownloadOriginal && activeEvidenceItem ? (
           <button
             type="button"
-            onClick={() => onDownloadOriginal(activeEvidenceItem)}
+            onClick={() => {
+              onDownloadOriginal(activeEvidenceItem);
+              void queryClient.invalidateQueries({
+                queryKey: incidentKeys.evidenceAccessLogs(activeEvidenceItem.id),
+              });
+            }}
             className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary transition-all hover:bg-primary/20"
           >
             <Download className="size-3.5" />
@@ -682,6 +718,15 @@ export function IncidentEvidenceViewer({
           </a>
         )}
       </div>
+
+      {showAccessLogs && activeEvidenceItem && (
+        <div className="rounded-2xl border border-border/40 bg-surface p-4 shadow-[4px_4px_10px_rgba(0,0,0,0.06),-4px_-4px_10px_rgba(255,255,255,0.7)] dark:shadow-[4px_4px_10px_rgba(0,0,0,0.3)]">
+          <EvidenceAccessLogsPanel
+            evidenceId={activeEvidenceItem.id}
+            enabled={showAccessLogs}
+          />
+        </div>
+      )}
 
       <EvidenceLightboxModal
         open={isLightboxOpen}

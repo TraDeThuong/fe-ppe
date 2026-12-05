@@ -3,6 +3,7 @@
 import { ChevronLeft, ChevronRight, Inbox } from "lucide-react";
 import { useLocale } from "@/providers/locale-provider";
 import { isNotificationRead } from "@/lib/notification-inbox";
+import type { IncidentExistenceStatus } from "@/hooks/notifications/use-notification-enrichment";
 import type { NotificationPersonCluster } from "@/lib/notification-grouping-engine";
 import { NotificationItem } from "./notification-item";
 import { NotificationPersonClusterCard } from "./notification-person-cluster-card";
@@ -35,8 +36,11 @@ export interface NotificationListProps {
   onMarkManyAsRead?: (ids: string[]) => void;
   isMarkingManyRead?: boolean;
   markingReadId?: string | null;
+  onArchive?: (id: string) => void;
+  archivingId?: string | null;
   onDelete?: (id: string) => void;
   deletingId?: string | null;
+  incidentStatusMap?: Map<string, IncidentExistenceStatus>;
   onResetFilters?: () => void;
   hasActiveFilters?: boolean;
   className?: string;
@@ -62,8 +66,11 @@ export function NotificationList({
   onMarkManyAsRead,
   isMarkingManyRead = false,
   markingReadId,
+  onArchive,
+  archivingId,
   onDelete,
   deletingId,
+  incidentStatusMap,
   onResetFilters,
   hasActiveFilters = false,
   className = "",
@@ -175,6 +182,9 @@ export function NotificationList({
                   onMarkManyAsRead={onMarkManyAsRead}
                   isMarkingManyRead={isMarkingManyRead}
                   markingReadId={markingReadId}
+                  onArchive={onArchive}
+                  archivingId={archivingId}
+                  incidentStatusMap={incidentStatusMap}
                 />
               ) : (
                 <NotificationItem
@@ -184,8 +194,15 @@ export function NotificationList({
                   onSelect={(notif) => onSelect?.(notif, cluster)}
                   onMarkAsRead={onMarkAsRead}
                   isMarkingRead={markingReadId === cluster.primary.id}
+                  onArchive={onArchive}
+                  isArchiving={archivingId === cluster.primary.id}
                   onDelete={onDelete}
                   isDeleting={deletingId === cluster.primary.id}
+                  incidentStatus={
+                    cluster.primary.incidentId
+                      ? incidentStatusMap?.get(cluster.primary.incidentId)
+                      : undefined
+                  }
                 />
               ),
             )
@@ -197,8 +214,15 @@ export function NotificationList({
                 onSelect={onSelect}
                 onMarkAsRead={onMarkAsRead}
                 isMarkingRead={markingReadId === notification.id}
+                onArchive={onArchive}
+                isArchiving={archivingId === notification.id}
                 onDelete={onDelete}
                 isDeleting={deletingId === notification.id}
+                incidentStatus={
+                  notification.incidentId
+                    ? incidentStatusMap?.get(notification.incidentId)
+                    : undefined
+                }
               />
             ))}
       </div>

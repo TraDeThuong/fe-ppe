@@ -5,7 +5,9 @@ import { Archive, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { RecessedDialog } from "@/components/ui/modal";
+import { useCan } from "@/hooks/use-can";
 import { useNotificationArchiveActions } from "@/hooks/notifications/use-notification-archive";
+import { useNotificationIncidentExistence } from "@/hooks/notifications/use-notification-enrichment";
 import type { useNotifications } from "@/hooks/notifications/use-notifications";
 import { toast } from "@/lib/toast";
 import { useLocale } from "@/providers/locale-provider";
@@ -15,9 +17,13 @@ import { NotificationSkeleton } from "./notification-skeleton";
 
 export function NotificationArchiveButton() {
   const { t, number } = useLocale();
+  const can = useCan();
+  const canArchive = can("NOTIFICATION_UPDATE");
   const { move } = useNotificationArchiveActions();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [hasError, setHasError] = useState(false);
+
+  if (!canArchive) return null;
 
   const handleConfirm = async () => {
     setHasError(false);
@@ -70,7 +76,11 @@ export function NotificationArchiveTab({ query, onPageChange, onLimitChange, has
   const [restoring, setRestoring] = useState(false);
   const [hasError, setHasError] = useState(false);
   const { move } = useNotificationArchiveActions();
-  const selected = query.data?.data.find((item) => item.id === selectedId);
+  const items = query.data?.data ?? [];
+  const { statusMap: incidentStatusMap } = useNotificationIncidentExistence(items, {
+    enabled: items.length > 0,
+  });
+  const selected = items.find((item) => item.id === selectedId);
   const showEmpty = !hasActiveFilters && query.isSuccess && query.data.meta.total === 0;
 
   const restore = async () => {
@@ -97,10 +107,11 @@ export function NotificationArchiveTab({ query, onPageChange, onLimitChange, has
       )}
       {!query.isLoading && !showEmpty && (
         <NotificationList
-          items={query.data?.data ?? []} {...query.data?.meta} error={query.error}
+          items={items} {...query.data?.meta} error={query.error}
           onRetry={() => void query.refetch()}
           onPageChange={onPageChange} onLimitChange={onLimitChange}
           hasActiveFilters={hasActiveFilters} onResetFilters={onResetFilters}
+          incidentStatusMap={incidentStatusMap}
           onSelect={(item) => { setSelectedId(item.id); setHasError(false); }}
         />
       )}
@@ -117,7 +128,14 @@ export function NotificationArchiveTab({ query, onPageChange, onLimitChange, has
         )}
       >
         {hasError && <p role="alert" className="text-sm text-danger">{t("notifications.archive.storageError")}</p>}
-        {selected && <NotificationDetailPanel notification={selected} />}
+        {selected && (
+          <NotificationDetailPanel
+            notification={selected}
+            incidentStatus={
+              selected.incidentId ? incidentStatusMap.get(selected.incidentId) : undefined
+            }
+          />
+        )}
       </RecessedDialog>
     </section>
   );

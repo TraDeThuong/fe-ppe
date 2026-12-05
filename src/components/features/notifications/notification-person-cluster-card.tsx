@@ -3,6 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
+  AlertTriangle,
+  Archive,
   Camera,
   Check,
   CheckCheck,
@@ -15,6 +17,8 @@ import {
   ShieldAlert,
   UserCheck,
 } from "lucide-react";
+import { useCan } from "@/hooks/use-can";
+import type { IncidentExistenceStatus } from "@/hooks/notifications/use-notification-enrichment";
 import { useLocale } from "@/providers/locale-provider";
 import { isNotificationRead } from "@/lib/notification-inbox";
 import {
@@ -35,6 +39,9 @@ export interface NotificationPersonClusterCardProps {
   onMarkManyAsRead?: (ids: string[]) => void;
   isMarkingManyRead?: boolean;
   markingReadId?: string | null;
+  onArchive?: (id: string) => void;
+  archivingId?: string | null;
+  incidentStatusMap?: Map<string, IncidentExistenceStatus>;
   className?: string;
 }
 
@@ -60,13 +67,23 @@ export function NotificationPersonClusterCard({
   onMarkManyAsRead,
   isMarkingManyRead = false,
   markingReadId,
+  onArchive,
+  archivingId,
+  incidentStatusMap,
   className = "",
 }: NotificationPersonClusterCardProps) {
   const { t, locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
+  const can = useCan();
+  const canArchive = Boolean(onArchive) && can("NOTIFICATION_UPDATE");
   const [expanded, setExpanded] = useState(false);
 
   const primary = cluster.primary;
+  const allLinkedIncidentsDeleted =
+    cluster.items.some((m) => Boolean(m.incidentId)) &&
+    cluster.items.every(
+      (m) => !m.incidentId || incidentStatusMap?.get(m.incidentId) === "deleted",
+    );
   const isUnread = cluster.unreadCount > 0;
   const isAnyMemberSelected = cluster.items.some((m) => m.id === selectedId);
   const sevConfig = SEVERITY_META[cluster.highestSeverity] || SEVERITY_META.HIGH;
@@ -215,6 +232,13 @@ export function NotificationPersonClusterCard({
                 <span className="truncate">{cluster.siteName}</span>
               </span>
             )}
+
+            {allLinkedIncidentsDeleted && (
+              <span className="inline-flex items-center gap-0.5 rounded border border-warning/35 bg-warning/10 px-1 py-px text-[9.5px] font-semibold text-warning">
+                <AlertTriangle className="size-2.5 shrink-0" />
+                <span>{isVietnamese ? "Sự cố đã xóa" : "Incident deleted"}</span>
+              </span>
+            )}
           </div>
         </div>
       </div>
@@ -268,6 +292,12 @@ export function NotificationPersonClusterCard({
             const memberSelected = selectedId === member.id;
             const parsed = parseNotificationDisplay(member, isVietnamese);
             const ts = member.sentAt || member.createdAt;
+            const memberIncidentStatus = member.incidentId
+              ? incidentStatusMap?.get(member.incidentId)
+              : undefined;
+            const isMemberDeleted =
+              Boolean(member.incidentId) && memberIncidentStatus === "deleted";
+            const showMemberArchive = !member.archivedAt && canArchive;
             return (
               <div
                 key={member.id}
@@ -305,14 +335,21 @@ export function NotificationPersonClusterCard({
                   className="flex shrink-0 items-center gap-1.5"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  {parsed.incidentHref && (
-                    <Link
-                      href={parsed.incidentHref}
-                      className="inline-flex items-center gap-1 rounded-md border border-border/40 bg-background px-2 py-0.5 text-[10.5px] font-semibold text-primary hover:bg-primary/10"
-                    >
-                      <span>{isVietnamese ? "Hồ sơ" : "Open"}</span>
-                      <ExternalLink className="size-2.5" />
-                    </Link>
+                  {isMemberDeleted ? (
+                    <span className="inline-flex items-center gap-1 rounded-md border border-warning/35 bg-warning/10 px-2 py-0.5 text-[10px] font-semibold text-warning">
+                      <AlertTriangle className="size-2.5" />
+                      <span>{isVietnamese ? "Sự cố đã xóa" : "Incident deleted"}</span>
+                    </span>
+                  ) : (
+                    parsed.incidentHref && (
+                      <Link
+                        href={parsed.incidentHref}
+                        className="inline-flex items-center gap-1 rounded-md border border-border/40 bg-background px-2 py-0.5 text-[10.5px] font-semibold text-primary hover:bg-primary/10"
+                      >
+                        <span>{isVietnamese ? "Hồ sơ" : "Open"}</span>
+                        <ExternalLink className="size-2.5" />
+                      </Link>
+                    )
                   )}
                   {memberUnread && onMarkAsRead && (
                     <button
@@ -323,6 +360,18 @@ export function NotificationPersonClusterCard({
                       className="inline-flex items-center rounded-md border border-border/40 bg-background px-1.5 py-0.5 text-[10px] hover:text-primary disabled:opacity-40"
                     >
                       <Check className="size-2.5 text-success" />
+                    </button>
+                  )}
+                  {showMemberArchive && (
+                    <button
+                      type="button"
+                      onClick={() => onArchive?.(member.id)}
+                      disabled={archivingId === member.id}
+                      title={isVietnamese ? "Lưu trữ" : "Archive"}
+                      aria-label={isVietnamese ? "Lưu trữ" : "Archive"}
+                      className="inline-flex items-center rounded-md border border-border/40 bg-background px-1.5 py-0.5 text-[10px] text-muted-foreground hover:text-primary disabled:opacity-40"
+                    >
+                      <Archive className="size-2.5" />
                     </button>
                   )}
                 </div>

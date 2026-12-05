@@ -9,6 +9,12 @@ import type { ServiceHealthItem, SystemHealthReport } from "@/types";
 import { SystemHealthMatrix } from "../system-health-matrix";
 import { SystemHealthCards } from "../system-health-cards";
 import {
+  SystemInfoPanel,
+  buildOrphanCleanupPayload,
+  normalizeCleanupCounts,
+} from "../system-info-panel";
+import { AuthContext, type AuthContextValue } from "@/contexts/AuthContext";
+import {
   countHealthServices,
   filterHealthServices,
   resolveHealthFilter,
@@ -96,5 +102,57 @@ describe("SystemHealthCards (cards view)", () => {
     assert.ok(html.includes('type="search"'));
     assert.ok(html.includes("Traefik Reverse Proxy"));
     assert.ok(!html.includes(">Identity &amp; Core Auth<"));
+  });
+});
+
+describe("SystemInfoPanel & Admin Orphan Media Cleanup", () => {
+  const renderWithUser = (role: string, permissions: string[]) => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+    const authValue: AuthContextValue = {
+      status: "authenticated",
+      user: {
+        id: "u-1",
+        email: "user@ppe.local",
+        fullName: "Test User",
+        role,
+        permissions,
+        isActive: true,
+        twoFactorEnabled: false,
+        createdAt: "2026-11-01T00:00:00.000Z",
+      } as any,
+      logout: async () => {},
+      setUser: () => {},
+    };
+    return renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <AuthContext.Provider value={authValue}>
+          <LocaleProvider>
+            <SystemInfoPanel healthReport={REPORT} />
+          </LocaleProvider>
+        </AuthContext.Provider>
+      </QueryClientProvider>,
+    );
+  };
+
+  it("shows Cleanup Orphan Media only for ADMIN with FILE_MANAGE and enforces >=30d soft-delete retention", () => {
+    const adminHtml = renderWithUser("ADMIN", ["FILE_MANAGE"]);
+    assert.ok(adminHtml.includes('data-testid="admin-orphan-media-cleanup"'));
+    assert.ok(adminHtml.includes("Dọn dẹp tệp mồ côi") || adminHtml.includes("Cleanup Orphan Media"));
+
+    const managerHtml = renderWithUser("SAFETY_MANAGER", ["FILE_MANAGE", "SYSTEM_CONFIG_MANAGE"]);
+    assert.equal(managerHtml.includes('data-testid="admin-orphan-media-cleanup"'), false);
+
+    assert.deepEqual(buildOrphanCleanupPayload(), {
+      unconfirmedMaxAgeHours: 24,
+      softDeletedRetentionDays: 30,
+    });
+    assert.deepEqual(buildOrphanCleanupPayload(12, 7), {
+      unconfirmedMaxAgeHours: 12,
+      softDeletedRetentionDays: 30,
+    });
+    assert.deepEqual(
+      normalizeCleanupCounts({ unconfirmedCleaned: 4, softDeletedCleaned: 2, cleanedAt: "2026-12-01T00:00:00Z" }),
+      { unconfirmedCleaned: 4, softDeletedCleaned: 2, cleanedAt: "2026-12-01T00:00:00Z" },
+    );
   });
 });

@@ -32,6 +32,7 @@ export interface CameraStudioHeaderProps {
   engineOnline: boolean;
   engineError: string | null;
   liveStatus?: string;
+  dispatchEnabled?: boolean | null;
   models: ModelInfo[];
   activeModelName: string;
   incidentsCount: number;
@@ -50,6 +51,7 @@ export function CameraStudioHeader({
   engineOnline,
   engineError,
   liveStatus,
+  dispatchEnabled,
   models,
   activeModelName,
   incidentsCount,
@@ -187,6 +189,23 @@ export function CameraStudioHeader({
                   <Terminal className="size-3 text-accent" />
                   {engineOnline ? "AI Engine Online" : "AI Engine Offline"}
                 </span>
+
+                {typeof dispatchEnabled === "boolean" && (
+                  <span
+                    data-testid="studio-dispatch-mode-badge"
+                    className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-0.5 text-[11px] font-extrabold ${
+                      dispatchEnabled
+                        ? "border border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                        : "border border-amber-500/30 bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                    }`}
+                  >
+                    {dispatchEnabled
+                      ? "Production 24/7 (Auto-Incident)"
+                      : isVietnamese
+                        ? "Sandbox (Test · Không lưu sự cố)"
+                        : "Sandbox (Test · No DB Incidents)"}
+                  </span>
+                )}
               </div>
             </div>
           </div>

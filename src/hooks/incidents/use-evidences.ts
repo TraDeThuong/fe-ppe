@@ -9,6 +9,7 @@ import { toast } from "@/lib/toast";
 import { incidentService } from "@/services/incident.service";
 import {
   EVIDENCE_TYPE,
+  type EvidenceAccessLogQuery,
   type EvidenceFilterParams,
   type EvidenceItem,
   type EvidenceQueryParams,
@@ -120,6 +121,23 @@ export function useEvidenceDetail(evidenceId: string | null, enabled = true) {
     queryKey: incidentKeys.evidenceDetail(evidenceId || ""),
     queryFn: () => incidentService.getEvidenceById(evidenceId as string),
     enabled: Boolean(evidenceId) && enabled,
+  });
+}
+
+export function useEvidenceAccessLogs(
+  evidenceId: string,
+  params?: EvidenceAccessLogQuery,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: incidentKeys.evidenceAccessLogs(evidenceId, params),
+    queryFn: ({ signal }) =>
+      incidentService.getEvidenceAccessLogs(evidenceId, params, {
+        signal,
+        suppressToast: true,
+      }),
+    enabled: Boolean(evidenceId) && enabled,
+    staleTime: 15_000,
   });
 }
 

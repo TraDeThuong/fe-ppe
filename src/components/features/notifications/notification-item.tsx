@@ -3,6 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
+  AlertTriangle,
+  Archive,
   Camera,
   Check,
   Clock,
@@ -12,6 +14,8 @@ import {
   ShieldAlert,
   Trash2,
 } from "lucide-react";
+import { useCan } from "@/hooks/use-can";
+import type { IncidentExistenceStatus } from "@/hooks/notifications/use-notification-enrichment";
 import { useLocale } from "@/providers/locale-provider";
 import { getNotificationChannels, isNotificationRead } from "@/lib/notification-inbox";
 import {
@@ -32,8 +36,11 @@ export interface NotificationItemProps {
   onSelect?: (notification: NotificationItemDto) => void;
   onMarkAsRead?: (id: string) => void;
   isMarkingRead?: boolean;
+  onArchive?: (id: string) => void;
+  isArchiving?: boolean;
   onDelete?: (id: string) => void;
   isDeleting?: boolean;
+  incidentStatus?: IncidentExistenceStatus;
   className?: string;
 }
 
@@ -43,15 +50,26 @@ export function NotificationItem({
   onSelect,
   onMarkAsRead,
   isMarkingRead = false,
+  onArchive,
+  isArchiving = false,
   onDelete,
   isDeleting = false,
+  incidentStatus,
   className = "",
 }: NotificationItemProps) {
   const { t, locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
+  const can = useCan();
   const [imgError, setImgError] = useState(false);
 
   const isUnread = !isNotificationRead(notification);
+  const isArchived = Boolean(notification.archivedAt);
+  const canArchive = !isArchived && Boolean(onArchive) && can("NOTIFICATION_UPDATE");
+  const isIncidentDeleted =
+    Boolean(notification.incidentId) && incidentStatus === "deleted";
+  const suppressEvidencePreview =
+    Boolean(notification.incidentId) &&
+    (incidentStatus === "loading" || incidentStatus === "deleted");
   const severity = notification.severity || "NORMAL";
   const sevConfig = SEVERITY_META[severity] || SEVERITY_META.NORMAL;
   const SeverityIcon = sevConfig.icon;
@@ -163,6 +181,22 @@ export function NotificationItem({
                   <Check className="size-3" />
                 </button>
               )}
+
+              {canArchive && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onArchive?.(notification.id);
+                  }}
+                  disabled={isArchiving}
+                  title={isVietnamese ? "Lưu trữ" : "Archive"}
+                  aria-label={isVietnamese ? "Lưu trữ" : "Archive"}
+                  className="flex size-5 items-center justify-center rounded-md border border-border/40 bg-background text-muted-foreground transition-all hover:border-primary/40 hover:text-primary disabled:opacity-40"
+                >
+                  <Archive className="size-3" />
+                </button>
+              )}
             </div>
           </div>
 
@@ -177,6 +211,12 @@ export function NotificationItem({
 
           {/* Row 3: Slim single-line metadata (Site · Camera · Channel) */}
           <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10.5px] text-muted-foreground">
+            {isIncidentDeleted && (
+              <span className="inline-flex items-center gap-0.5 rounded border border-warning/35 bg-warning/10 px-1 py-px text-[9.5px] font-semibold text-warning">
+                <AlertTriangle className="size-2.5 shrink-0" />
+                <span>{isVietnamese ? "Sự cố đã xóa" : "Incident deleted"}</span>
+              </span>
+            )}
             {parsed.violationLabel &&
               !parsed.cleanTitle
                 .toLowerCase()
@@ -293,7 +333,7 @@ export function NotificationItem({
               </p>
             </div>
 
-            {notification.evidenceUrl && !imgError && (
+            {!suppressEvidencePreview && notification.evidenceUrl && !imgError && (
               <div className="relative size-11 shrink-0 overflow-hidden rounded-xl border border-border/40 bg-background shadow-[inset_1px_1px_3px_var(--shadow-dark)]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -346,20 +386,27 @@ export function NotificationItem({
               className="ml-auto flex items-center gap-1.5"
               onClick={(e) => e.stopPropagation()}
             >
-              {parsed.incidentHref && (
-                <Link
-                  href={parsed.incidentHref}
-                  className="inline-flex items-center gap-1 rounded-lg border border-primary/30 bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary transition-all hover:bg-primary/15 shadow-[2px_2px_4px_var(--shadow-dark),-2px_-2px_4px_var(--shadow-light)]"
-                >
-                  <span>
-                    {parsed.isGroupLink
-                      ? isVietnamese
-                        ? "Mở nhóm xử lý"
-                        : "Open incident group"
-                      : t("notifications.actions.viewIncident")}
-                  </span>
-                  <ExternalLink className="size-3" />
-                </Link>
+              {isIncidentDeleted ? (
+                <span className="inline-flex items-center gap-1 rounded-lg border border-warning/35 bg-warning/10 px-2 py-1 text-[10.5px] font-semibold text-warning">
+                  <AlertTriangle className="size-3" />
+                  <span>{isVietnamese ? "Sự cố đã bị xóa" : "Incident deleted"}</span>
+                </span>
+              ) : (
+                parsed.incidentHref && (
+                  <Link
+                    href={parsed.incidentHref}
+                    className="inline-flex items-center gap-1 rounded-lg border border-primary/30 bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary transition-all hover:bg-primary/15 shadow-[2px_2px_4px_var(--shadow-dark),-2px_-2px_4px_var(--shadow-light)]"
+                  >
+                    <span>
+                      {parsed.isGroupLink
+                        ? isVietnamese
+                          ? "Mở nhóm xử lý"
+                          : "Open incident group"
+                        : t("notifications.actions.viewIncident")}
+                    </span>
+                    <ExternalLink className="size-3" />
+                  </Link>
+                )
               )}
 
               {notification.actionUrl && !parsed.incidentHref && (
@@ -383,6 +430,19 @@ export function NotificationItem({
                 >
                   <Check className="size-3 text-success" />
                   <span>{isVietnamese ? "Đã đọc" : "Read"}</span>
+                </button>
+              )}
+
+              {canArchive && (
+                <button
+                  type="button"
+                  onClick={() => onArchive?.(notification.id)}
+                  disabled={isArchiving}
+                  title={isVietnamese ? "Lưu trữ" : "Archive"}
+                  aria-label={isVietnamese ? "Lưu trữ" : "Archive"}
+                  className="flex size-7 items-center justify-center rounded-lg border border-border/30 bg-background text-muted-foreground transition-all hover:border-primary/40 hover:text-primary shadow-[2px_2px_5px_var(--shadow-dark),-2px_-2px_5px_var(--shadow-light)] active:shadow-[inset_1px_1px_3px_var(--shadow-dark)] disabled:opacity-40"
+                >
+                  <Archive className="size-3.5" />
                 </button>
               )}
 

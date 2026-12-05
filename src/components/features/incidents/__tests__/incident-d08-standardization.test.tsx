@@ -27,7 +27,17 @@ import { IncidentEvidenceViewer } from "../incident-evidence-viewer";
 import { IncidentKpiSummary } from "../incident-kpi-summary";
 import { IncidentMetaCard } from "../incident-meta-card";
 import { IncidentQuickDetailPanel } from "../incident-quick-detail-panel";
+import { IncidentSplitView } from "../incident-split-view";
 import { IncidentTable } from "../incident-table";
+import {
+  EvidenceAccessLogsPanel,
+  formatUserAgentSummary,
+  getEvidenceAccessActionMeta,
+} from "../../evidences/evidence-access-logs-panel";
+import {
+  IncidentAuditTrailCard,
+  buildTriggerAlertPayload,
+} from "../../../../../app/(auth)/incidents/[id]/incident-detail-content";
 import { isVideoEvidence } from "../viewer/evidence-media-utils";
 
 const noop = () => {};
@@ -435,5 +445,160 @@ describe("D08 /incidents Standardization (RBAC, VIDEO_CLIP, Real AI Telemetry, C
     assert.equal(json.count, 1);
     assert.equal(json.items[0].label, "FALSE_ALARM");
     assert.equal(json.items[0].trackId, 4);
+  });
+
+  it("wires GET /evidences/:id/access-logs, prefix-compatible queryKey, and renders EvidenceAccessLogsPanel", async () => {
+    assert.deepEqual(incidentKeys.evidenceAccessLogs("ev-1"), [
+      "incidents",
+      "evidences",
+      "access-logs",
+      "ev-1",
+    ]);
+    assert.deepEqual(incidentKeys.evidenceAccessLogs("ev-1", { action: "VERIFY" }), [
+      "incidents",
+      "evidences",
+      "access-logs",
+      "ev-1",
+      { action: "VERIFY" },
+    ]);
+
+    const origGet = apiClient.get;
+    const calls: Array<{ url: string; params?: Record<string, unknown> }> = [];
+    apiClient.get = (async (url: string, config?: any) => {
+      calls.push({ url, params: config?.params });
+      return {
+        data: [
+          {
+            id: "log-1",
+            evidenceId: "ev-1",
+            userId: "u-1",
+            userName: "Nguyễn Văn Giám Định",
+            userRole: "SAFETY_MANAGER",
+            action: "VERIFY",
+            ipAddress: "10.0.0.5",
+            userAgent: "Mozilla/5.0 Chrome/130.0.0.0",
+            accessedAt: "2026-12-01T08:30:00.000Z",
+          },
+        ],
+        meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+      };
+    }) as any;
+
+    try {
+      const res = await incidentService.getEvidenceAccessLogs("ev-1", {
+        action: "VERIFY",
+        limit: 20,
+      });
+      assert.equal(calls.length, 1);
+      assert.equal(calls[0].url, "/evidences/ev-1/access-logs");
+      assert.deepEqual(calls[0].params, { action: "VERIFY", limit: 20 });
+      assert.equal(res.items[0]?.userName, "Nguyễn Văn Giám Định");
+    } finally {
+      apiClient.get = origGet;
+    }
+
+    assert.equal(formatUserAgentSummary("Mozilla/5.0 Chrome/130.0"), "Chrome");
+    assert.equal(formatUserAgentSummary("python-httpx/0.27"), "Service / API");
+    assert.equal(getEvidenceAccessActionMeta("VERIFY", true).label, "Giám định");
+    assert.equal(getEvidenceAccessActionMeta("DOWNLOAD", false).label, "Download");
+
+    const panelHtml = renderWithAuth(
+      <EvidenceAccessLogsPanel evidenceId="ev-1" enabled={false} />,
+      "SAFETY_OFFICER",
+    );
+    assert.match(panelHtml, /data-testid="evidence-access-logs-panel"/);
+    assert.match(panelHtml, /Tất cả/);
+    assert.match(panelHtml, /Giám định/);
+    assert.match(panelHtml, /Tải xuống/);
+
+    const noDbHtml = renderWithAuth(
+      <EvidenceAccessLogsPanel evidenceId="" />,
+      "SAFETY_OFFICER",
+    );
+    assert.match(noDbHtml, /chưa có bản ghi bằng chứng/);
+
+    const viewerWithCustody = renderWithAuth(
+      <IncidentEvidenceViewer
+        evidence={{
+          id: "ev-db-1",
+          incidentId: "inc-1",
+          cameraId: "cam-1",
+          evidenceType: "SNAPSHOT",
+          storageKey: "evidences/site-1/cam-1/snap.jpg",
+          fileName: "snap.jpg",
+          mimeType: "image/jpeg",
+          fileSize: 1024,
+          capturedAt: "2026-12-01T08:00:00.000Z",
+          createdAt: "2026-12-01T08:00:00.000Z",
+        }}
+        evidences={[]}
+        violationType="NO_HELMET"
+        cameraId="cam-1"
+        incidentId="inc-1"
+      />,
+      "SAFETY_OFFICER",
+    );
+    assert.match(viewerWithCustody, /Nhật ký|Custody/);
+
+    // IncidentAuditTrailCard renders statusHistory chronologically, maps SYSTEM_ACTOR_UUID -> Hệ thống AI, and handles empty state
+    const emptyAuditHtml = renderWithAuth(
+      <IncidentAuditTrailCard
+        statusHistory={[]}
+        usersById={new Map()}
+        locale="vi-VN"
+        isVietnamese
+      />,
+      "SAFETY_OFFICER",
+    );
+    assert.match(emptyAuditHtml, /Chưa có lịch sử chuyển trạng thái/);
+
+    const auditHtml = renderWithAuth(
+      <IncidentAuditTrailCard
+        statusHistory={[
+          {
+            id: "hist-2",
+            oldStatus: "PENDING_REVIEW",
+            newStatus: "CONFIRMED",
+            changedBy: "mgr-1",
+            changedByName: "Lê Quản Lý",
+            changedByRole: "SAFETY_MANAGER",
+            reason: "Xác nhận thiếu mũ bảo hộ",
+            changedAt: "2026-12-01T09:10:00.000Z",
+          },
+          {
+            id: "hist-1",
+            oldStatus: null,
+            newStatus: "PENDING_REVIEW",
+            changedBy: "00000000-0000-0000-0000-000000000000",
+            reason: "AI YOLO phát hiện vi phạm",
+            changedAt: "2026-12-01T09:00:00.000Z",
+          },
+        ]}
+        usersById={new Map()}
+        locale="vi-VN"
+        isVietnamese
+      />,
+      "SAFETY_OFFICER",
+    );
+    assert.match(auditHtml, /Hệ thống AI/);
+    assert.match(auditHtml, /SYSTEM/);
+    assert.match(auditHtml, /Lê Quản Lý/);
+    assert.match(auditHtml, /SAFETY_MANAGER/);
+    assert.match(auditHtml, /Xác nhận thiếu mũ bảo hộ/);
+    assert.ok(auditHtml.indexOf("hist-1") !== -1 || auditHtml.indexOf("Hệ thống AI") < auditHtml.indexOf("Lê Quản Lý"));
+
+    // handleTriggerAlert payload omits hardcoded channels so ZALO_BOT is included when user enabled it
+    const alertPayload = buildTriggerAlertPayload({
+      id: "inc-alert-1",
+      siteId: "site-1",
+      cameraId: "cam-1",
+      violationType: "NO_HELMET",
+      severity: "HIGH",
+      status: "CONFIRMED",
+      detectedAt: "2026-12-01T09:00:00.000Z",
+      createdAt: "2026-12-01T09:00:00.000Z",
+      updatedAt: "2026-12-01T09:00:00.000Z",
+    });
+    assert.equal("channels" in alertPayload, false);
   });
 });

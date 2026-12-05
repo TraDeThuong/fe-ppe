@@ -128,6 +128,17 @@ export interface AiPerformanceFilter {
   toDate?: string;
 }
 
+export interface RecordAiPerformancePayload {
+  cameraId: string;
+  modelVersionId?: string;
+  statDate?: string;
+  fps: number;
+  latencyMs: number;
+  p95LatencyMs?: number;
+  e2eAlertLatencyMs?: number;
+  frameCount?: number;
+}
+
 // ============================================================================
 // 3. AI MODEL GOVERNANCE & VERSIONS
 // ============================================================================

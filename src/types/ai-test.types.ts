@@ -271,8 +271,10 @@ export interface LiveMetrics {
   ai_fps?: number;
   ai_fps_actual?: number;
   inference_latency_ms?: number;
+  p95_latency_ms?: number;
   rule_latency_ms?: number;
   e2e_alert_latency_ms?: number;
+  frames_processed?: number;
   active_persons?: number;
   active_violations?: number;
   counts?: {
@@ -322,6 +324,9 @@ export interface LiveStatsResponse {
   site_id?: string | null;
   status?: string;
   managed?: boolean;
+  dispatch_enabled?: boolean;
+  model_path?: string | null;
+  model_version_id?: string | null;
   reconnect_count?: number;
   error?: string | null;
   metrics?: LiveMetrics;

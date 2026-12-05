@@ -30,17 +30,22 @@ import {
   NotificationArchiveButton,
   NotificationArchiveTab,
 } from "@/components/features/notifications/notification-archive-controls";
-import { useNotificationArchiveAccount } from "@/hooks/notifications/use-notification-archive";
+import {
+  useNotificationArchiveAccount,
+  useNotificationArchiveActions,
+} from "@/hooks/notifications/use-notification-archive";
 import { usePublicConfig } from "@/hooks/auth";
 import {
   useNotifications,
   useNotificationTotal,
   useNotificationEnrichment,
+  useNotificationIncidentExistence,
   useMarkAsRead,
   useMarkManyAsRead,
   useMarkAllAsRead,
   useDeleteNotification,
 } from "@/hooks/notifications";
+import { toast } from "@/lib/toast";
 import { vietnamToday } from "@/lib/dashboard-data";
 import {
   createDefaultIncidentPeriodFilter,
@@ -314,11 +319,25 @@ export default function NotificationsContent() {
     maxIncidents: 100,
   });
 
+  const knownExistingIncidentIds = useMemo(
+    () => new Set<string>(signalsMap.keys()),
+    [signalsMap],
+  );
+  const { statusMap: incidentStatusMap } = useNotificationIncidentExistence(
+    items,
+    {
+      enabled: isListTab && items.length > 0,
+      knownExistingIds: knownExistingIncidentIds,
+    },
+  );
+
   // Mutations
   const markAsReadMutation = useMarkAsRead();
   const markManyAsReadMutation = useMarkManyAsRead();
   const markAllAsReadMutation = useMarkAllAsRead();
   const deleteMutation = useDeleteNotification();
+  const { move: moveArchive } = useNotificationArchiveActions();
+  const [archivingId, setArchivingId] = useState<string | null>(null);
 
   // Modals state
   const [isBroadcastModalOpen, setIsBroadcastModalOpen] = useState(false);
@@ -430,6 +449,31 @@ export default function NotificationsContent() {
     }
   };
 
+  const handleArchiveNotification = async (id: string) => {
+    if (archivingId) return;
+    setArchivingId(id);
+    try {
+      await moveArchive({ type: "archive", id });
+      toast.success(
+        isVietnamese
+          ? "Đã chuyển thông báo vào Lưu trữ."
+          : "Notification moved to archive.",
+      );
+      if (selectedNotificationId === id) {
+        setSelectedNotificationId(null);
+        setMobileDetailOpen(false);
+      }
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : t("notifications.archive.storageError"),
+      );
+    } finally {
+      setArchivingId(null);
+    }
+  };
+
   return (
     <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-6 pb-10">
       {/* Mobile (< 768px): chip đọc/chưa đọc · tìm kiếm + Lọc + ⋯ · danh sách gọn */}
@@ -459,6 +503,9 @@ export default function NotificationsContent() {
             onMarkAsRead={(id) => markAsReadMutation.mutate(id)}
             onMarkAllRead={() => markAllAsReadMutation.mutate()}
             isMarkingAllRead={markAllAsReadMutation.isPending}
+            onArchive={(id) => void handleArchiveNotification(id)}
+            archivingId={archivingId}
+            incidentStatusMap={incidentStatusMap}
             onOpenDetail={handleSelectNotification}
             canBroadcast={canBroadcast}
             onOpenBroadcast={() => {
@@ -606,6 +653,9 @@ export default function NotificationsContent() {
                       onMarkManyAsRead={(ids) => markManyAsReadMutation.mutate(ids)}
                       isMarkingManyRead={markManyAsReadMutation.isPending}
                       markingReadId={markAsReadMutation.isPending ? markAsReadMutation.variables : null}
+                      onArchive={(id) => void handleArchiveNotification(id)}
+                      archivingId={archivingId}
+                      incidentStatusMap={incidentStatusMap}
                       onDelete={(id) => {
                         const target = items.find((item) => item.id === id);
                         if (target) setDeletingNotification(target);
@@ -643,6 +693,9 @@ export default function NotificationsContent() {
                     onMarkManyAsRead={(ids) => markManyAsReadMutation.mutate(ids)}
                     isMarkingManyRead={markManyAsReadMutation.isPending}
                     markingReadId={markAsReadMutation.isPending ? markAsReadMutation.variables : null}
+                    onArchive={(id) => void handleArchiveNotification(id)}
+                    archivingId={archivingId}
+                    incidentStatusMap={incidentStatusMap}
                     onDelete={(id) => {
                       const target = items.find((item) => item.id === id);
                       if (target) setDeletingNotification(target);
@@ -676,6 +729,11 @@ export default function NotificationsContent() {
                   <NotificationDetailPanel
                     notification={selectedNotification}
                     cluster={selectedCluster}
+                    incidentStatus={
+                      selectedNotification?.incidentId
+                        ? incidentStatusMap.get(selectedNotification.incidentId)
+                        : undefined
+                    }
                     onSelectClusterMember={(member) => setSelectedNotificationId(member.id)}
                     onMarkAsRead={(id) => markAsReadMutation.mutate(id)}
                     onMarkManyAsRead={(ids) => markManyAsReadMutation.mutate(ids)}
@@ -683,6 +741,11 @@ export default function NotificationsContent() {
                     isMarkingRead={
                       markAsReadMutation.isPending &&
                       markAsReadMutation.variables === selectedNotification?.id
+                    }
+                    onArchive={(id) => void handleArchiveNotification(id)}
+                    isArchiving={
+                      Boolean(selectedNotification?.id) &&
+                      archivingId === selectedNotification?.id
                     }
                     onDelete={(id) => {
                       const target = items.find((item) => item.id === id);
@@ -718,6 +781,11 @@ export default function NotificationsContent() {
             <NotificationDetailPanel
               notification={selectedNotification}
               cluster={selectedCluster}
+              incidentStatus={
+                selectedNotification.incidentId
+                  ? incidentStatusMap.get(selectedNotification.incidentId)
+                  : undefined
+              }
               onSelectClusterMember={(member) => setSelectedNotificationId(member.id)}
               onClose={() => setMobileDetailOpen(false)}
               onMarkAsRead={(id) => markAsReadMutation.mutate(id)}
@@ -727,6 +795,8 @@ export default function NotificationsContent() {
                 markAsReadMutation.isPending &&
                 markAsReadMutation.variables === selectedNotification.id
               }
+              onArchive={(id) => void handleArchiveNotification(id)}
+              isArchiving={archivingId === selectedNotification.id}
               onDelete={(id) => {
                 const target = items.find((item) => item.id === id);
                 if (target) setDeletingNotification(target);

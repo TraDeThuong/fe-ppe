@@ -1,5 +1,6 @@
 import { apiClient, LONG_REQUEST_TIMEOUT_MS } from "@/lib/axios";
 import { unwrapData, unwrapPaginated } from "@/lib/api-unwrap";
+import { vietnamToday } from "@/lib/dashboard-data";
 import { collectCatalog } from "@/lib/table-utils";
 import type {
   AiModelDto,
@@ -12,7 +13,85 @@ import type {
   AiPerformanceStatDto,
   CreateAiModelDto,
   CreateAiModelVersionDto,
+  RecordAiPerformancePayload,
 } from "@/types";
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DATE_YYYY_MM_DD_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
+export function isValidUuid(value?: string | null): value is string {
+  return typeof value === "string" && UUID_REGEX.test(value.trim());
+}
+
+function isValidCalendarDateStr(value: string): boolean {
+  if (!DATE_YYYY_MM_DD_REGEX.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+export function buildRecordAiPerformancePayload(
+  dto: RecordAiPerformancePayload,
+): RecordAiPerformancePayload {
+  const cameraId = typeof dto.cameraId === "string" ? dto.cameraId.trim() : "";
+  if (!isValidUuid(cameraId)) {
+    throw new Error("cameraId must be a valid UUID");
+  }
+
+  if (typeof dto.fps !== "number" || !Number.isFinite(dto.fps) || dto.fps <= 0) {
+    throw new Error("fps must be a positive number");
+  }
+
+  if (
+    typeof dto.latencyMs !== "number" ||
+    !Number.isFinite(dto.latencyMs) ||
+    dto.latencyMs <= 0
+  ) {
+    throw new Error("latencyMs must be a positive number");
+  }
+
+  const rawStatDate = typeof dto.statDate === "string" ? dto.statDate.trim() : "";
+  const statDate = rawStatDate || vietnamToday();
+  if (!isValidCalendarDateStr(statDate)) {
+    throw new Error("statDate must be a valid YYYY-MM-DD calendar date");
+  }
+
+  const fps = Math.min(240, Math.max(0.01, Number(dto.fps.toFixed(2))));
+  const latencyMs = Math.min(10_000, Math.max(0.01, Number(dto.latencyMs.toFixed(2))));
+  const frameCount =
+    typeof dto.frameCount === "number" && Number.isFinite(dto.frameCount)
+      ? Math.min(1_000_000, Math.max(1, Math.round(dto.frameCount)))
+      : 1;
+
+  const payload: RecordAiPerformancePayload = {
+    cameraId,
+    statDate,
+    fps,
+    latencyMs,
+    frameCount,
+  };
+
+  if (isValidUuid(dto.modelVersionId)) {
+    payload.modelVersionId = dto.modelVersionId.trim();
+  }
+
+  if (
+    typeof dto.p95LatencyMs === "number" &&
+    Number.isFinite(dto.p95LatencyMs) &&
+    dto.p95LatencyMs >= 0
+  ) {
+    payload.p95LatencyMs = Math.min(60_000, Number(dto.p95LatencyMs.toFixed(2)));
+  }
+
+  if (
+    typeof dto.e2eAlertLatencyMs === "number" &&
+    Number.isFinite(dto.e2eAlertLatencyMs) &&
+    dto.e2eAlertLatencyMs >= 0
+  ) {
+    payload.e2eAlertLatencyMs = Math.min(60_000, Number(dto.e2eAlertLatencyMs.toFixed(2)));
+  }
+
+  return payload;
+}
 
 export const aiMetricsService = {
   /**
@@ -35,6 +114,21 @@ export const aiMetricsService = {
       return { kind: "summary", summary: data as AiPerformanceDto };
     }
     throw new Error("Unexpected AI performance response");
+  },
+
+  /**
+   * POST /api/v1/statistics/record-ai-performance
+   * Ghi nhận snapshot hiệu năng suy luận AI (FPS, Latency, frameCount) theo camera & ngày.
+   */
+  async recordAiPerformance(
+    dto: RecordAiPerformancePayload,
+  ): Promise<AiPerformanceStatDto> {
+    const payload = buildRecordAiPerformancePayload(dto);
+    const res = await apiClient.post<unknown>(
+      "/statistics/record-ai-performance",
+      payload,
+    );
+    return unwrapData<AiPerformanceStatDto>(res);
   },
 
   /**
