@@ -116,17 +116,6 @@ export type AiPerformanceResponse =
   | { kind: "rows"; rows: AiPerformanceStatDto[] }
   | { kind: "summary"; summary: AiPerformanceDto };
 
-export interface RecordAiPerformanceDto {
-  cameraId: string;
-  modelVersionId?: string;
-  statDate?: string;
-  fps: number;
-  latencyMs: number;
-  p95LatencyMs?: number;
-  e2eAlertLatencyMs?: number;
-  frameCount?: number;
-}
-
 export interface AiPerformanceFilter {
   modelId?: string;
   versionId?: string;

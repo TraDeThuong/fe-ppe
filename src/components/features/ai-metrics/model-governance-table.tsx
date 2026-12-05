@@ -174,34 +174,6 @@ export function ModelGovernanceTable({
             }
           },
           {
-            id: "metrics",
-            header: t("aiMetrics.governance.map"),
-            accessorFn: (v) => v.metrics?.mAP50,
-            enableSorting: true,
-            cell: ({ row }) => {
-              const v = row.original;
-              const map50 =
-                typeof v.metrics?.mAP50 === "number"
-                  ? `${(v.metrics.mAP50 * 100).toFixed(1)}%`
-                  : "--";
-              return <div className={"font-bold text-primary"}>{map50}</div>;
-            }
-          },
-          {
-            id: "latency",
-            header: t("aiMetrics.governance.latency"),
-            accessorFn: (v) => v.metrics?.latencyMs,
-            enableSorting: true,
-            cell: ({ row }) => {
-              const v = row.original;
-              const latency =
-                typeof v.metrics?.latencyMs === "number"
-                  ? `${v.metrics.latencyMs.toFixed(1)} ms`
-                  : "--";
-              return <div className={"font-medium text-foreground"}>{latency}</div>;
-            }
-          },
-          {
             id: "createdAt",
             header: t("aiMetrics.governance.createdAt"),
             accessorFn: (v) => v.createdAt,
