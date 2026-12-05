@@ -227,3 +227,29 @@ test("the Sandbox proxy keeps forwarding the user JWT when no Sandbox token is c
   const request = new NextRequest(url, { headers: { authorization: "Bearer user-jwt" } });
   assert.equal((await GET(request, context)).status, 200);
 });
+
+test("the Sandbox token is ignored when AI_SANDBOX_URL is not set explicitly (#85)", async (t) => {
+  const savedUrl = process.env.AI_SANDBOX_URL;
+  const savedToken = process.env.AI_SANDBOX_AUTH_TOKEN;
+  const savedMode = process.env.NODE_ENV;
+  delete process.env.AI_SANDBOX_URL;
+  process.env.AI_SANDBOX_AUTH_TOKEN = "sandbox-secret";
+  Object.assign(process.env, { NODE_ENV: "development" });
+  t.after(() => {
+    if (savedUrl !== undefined) process.env.AI_SANDBOX_URL = savedUrl;
+    if (savedToken === undefined) delete process.env.AI_SANDBOX_AUTH_TOKEN;
+    else process.env.AI_SANDBOX_AUTH_TOKEN = savedToken;
+    if (savedMode === undefined) Reflect.deleteProperty(process.env, "NODE_ENV");
+    else Object.assign(process.env, { NODE_ENV: savedMode });
+  });
+
+  stubSandboxAuth(t, { role: "ADMIN", permissions: [] }, async (_target, init) => {
+    const headers = new Headers(init.headers);
+    assert.equal(headers.get("x-test-ui-token"), null);
+    assert.equal(headers.get("authorization"), "Bearer user-jwt");
+    return new Response("data");
+  });
+
+  const request = new NextRequest(url, { headers: { authorization: "Bearer user-jwt" } });
+  assert.equal((await GET(request, context)).status, 200);
+});

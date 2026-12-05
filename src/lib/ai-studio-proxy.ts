@@ -47,7 +47,11 @@ export async function proxyStudioResource(
     // test-ui/server.py (TEST_UI_ENFORCE_AUTH=true) so khớp TEST_UI_AUTH_TOKEN với `Authorization: Bearer`
     // TRƯỚC, rồi mới tới `x-test-ui-token`. Khi đã cấu hình token Sandbox thì gửi token đó và KHÔNG
     // chuyển tiếp JWT người dùng (Sandbox không dùng JWT; quyền đã kiểm ở guardApiRequest phía trên).
-    const sandboxToken = process.env.AI_SANDBOX_AUTH_TOKEN?.trim();
+    // Chỉ dùng khi AI_SANDBOX_URL được đặt tường minh: upstream khi đó chắc chắn là test-ui, không phải
+    // AI Engine (AI Engine cần JWT người dùng, gửi token Sandbox thay JWT sẽ bị 401).
+    const sandboxToken = configuredUrl?.trim()
+      ? process.env.AI_SANDBOX_AUTH_TOKEN?.trim()
+      : undefined;
     if (sandboxToken) {
       headers.set("x-test-ui-token", sandboxToken);
     } else if (accessToken) {
