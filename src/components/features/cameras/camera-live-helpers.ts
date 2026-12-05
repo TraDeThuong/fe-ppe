@@ -474,10 +474,17 @@ function clampCooldownSec(value: number, fallback: number): number {
  * Computes an adaptive `{ target_fps, ai_fps }` pair based on the backend's real-time
  * `inference_latency_ms` so `origin/develop`'s reader loop never races 10-20 frames ahead
  * of the background AI worker (preventing bounding box lag on moving workers).
+ *
+ * Bỏ qua phiên `managed` (camera 24/7 do live_sync của AI quản lý): live_sync đặt lại
+ * 25/10 FPS mỗi 15s, nếu FE hạ xuống thì hai bên giành nhau. Với nguồn video file, AI tính
+ * giờ bằng `số_frame / target_fps` nên mỗi lần đổi FPS giờ bị nhảy, video bị đọc chậm lại,
+ * và tracker giữ ID lâu hơn khoảng ân hạn của bộ chống trùng, làm cooldown/sustain sai lệch.
  */
 export function computeSyncedLiveFps(
   metrics?: LiveMetrics | null,
+  options?: { managed?: boolean },
 ): { target_fps: number; ai_fps: number } | null {
+  if (options?.managed) return null;
   const inferMs = metrics?.inference_latency_ms;
   if (typeof inferMs !== "number" || !Number.isFinite(inferMs) || inferMs <= 55) {
     return null;
