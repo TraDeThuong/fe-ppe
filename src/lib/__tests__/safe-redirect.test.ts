@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import {
   consumePendingNext,
+  consumeSkipNextOnce,
+  markSkipNextOnce,
   resolvePostLoginRedirect,
   sanitizeNextPath,
   savePendingNext,
@@ -67,6 +69,14 @@ describe("resolvePostLoginRedirect (#81 MF-4: PublicGuard cùng đích với for
     savePendingNext("/reports");
     assert.equal(resolvePostLoginRedirect(), "/reports");
     assert.equal(consumePendingNext(), "/reports");
+  });
+
+  it("cờ skipNextOnce chỉ có hiệu lực đúng 1 lần (#81 SF-8)", () => {
+    setup("");
+    assert.equal(consumeSkipNextOnce(), false);
+    markSkipNextOnce();
+    assert.equal(consumeSkipNextOnce(), true);
+    assert.equal(consumeSkipNextOnce(), false);
   });
 
   it("không có gì → về trang gốc; next độc hại bị chặn", () => {

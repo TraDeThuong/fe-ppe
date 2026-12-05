@@ -81,6 +81,32 @@ export function resolvePostLoginRedirect(): string {
   return peekPendingNext();
 }
 
+const SKIP_NEXT_ONCE_STORAGE_KEY = "ppe.auth.skipNextOnce";
+
+/**
+ * Đánh dấu lần đăng xuất CHỦ ĐỘNG kế tiếp (vd đổi mật khẩu xong BE revoke mọi
+ * phiên) không gắn `?next=` trang hiện tại khi guard đẩy về /login — tránh
+ * đăng nhập lại bị đưa về /change-password hoặc /settings/security.
+ */
+export function markSkipNextOnce(): void {
+  try {
+    sessionStorage.setItem(SKIP_NEXT_ONCE_STORAGE_KEY, "1");
+  } catch {
+    // bỏ qua
+  }
+}
+
+/** Đọc & xóa cờ markSkipNextOnce (true = guard redirect /login không kèm next) */
+export function consumeSkipNextOnce(): boolean {
+  try {
+    const flagged = sessionStorage.getItem(SKIP_NEXT_ONCE_STORAGE_KEY) === "1";
+    sessionStorage.removeItem(SKIP_NEXT_ONCE_STORAGE_KEY);
+    return flagged;
+  } catch {
+    return false;
+  }
+}
+
 export function clearPendingNext(): void {
   try {
     sessionStorage.removeItem(PENDING_NEXT_STORAGE_KEY);
