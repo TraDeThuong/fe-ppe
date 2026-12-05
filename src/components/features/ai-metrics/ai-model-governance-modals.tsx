@@ -365,7 +365,7 @@ export function CreateModelVersionModal({
 
   const [modelId, setModelId] = useState(defaultModelId || models[0]?.id || "");
   const [version, setVersion] = useState("1.0.0");
-  const [modelPath, setModelPath] = useState("models/best.pt");
+  const [modelPath, setModelPath] = useState("models/yolo11s_joint_phase3.pt");
   const [framework, setFramework] = useState("PyTorch");
   const [inputSize, setInputSize] = useState("640x640");
   const [formError, setFormError] = useState<string | null>(null);
@@ -385,7 +385,7 @@ export function CreateModelVersionModal({
       const targetModel = models.find((m) => m.id === initialModelId);
       setModelId(initialModelId);
       setVersion(suggestNextVersion(targetModel));
-      setModelPath("models/best.pt");
+      setModelPath("models/yolo11s_joint_phase3.pt");
       setFramework("PyTorch");
       setInputSize("640x640");
       setFormError(null);

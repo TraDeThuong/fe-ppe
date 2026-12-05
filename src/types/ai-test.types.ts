@@ -339,7 +339,7 @@ export interface LiveSyncStatus {
   dynamic_max_sessions: number | null;
   max_sessions: number;
   dispatch_enabled: boolean;
-  /** Weights AI đang dùng cho phiên auto-sync (vd `/app/models/best.pt`). */
+  /** Weights AI đang dùng cho phiên auto-sync (vd `/app/models/yolo11s_joint_phase3.pt`). */
   active_model_path?: string | null;
   active_model_sync_status?: string | null;
 }
