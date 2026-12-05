@@ -89,6 +89,7 @@ const originalMethods = {
   listLiveSessions: aiSandboxService.listLiveSessions,
   getLiveStats: aiSandboxService.getLiveStats,
   startLiveStream: aiSandboxService.startLiveStream,
+  updateLiveConfig: aiSandboxService.updateLiveConfig,
   stopLiveStream: aiSandboxService.stopLiveStream,
 };
 
@@ -98,6 +99,7 @@ afterEach(() => {
   aiSandboxService.listLiveSessions = originalMethods.listLiveSessions;
   aiSandboxService.getLiveStats = originalMethods.getLiveStats;
   aiSandboxService.startLiveStream = originalMethods.startLiveStream;
+  aiSandboxService.updateLiveConfig = originalMethods.updateLiveConfig;
   aiSandboxService.stopLiveStream = originalMethods.stopLiveStream;
 });
 
@@ -499,6 +501,258 @@ describe("M3 AI Test Sandbox Controls & Race Guards", () => {
         await new Promise((r) => setTimeout(r, 30));
       });
       assert.ok(statsCalls >= 1);
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      env.cleanup();
+    }
+  });
+
+  it("edits Ngưỡng tin cậy AI & Cooldown lặp (s), sends them in startLiveStream & updateLiveConfig, and renders stats.active_config", async () => {
+    const env = await setupDom();
+    const container = env.dom.window.document.getElementById("root")!;
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: 0 } },
+    });
+    const root = env.createRoot(container);
+
+    const startPayloads: unknown[] = [];
+    const patchPayloads: Array<{ cameraId: string; payload: unknown }> = [];
+
+    aiSandboxService.listLiveVideos = async () => [{ filename: "demo.mp4", size_mb: 3.1 }];
+    aiSandboxService.listLiveSessions = async () => [];
+    aiSandboxService.startLiveStream = async (payload) => {
+      startPayloads.push(payload);
+      return {
+        camera_id: payload.camera_id,
+        status: "running",
+        dispatch_enabled: false,
+      };
+    };
+    aiSandboxService.updateLiveConfig = async (cameraId, payload) => {
+      patchPayloads.push({ cameraId, payload });
+      return { status: "updated", camera_id: cameraId };
+    };
+    aiSandboxService.getLiveStats = async (camId) => ({
+      camera_id: camId,
+      status: "running",
+      dispatch_enabled: false,
+      metrics: { fps: 25, ai_fps_actual: 15, inference_latency_ms: 12 },
+      active_config: {
+        confidence_threshold: 0.65,
+        confirmation_duration_s: 2,
+        confirmation_duration_vest_s: 4,
+        cooldown_s: 15,
+      },
+    });
+
+    try {
+      await act(async () => {
+        root.render(
+          <QueryClientProvider client={queryClient}>
+            <AuthContext.Provider value={createAuthValue([])}>
+              <LocaleProvider>
+                <LiveStreamPanel
+                  models={MOCK_MODELS}
+                  activeCameraId={null}
+                  onActiveCameraChange={() => {}}
+                  onLiveEvidencesChange={() => {}}
+                  onInspectEvidence={() => {}}
+                  onOpenGallery={() => {}}
+                />
+              </LocaleProvider>
+            </AuthContext.Provider>
+          </QueryClientProvider>,
+        );
+      });
+
+      const toggleBtn = container.querySelector('button[aria-expanded="false"]') as HTMLButtonElement;
+      await act(async () => {
+        toggleBtn.click();
+      });
+
+      const confInput = container.querySelector('input[aria-label="Ngưỡng tin cậy AI"]') as HTMLInputElement;
+      const cooldownInput = container.querySelector('input[aria-label="Cooldown lặp (s)"]') as HTMLInputElement;
+      assert.ok(confInput);
+      assert.ok(cooldownInput);
+      assert.equal(confInput.value, "0.8");
+      assert.equal(cooldownInput.value, "30");
+
+      await act(async () => {
+        setNativeInputValue(confInput, "0.65");
+        setNativeInputValue(cooldownInput, "15");
+      });
+      await act(async () => {
+        confInput.dispatchEvent(new window.FocusEvent("focusout", { bubbles: true }));
+        cooldownInput.dispatchEvent(new window.FocusEvent("focusout", { bubbles: true }));
+      });
+      assert.equal(confInput.value, "0.65");
+      assert.equal(cooldownInput.value, "15");
+      assert.ok((container.textContent ?? "").includes("Conf 0.65 • Cooldown 15s"));
+
+      const startBtn = Array.from(container.querySelectorAll("button")).find((b) =>
+        b.textContent?.includes("Bắt đầu Stream"),
+      ) as HTMLButtonElement;
+      await act(async () => {
+        startBtn.click();
+      });
+
+      assert.equal(startPayloads.length, 1);
+      const startedPayload = startPayloads[0] as Record<string, unknown>;
+      assert.equal(startedPayload.confidence_threshold, 0.65);
+      assert.equal(startedPayload.cooldown_s, 15);
+
+      // Re-render with activeCameraId="CAM-01" to verify hot-config & active_config badge
+      await act(async () => {
+        root.render(
+          <QueryClientProvider client={queryClient}>
+            <AuthContext.Provider value={createAuthValue([])}>
+              <LocaleProvider>
+                <LiveStreamPanel
+                  models={MOCK_MODELS}
+                  activeCameraId="CAM-01"
+                  onActiveCameraChange={() => {}}
+                  onLiveEvidencesChange={() => {}}
+                  onInspectEvidence={() => {}}
+                  onOpenGallery={() => {}}
+                />
+              </LocaleProvider>
+            </AuthContext.Provider>
+          </QueryClientProvider>,
+        );
+      });
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 40));
+      });
+      assert.ok((container.textContent ?? "").includes("AI: 0.65 / 2s·4s / 15s"));
+
+      await act(async () => {
+        setNativeInputValue(confInput, "0.9");
+        setNativeInputValue(cooldownInput, "45");
+      });
+      await act(async () => {
+        confInput.dispatchEvent(new window.FocusEvent("focusout", { bubbles: true }));
+        cooldownInput.dispatchEvent(new window.FocusEvent("focusout", { bubbles: true }));
+      });
+
+      const hotBtn = Array.from(container.querySelectorAll("button")).find((b) =>
+        b.textContent?.includes("Áp dụng Hot Config"),
+      ) as HTMLButtonElement;
+      assert.ok(hotBtn);
+      assert.equal(hotBtn.disabled, false);
+
+      await act(async () => {
+        hotBtn.click();
+      });
+
+      assert.equal(patchPayloads.length, 1);
+      assert.equal(patchPayloads[0].cameraId, "CAM-01");
+      const patched = patchPayloads[0].payload as Record<string, unknown>;
+      assert.equal(patched.confidence_threshold, 0.9);
+      assert.equal(patched.cooldown_s, 45);
+      // Optimistically reflects hot-updated config in the AI: badge immediately
+      assert.ok((container.textContent ?? "").includes("AI: 0.90 / 2s·4s / 45s"));
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      env.cleanup();
+    }
+  });
+
+  it("syncs Ngưỡng tin cậy AI & Cooldown lặp (s) inputs when switching to another running session chip", async () => {
+    const env = await setupDom();
+    const container = env.dom.window.document.getElementById("root")!;
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: 0 } },
+    });
+    const root = env.createRoot(container);
+
+    aiSandboxService.listLiveVideos = async () => [{ filename: "demo.mp4", size_mb: 3.1 }];
+    aiSandboxService.listLiveSessions = async () => [
+      { camera_id: "CAM-01", status: "running", dispatch_enabled: false },
+      { camera_id: "CAM-02", status: "running", dispatch_enabled: false },
+    ];
+    aiSandboxService.getLiveStats = async (camId) => ({
+      camera_id: camId,
+      status: "running",
+      dispatch_enabled: false,
+      metrics: { fps: 25, ai_fps_actual: 15, inference_latency_ms: 12 },
+      active_config:
+        camId === "CAM-02"
+          ? {
+              target_fps: 30,
+              ai_fps: 12,
+              confidence_threshold: 0.55,
+              confirmation_duration_s: 3.5,
+              confirmation_duration_vest_s: 5,
+              cooldown_s: 120,
+              enable_no_helmet: true,
+              enable_no_vest: false,
+              enable_restricted_area: true,
+              enable_scene_cut: false,
+            }
+          : {
+              confidence_threshold: 0.8,
+              confirmation_duration_s: 2,
+              confirmation_duration_vest_s: 4,
+              cooldown_s: 30,
+            },
+    });
+
+    function Harness() {
+      const [activeCam, setActiveCam] = React.useState<string | null>("CAM-01");
+      return (
+        <QueryClientProvider client={queryClient}>
+          <AuthContext.Provider value={createAuthValue([])}>
+            <LocaleProvider>
+              <LiveStreamPanel
+                models={MOCK_MODELS}
+                activeCameraId={activeCam}
+                onActiveCameraChange={setActiveCam}
+                onLiveEvidencesChange={() => {}}
+                onInspectEvidence={() => {}}
+                onOpenGallery={() => {}}
+              />
+            </LocaleProvider>
+          </AuthContext.Provider>
+        </QueryClientProvider>
+      );
+    }
+
+    try {
+      await act(async () => {
+        root.render(<Harness />);
+      });
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 30));
+      });
+
+      const toggleBtn = container.querySelector('button[aria-expanded="false"]') as HTMLButtonElement;
+      await act(async () => {
+        toggleBtn.click();
+      });
+
+      const cam2Chip = Array.from(container.querySelectorAll("button")).find((b) =>
+        b.textContent?.includes("CAM-02"),
+      ) as HTMLButtonElement;
+      assert.ok(cam2Chip);
+
+      await act(async () => {
+        cam2Chip.click();
+      });
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 40));
+      });
+
+      const confInput = container.querySelector('input[aria-label="Ngưỡng tin cậy AI"]') as HTMLInputElement;
+      const cooldownInput = container.querySelector('input[aria-label="Cooldown lặp (s)"]') as HTMLInputElement;
+      const helmetInput = container.querySelector('input[aria-label="Sustain Mũ (s)"]') as HTMLInputElement;
+      assert.equal(confInput.value, "0.55");
+      assert.equal(cooldownInput.value, "120");
+      assert.equal(helmetInput.value, "3.5");
+      assert.ok((container.textContent ?? "").includes("AI: 0.55 / 3.5s·5s / 120s"));
     } finally {
       await act(async () => {
         root.unmount();

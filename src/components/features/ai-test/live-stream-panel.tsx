@@ -54,6 +54,7 @@ interface SustainDecimalInputProps {
   min: number;
   max: number;
   step?: number;
+  decimals?: number;
   fallback: number;
   disabled?: boolean;
   onChange: (value: number) => void;
@@ -65,6 +66,7 @@ function SustainDecimalInput({
   min,
   max,
   step = 0.5,
+  decimals = 1,
   fallback,
   disabled,
   onChange,
@@ -80,7 +82,7 @@ function SustainDecimalInput({
   }, [value]);
 
   const clampValue = (num: number) =>
-    Math.min(max, Math.max(min, Number(num.toFixed(1))));
+    Math.min(max, Math.max(min, Number(num.toFixed(decimals))));
 
   return (
     <Input
@@ -107,7 +109,7 @@ function SustainDecimalInput({
         }
         const parsed = Number(normalized);
         if (Number.isFinite(parsed) && parsed >= min && parsed <= max) {
-          onChange(Number(parsed.toFixed(1)));
+          onChange(Number(parsed.toFixed(decimals)));
         }
       }}
       onBlur={() => {
@@ -176,6 +178,8 @@ export function LiveStreamPanel({
   const [aiFps, setAiFps] = useState<number>(15);
   const [confirmHelmetSec, setConfirmHelmetSec] = useState<number>(2.0);
   const [confirmVestSec, setConfirmVestSec] = useState<number>(4.0);
+  const [confidenceThreshold, setConfidenceThreshold] = useState<number>(0.8);
+  const [cooldownSec, setCooldownSec] = useState<number>(30);
 
   const [enableNoHelmet, setEnableNoHelmet] = useState<boolean>(true);
   const [enableNoVest, setEnableNoVest] = useState<boolean>(true);
@@ -194,6 +198,7 @@ export function LiveStreamPanel({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const pollSeqRef = useRef<number>(0);
   const isStoppingRef = useRef<boolean>(false);
+  const pendingSessionSyncRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (models.length === 0) return;
@@ -218,6 +223,7 @@ export function LiveStreamPanel({
       setSessions(sessList);
       if (!activeCameraId && sessList.length > 0) {
         const running = sessList.find((s) => s.status === "running") ?? sessList[0];
+        pendingSessionSyncRef.current = running.camera_id;
         onActiveCameraChange(running.camera_id);
         setCameraId(running.camera_id);
         if (running.source) {
@@ -279,6 +285,32 @@ export function LiveStreamPanel({
         const data = await aiSandboxService.getLiveStats(activeCameraId);
         if (cancelled || isStoppingRef.current || reqSeq !== pollSeqRef.current) return;
         setStats(data);
+        if (data.active_config && pendingSessionSyncRef.current === activeCameraId) {
+          pendingSessionSyncRef.current = null;
+          const ac = data.active_config;
+          if (typeof ac.target_fps === "number" && Number.isFinite(ac.target_fps)) {
+            setTargetFps(ac.target_fps);
+          }
+          if (typeof ac.ai_fps === "number" && Number.isFinite(ac.ai_fps)) {
+            setAiFps(ac.ai_fps);
+          }
+          if (typeof ac.confirmation_duration_s === "number" && Number.isFinite(ac.confirmation_duration_s)) {
+            setConfirmHelmetSec(Math.min(MAX_LIVE_CONFIRM_SEC, Math.max(0.5, ac.confirmation_duration_s)));
+          }
+          if (typeof ac.confirmation_duration_vest_s === "number" && Number.isFinite(ac.confirmation_duration_vest_s)) {
+            setConfirmVestSec(Math.min(MAX_LIVE_CONFIRM_SEC, Math.max(0.5, ac.confirmation_duration_vest_s)));
+          }
+          if (typeof ac.confidence_threshold === "number" && Number.isFinite(ac.confidence_threshold)) {
+            setConfidenceThreshold(Math.min(1.0, Math.max(0.05, Number(ac.confidence_threshold.toFixed(2)))));
+          }
+          if (typeof ac.cooldown_s === "number" && Number.isFinite(ac.cooldown_s)) {
+            setCooldownSec(Math.min(3600, Math.max(1, Math.round(ac.cooldown_s))));
+          }
+          if (typeof ac.enable_no_helmet === "boolean") setEnableNoHelmet(ac.enable_no_helmet);
+          if (typeof ac.enable_no_vest === "boolean") setEnableNoVest(ac.enable_no_vest);
+          if (typeof ac.enable_restricted_area === "boolean") setEnableRestrictedArea(ac.enable_restricted_area);
+          if (typeof ac.enable_scene_cut === "boolean") setEnableSceneCut(ac.enable_scene_cut);
+        }
         onLiveEvidencesChange(normalizeLiveEvidences(activeCameraId, data).map(routeSandboxEvidence));
       } catch (err) {
         if (
@@ -345,6 +377,7 @@ export function LiveStreamPanel({
 
     isStoppingRef.current = false;
     setIsStopping(false);
+    pendingSessionSyncRef.current = null;
     pollSeqRef.current += 1;
     setIsStarting(true);
     try {
@@ -356,6 +389,8 @@ export function LiveStreamPanel({
         ai_fps: aiFps,
         confirmation_duration_s: Math.min(MAX_LIVE_CONFIRM_SEC, Math.max(0.5, confirmHelmetSec)),
         confirmation_duration_vest_s: Math.min(MAX_LIVE_CONFIRM_SEC, Math.max(0.5, confirmVestSec)),
+        confidence_threshold: Math.min(1.0, Math.max(0.05, Number(confidenceThreshold.toFixed(2)))),
+        cooldown_s: Math.min(3600, Math.max(1, Math.round(cooldownSec))),
         enable_no_helmet: enableNoHelmet,
         enable_no_vest: enableNoVest,
         enable_restricted_area: enableRestrictedArea,
@@ -386,17 +421,32 @@ export function LiveStreamPanel({
     const targetId = activeCameraId || cameraId.trim();
     if (!targetId) return;
     setIsApplyingConfig(true);
+    const payload = {
+      target_fps: targetFps,
+      ai_fps: aiFps,
+      confirmation_duration_s: Math.min(MAX_LIVE_CONFIRM_SEC, Math.max(0.5, confirmHelmetSec)),
+      confirmation_duration_vest_s: Math.min(MAX_LIVE_CONFIRM_SEC, Math.max(0.5, confirmVestSec)),
+      confidence_threshold: Math.min(1.0, Math.max(0.05, Number(confidenceThreshold.toFixed(2)))),
+      cooldown_s: Math.min(3600, Math.max(1, Math.round(cooldownSec))),
+      enable_no_helmet: enableNoHelmet,
+      enable_no_vest: enableNoVest,
+      enable_restricted_area: enableRestrictedArea,
+      enable_scene_cut: enableSceneCut,
+    };
     try {
-      await aiSandboxService.updateLiveConfig(targetId, {
-        target_fps: targetFps,
-        ai_fps: aiFps,
-        confirmation_duration_s: Math.min(MAX_LIVE_CONFIRM_SEC, Math.max(0.5, confirmHelmetSec)),
-        confirmation_duration_vest_s: Math.min(MAX_LIVE_CONFIRM_SEC, Math.max(0.5, confirmVestSec)),
-        enable_no_helmet: enableNoHelmet,
-        enable_no_vest: enableNoVest,
-        enable_restricted_area: enableRestrictedArea,
-        enable_scene_cut: enableSceneCut,
-      });
+      await aiSandboxService.updateLiveConfig(targetId, payload);
+      pendingSessionSyncRef.current = null;
+      setStats((prev) =>
+        prev && prev.camera_id === targetId
+          ? {
+              ...prev,
+              active_config: {
+                ...prev.active_config,
+                ...payload,
+              },
+            }
+          : prev,
+      );
       toast.success(t("aiTest.live.toasts.hotConfigApplied", { cameraId: targetId }));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t("aiTest.live.toasts.hotConfigFailed"));
@@ -659,8 +709,29 @@ export function LiveStreamPanel({
                     {targetFps}/{aiFps} FPS • {confirmHelmetSec}s/{confirmVestSec}s
                   </span>
                   <span className="rounded-lg bg-primary/10 px-2 py-0.5 font-mono font-semibold text-primary">
+                    Conf {confidenceThreshold.toFixed(2)} • Cooldown {cooldownSec}s
+                  </span>
+                  <span className="rounded-lg bg-primary/10 px-2 py-0.5 font-mono font-semibold text-primary">
                     {t("aiTest.live.rulesSummary", { count: enabledRulesCount })}
                   </span>
+                  {stats?.active_config && isRunning && (
+                    <span
+                      title={
+                        isVietnamese
+                          ? "Thông số thực tế đang chạy trong AI Engine"
+                          : "Live parameters currently active inside AI Engine"
+                      }
+                      className="rounded-lg bg-emerald-500/12 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-600 dark:text-emerald-400"
+                    >
+                      AI:{" "}
+                      {Number(
+                        stats.active_config.confidence_threshold ?? confidenceThreshold,
+                      ).toFixed(2)}{" "}
+                      / {stats.active_config.confirmation_duration_s ?? confirmHelmetSec}s·
+                      {stats.active_config.confirmation_duration_vest_s ?? confirmVestSec}s /{" "}
+                      {stats.active_config.cooldown_s ?? cooldownSec}s
+                    </span>
+                  )}
                 </div>
               </div>
             </button>
@@ -891,7 +962,7 @@ export function LiveStreamPanel({
                   </span>
                 </div>
 
-                {/* Hàng 1: 2 ô Sustain Timer cân đối */}
+                {/* Hàng 1: 2 ô Sustain Timer + Ngưỡng tin cậy AI & Cooldown lặp */}
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {[
                     {
@@ -947,6 +1018,58 @@ export function LiveStreamPanel({
                       />
                     </div>
                   ))}
+
+                  {/* Ngưỡng tin cậy AI */}
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary/[0.05] px-3.5 py-2.5 shadow-[3px_3px_6px_rgba(0,0,0,0.06),-3px_-3px_6px_rgba(255,255,255,0.65)] dark:shadow-[3px_3px_6px_rgba(0,0,0,0.35)]">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="size-2 shrink-0 rounded-full bg-primary" />
+                        <span className="text-xs font-bold text-foreground">
+                          {t("aiTest.live.confidenceLabel")}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 pl-3.5 font-mono text-[10px] text-muted-foreground">
+                        {t("aiTest.live.confidenceHint")} · 0.05–1.00
+                      </p>
+                    </div>
+
+                    <SustainDecimalInput
+                      min={0.05}
+                      max={1.0}
+                      step={0.05}
+                      decimals={2}
+                      value={confidenceThreshold}
+                      fallback={0.8}
+                      ariaLabel={t("aiTest.live.confidenceLabel")}
+                      onChange={setConfidenceThreshold}
+                    />
+                  </div>
+
+                  {/* Cooldown chống lặp */}
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary/[0.05] px-3.5 py-2.5 shadow-[3px_3px_6px_rgba(0,0,0,0.06),-3px_-3px_6px_rgba(255,255,255,0.65)] dark:shadow-[3px_3px_6px_rgba(0,0,0,0.35)]">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="size-2 shrink-0 rounded-full bg-primary" />
+                        <span className="text-xs font-bold text-foreground">
+                          {t("aiTest.live.cooldownLabel")}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 pl-3.5 font-mono text-[10px] text-muted-foreground">
+                        {t("aiTest.live.cooldownHint")} · 1–3600s
+                      </p>
+                    </div>
+
+                    <SustainDecimalInput
+                      min={1}
+                      max={3600}
+                      step={5}
+                      decimals={0}
+                      value={cooldownSec}
+                      fallback={30}
+                      ariaLabel={t("aiTest.live.cooldownLabel")}
+                      onChange={setCooldownSec}
+                    />
+                  </div>
                 </div>
 
                 {/* Hàng 2: 4 Công tắc nhận diện đều nhau (chỉ dùng Primary & Accent) */}
@@ -1068,6 +1191,7 @@ export function LiveStreamPanel({
                             onClick={() => {
                               isStoppingRef.current = false;
                               setIsStopping(false);
+                              pendingSessionSyncRef.current = sess.camera_id;
                               pollSeqRef.current += 1;
                               onActiveCameraChange(sess.camera_id);
                               setCameraId(sess.camera_id);
