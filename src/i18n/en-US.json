@@ -224,6 +224,8 @@
   "security.sessions.revokeAllOthers": "Revoke all other devices",
   "security.sessions.empty": "No active sessions.",
   "security.sessions.loading": "Loading sessions…",
+  "security.sessions.loadError": "Couldn't load your sessions.",
+  "security.sessions.retry": "Try again",
   "security.sessions.pagination.label": "Sign-in sessions pagination",
   "security.sessions.pagination.showing": "Showing {from}–{to} of {total} sessions",
   "security.sessions.pagination.page": "Page {page} of {total}",

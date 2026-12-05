@@ -224,6 +224,8 @@
   "security.sessions.revokeAllOthers": "Thu hồi tất cả thiết bị khác",
   "security.sessions.empty": "Không có phiên đăng nhập nào.",
   "security.sessions.loading": "Đang tải danh sách phiên…",
+  "security.sessions.loadError": "Không tải được danh sách phiên đăng nhập.",
+  "security.sessions.retry": "Thử lại",
   "security.sessions.pagination.label": "Phân trang phiên đăng nhập",
   "security.sessions.pagination.showing": "Hiển thị {from}–{to} trong tổng số {total} phiên",
   "security.sessions.pagination.page": "Trang {page} / {total}",
