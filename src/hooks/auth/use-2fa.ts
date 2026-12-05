@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useContext } from "react";
 import { AuthContext } from "@/contexts/AuthContext";
 import { pickLocaleText } from "@/lib/i18n-runtime";
+import { TEMP_TOKEN_STORAGE_KEY } from "@/lib/oauth";
 import { setLoginPersistence } from "@/lib/session-manager";
 import { toast } from "@/lib/toast";
 import { tokenStore } from "@/lib/token";
@@ -122,6 +123,9 @@ export function useVerify2FA(
       if (typeof window !== "undefined") {
         sessionStorage.removeItem("ppe_pending_remember_me");
         sessionStorage.removeItem("ppe_pending_email");
+        // Dọn tempToken ngay tại hook (trước setUser): PublicGuard có thể rời /2fa
+        // trước khi onSuccess của form chạy
+        sessionStorage.removeItem(TEMP_TOKEN_STORAGE_KEY);
       }
 
       tokenStore.setTokens(data.accessToken, data.refreshToken);
@@ -143,7 +147,9 @@ export function useVerify2FA(
         } as MeDto);
       }
 
-      await queryClient.invalidateQueries({ queryKey: authKeys.config() });
+      // Không await: setUser() đã bật authenticated, chờ refetch config chỉ làm
+      // trễ onSuccess (redirect theo next) so với PublicGuard
+      void queryClient.invalidateQueries({ queryKey: authKeys.config() });
       toast.success(
         pickLocaleText(
           "Xác thực hai yếu tố thành công!",

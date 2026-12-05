@@ -5,6 +5,7 @@ import { useContext } from "react";
 import { AuthContext } from "@/contexts/AuthContext";
 import { eventBus } from "@/lib/event-bus";
 import { pickLocaleText } from "@/lib/i18n-runtime";
+import { markSkipNextOnce } from "@/lib/safe-redirect";
 import { clearLoginPersistence } from "@/lib/session-manager";
 import { toast } from "@/lib/toast";
 import { tokenStore } from "@/lib/token";
@@ -108,6 +109,9 @@ export function useChangePassword(
     mutationFn: (payload: ChangePasswordPayload) => authService.changePassword(payload),
     onSuccess: async (...args) => {
       const [data] = args;
+      // Đặt cờ TRƯỚC setUser(null): guard (auth) layout sẽ đẩy về /login trơn
+      // thay vì /login?next=%2Fchange-password, khớp router.replace của form
+      markSkipNextOnce();
       tokenStore.clear();
       queryClient.clear();
       clearLoginPersistence();
