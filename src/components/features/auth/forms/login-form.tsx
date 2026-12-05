@@ -26,6 +26,7 @@ import {
 import { useMaintenanceStatus } from "@/hooks/maintenance";
 import { ApiError } from "@/lib/axios";
 import { normalizeEmail } from "@/lib/email";
+import { PASSWORD_MAX_LENGTH } from "@/lib/password-policy";
 import { preparePkce } from "@/lib/pkce";
 import {
   TEMP_TOKEN_STORAGE_KEY,
@@ -97,7 +98,10 @@ export function LoginForm() {
           .transform(normalizeEmail)
           .pipe(z.string().min(1, t("login.emailRequired")))
           .pipe(z.email(t("login.emailInvalid"))),
-        password: z.string().min(1, t("login.passwordRequired")),
+        password: z
+          .string()
+          .min(1, t("login.passwordRequired"))
+          .max(PASSWORD_MAX_LENGTH, t("login.passwordTooLong")),
         rememberMe: z.boolean(),
       }),
     [t],
