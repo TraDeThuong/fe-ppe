@@ -11,7 +11,6 @@ import { aiMetricsKeys } from "./ai-metrics.query-keys";
 import type {
   CreateAiModelDto,
   CreateAiModelVersionDto,
-  RecordAiPerformanceDto,
 } from "@/types";
 
 function formatVersionLabel(version: string): string {
@@ -138,32 +137,6 @@ export function useCreateAiModelVersion() {
         formatMutationError(
           err,
           pickLocaleText("Thêm phiên bản mô hình thất bại.", "Failed to create model version"),
-        ),
-      );
-    },
-  });
-}
-
-export function useRecordAiPerformance() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (dto: RecordAiPerformanceDto) =>
-      aiMetricsService.recordAiPerformance(dto),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: aiMetricsKeys.all });
-      toast.success(
-        pickLocaleText(
-          "Đã ghi nhận telemetry hiệu năng AI vào Reporting DB.",
-          "Recorded AI performance telemetry.",
-        ),
-      );
-    },
-    onError: (err: unknown) => {
-      toast.error(
-        formatMutationError(
-          err,
-          pickLocaleText("Ghi nhận telemetry hiệu năng AI thất bại.", "Failed to record AI telemetry"),
         ),
       );
     },

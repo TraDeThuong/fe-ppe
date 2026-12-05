@@ -26,7 +26,6 @@ import {
   DeployModelDialog,
   CreateAiModelModal,
   CreateModelVersionModal,
-  RecordAiBenchmarkModal,
   ModelDetailModal,
   AiMetricsGuideModal,
   type AiCardGuideKey,
@@ -41,7 +40,6 @@ import {
   useCreateAiModel,
   useCreateAiModelVersion,
   useDeployModelVersion,
-  useRecordAiPerformance,
   useReportSummary,
   useViolationDistribution,
 } from "@/hooks";
@@ -262,7 +260,6 @@ export default function AiMetricsContent() {
   const deployMutation = useDeployModelVersion();
   const createModelMutation = useCreateAiModel();
   const createVersionMutation = useCreateAiModelVersion();
-  const recordTelemetryMutation = useRecordAiPerformance();
 
   // Dialog State
   const [selectedCandidate, setSelectedCandidate] = useState<AiModelVersionDto | null>(null);
@@ -270,7 +267,6 @@ export default function AiMetricsContent() {
   const [isCreateModelOpen, setIsCreateModelOpen] = useState(false);
   const [isCreateVersionOpen, setIsCreateVersionOpen] = useState(false);
   const [versionModalModelId, setVersionModalModelId] = useState<string | undefined>(undefined);
-  const [isRecordTelemetryOpen, setIsRecordTelemetryOpen] = useState(false);
   const [detailModelId, setDetailModelId] = useState<string | null>(null);
   const [guideKey, setGuideKey] = useState<AiCardGuideKey | null>(null);
 
@@ -352,14 +348,6 @@ export default function AiMetricsContent() {
                 >
                   <Layers className="h-3.5 w-3.5" />
                   <span>{isVietnamese ? "Thêm Version" : "New Version"}</span>
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => setIsRecordTelemetryOpen(true)}
-                  className="gap-1.5 text-xs sm:text-sm h-8 sm:h-9"
-                >
-                  <Activity className="h-3.5 w-3.5 text-primary" />
-                  <span>{isVietnamese ? "Ghi Telemetry" : "Record Benchmark"}</span>
                 </Button>
               </>
             )}
@@ -495,7 +483,6 @@ export default function AiMetricsContent() {
               <AlertQualityCard
                 alertQuality={alertQuality}
                 violationStats={canReadReporting ? (violationDistQuery.data ?? []) : []}
-                trainingMap50={performance?.mAP50}
                 canReadReporting={canReadReporting}
                 canTestModel={canTestModel}
                 loading={
@@ -589,16 +576,6 @@ export default function AiMetricsContent() {
         onSubmit={(modelId, dto) =>
           createVersionMutation.mutateAsync({ modelId, dto })
         }
-      />
-
-      <RecordAiBenchmarkModal
-        open={canManageModels && isRecordTelemetryOpen}
-        cameras={cameras}
-        loadingCameras={canReadCameras && camerasQuery.isLoading}
-        onOpenChange={setIsRecordTelemetryOpen}
-        models={models}
-        loading={recordTelemetryMutation.isPending}
-        onSubmit={(dto) => recordTelemetryMutation.mutateAsync(dto)}
       />
 
       <ModelDetailModal

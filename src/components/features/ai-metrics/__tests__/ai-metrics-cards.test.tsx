@@ -11,13 +11,11 @@ import {
   LatencyChartCard,
 } from "../latency-chart-card";
 import { buildGuideContent } from "../ai-metrics-guide-modal";
-import { ConfusionMatrixHeatmap } from "../confusion-matrix-heatmap";
 import { ActiveModelBanner } from "../active-model-banner";
 import { ModelGovernanceTable } from "../model-governance-table";
 import { AiMetricsKpiSummary } from "../ai-metrics-kpi-summary";
 import { AlertQualityCard } from "../alert-quality-card";
 import { CameraAiHealthCard } from "../camera-ai-health-card";
-import { PerClassMetricsCard } from "../per-class-metrics-card";
 import {
   computeAlertQualitySummary,
   resolveCameraAiHealth,
@@ -142,24 +140,6 @@ describe("ai-metrics cards", () => {
     assert.ok(html.includes("390.5 ms"));
   });
 
-  it("ConfusionMatrixHeatmap highlights selectedClass when provided", () => {
-    const html = renderWithProviders(
-      React.createElement(ConfusionMatrixHeatmap, {
-        selectedClass: "HARD_HAT",
-        confusionMatrix: {
-          classes: ["PERSON", "HARD_HAT"],
-          matrix: [
-            [100, 2],
-            [3, 95],
-          ],
-        },
-      }),
-    );
-
-    assert.ok(html.includes("ring-2 ring-primary/45"));
-    assert.ok(html.includes("opacity-40"));
-  });
-
   it("ActiveModelBanner displays exact framework without forcing FP16", () => {
     const html = renderWithProviders(
       React.createElement(ActiveModelBanner, {
@@ -221,12 +201,6 @@ describe("ai-metrics cards", () => {
     const kpiHtml = renderWithProviders(
       React.createElement(AiMetricsKpiSummary),
     );
-    const perClassHtml = renderWithProviders(
-      React.createElement(PerClassMetricsCard, { metrics: [], onOpenGuide: noop }),
-    );
-    const matrixHtml = renderWithProviders(
-      React.createElement(ConfusionMatrixHeatmap, { onOpenGuide: noop }),
-    );
     const chartHtml = renderWithProviders(
       React.createElement(LatencyChartCard, { onOpenGuide: noop }),
     );
@@ -234,7 +208,7 @@ describe("ai-metrics cards", () => {
       React.createElement(ModelGovernanceTable, { models: [], onOpenGuide: noop }),
     );
 
-    for (const html of [bannerHtml, perClassHtml, matrixHtml, chartHtml, tableHtml]) {
+    for (const html of [bannerHtml, chartHtml, tableHtml]) {
       assert.ok(html.includes("Giải thích"));
     }
     assert.equal(kpiHtml.match(/aria-label="Giải thích"/g), null);

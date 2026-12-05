@@ -4,11 +4,9 @@ import type { LucideIcon } from "lucide-react";
 import {
   Activity,
   AlertTriangle,
-  BarChart3,
   Camera,
   CheckCircle2,
   Cpu,
-  Grid,
   HelpCircle,
   Layers,
   Lightbulb,
@@ -24,8 +22,6 @@ export type AiCardGuideKey =
   | "active-model"
   | "alert-quality"
   | "camera-health"
-  | "per-class"
-  | "confusion-matrix"
   | "latency-chart"
   | "governance";
 
@@ -197,84 +193,6 @@ export function buildGuideContent(
           : "Cameras marked Degraded or SLA Breach (latency ≥ 100 ms or FPS < 15) need RTSP or GPU capacity checks.",
       };
 
-    case "per-class":
-      return {
-        icon: BarChart3,
-        title: isVi
-          ? "Độ Chính xác theo Phân lớp Đối tượng"
-          : "Per-Class Accuracy Breakdown",
-        subtitle: isVi
-          ? "AI bắt đúng từng loại trang bị (Mũ, Áo, Người...) tốt ra sao?"
-          : "How well the AI detects each individual PPE category",
-        simpleSummary: isVi
-          ? "Thay vì gộp chung 1 điểm số, bảng này tách riêng từng loại (Người, Mũ bảo hộ, Không mũ, Áo phản quang, Không áo) để biết AI đang mạnh hay yếu ở món đồ nào."
-          : "Breaks accuracy down by each class (Person, Hard Hat, No Helmet, Safety Vest, No Vest) so you see exact strengths and weak spots.",
-        howToRead: [
-          {
-            term: isVi ? "Độ chuẩn (Precision) — \"Báo có đúng không?\"" : "Precision — \"Are alerts accurate?\"",
-            meaning: isVi
-              ? "Ví dụ Precision của \"Không mũ\" là 80%: trong 100 lần AI báo \"Không đội mũ\", có 80 lần đúng thật, 20 lần báo nhầm."
-              : "If \"No Helmet\" Precision is 80%, 80 out of 100 alerts are genuine violations and 20 are false alarms.",
-          },
-          {
-            term: isVi ? "Độ bao phủ (Recall) — \"Có bỏ sót không?\"" : "Recall — \"Does it catch everyone?\"",
-            meaning: isVi
-              ? "Ví dụ Recall là 85%: ngoài thực tế có 100 người không đội mũ thì AI phát hiện được 85 người, còn 15 người bị bỏ sót."
-              : "If Recall is 85%, out of 100 actual unhelmeted workers, the AI catches 85 and misses 15.",
-          },
-          {
-            term: "F1-Score & Macro F1",
-            meaning: isVi
-              ? "Điểm trung bình hài hòa giữa Precision và Recall (càng gần 100% càng tốt). Bấm vào một hàng sẽ làm nổi bật lớp đó ở Ma trận Nhầm lẫn bên cạnh!"
-              : "Harmonic balance of Precision and Recall (closer to 100% is better). Clicking a row highlights that class in the Confusion Matrix!",
-          },
-        ],
-        realExample: isVi
-          ? "Nếu \"Không mặc áo\" có F1 thấp nhất (77%), bạn biết ngay cần bổ sung thêm ảnh chụp công nhân mặc áo tối màu hoặc đứng xa camera để train lại."
-          : "If \"No Vest\" has the lowest F1 (77%), you immediately know to collect more training samples for that specific case.",
-        watchOut: isVi
-          ? "Các lớp Vi phạm (Không mũ, Không áo) cần ưu tiên Recall cao để không bỏ sót tai nạn tiềm ẩn."
-          : "Violation classes (No Helmet, No Vest) need high Recall so unsafe workers are never missed.",
-      };
-
-    case "confusion-matrix":
-      return {
-        icon: Grid,
-        title: isVi ? "Ma trận Nhầm lẫn (Confusion Matrix)" : "Confusion Matrix Heatmap",
-        subtitle: isVi
-          ? "Xem AI có hay nhận nhầm món đồ này sang món đồ khác không"
-          : "See which classes the AI confuses with one another",
-        simpleSummary: isVi
-          ? "Bảng đối chiếu giữa \"Sự thật ngoài công trường\" (hàng ngang) và \"AI đoán là gì\" (cột dọc). Đường chéo màu xanh là đoán ĐÚNG; các ô màu cam lệch đường chéo là đoán NHẦM."
-          : "Compares Ground Truth (rows) vs. AI Predictions (columns). Blue diagonal cells are correct; off-diagonal orange cells show mix-ups.",
-        howToRead: [
-          {
-            term: isVi ? "Hàng ngang (Thực tế)" : "Rows (Actual)",
-            meaning: isVi
-              ? "Nhãn đúng do con người kiểm định gán cho đối tượng trong tập ảnh test."
-              : "The true human-verified label of the object.",
-          },
-          {
-            term: isVi ? "Cột dọc (Dự đoán)" : "Columns (Predicted)",
-            meaning: isVi
-              ? "Kết quả mà mô hình AI đã đoán cho đối tượng đó."
-              : "What the AI model predicted for that object.",
-          },
-          {
-            term: isVi ? "Đường chéo (True Positive)" : "Diagonal (True Positive)",
-            meaning: isVi
-              ? "Thực tế là X và AI cũng đoán là X. Phần trăm (%) ở các ô này càng gần 100% càng tốt."
-              : "Actual = X and Predicted = X. Percentages here should be as close to 100% as possible.",
-          },
-        ],
-        realExample: isVi
-          ? "Ví dụ ở hàng \"Không mũ\" có 32 ca bị rơi sang cột \"Mũ bảo hộ\": nghĩa là có 32 người không đội mũ nhưng AI lại nhìn nhầm thành có mũ (có thể do mũ lưỡi trai hoặc tóc sáng màu)."
-          : "If row \"No Helmet\" has 32 cases in column \"Hard Hat\", 32 unhelmeted workers were mistaken for wearing helmets (e.g., caps or bright hair).",
-        watchOut: isVi
-          ? "Hãy chú ý các ô lệch đường chéo có số lớn giữa cặp đối lập (ví dụ Không mũ ↔ Mũ bảo hộ, Không áo ↔ Áo phản quang) — đó là chỗ AI dễ báo sai nhất."
-          : "Watch for large off-diagonal numbers between opposite pairs (No Helmet ↔ Hard Hat, No Vest ↔ Safety Vest).",
-      };
-
     case "latency-chart":
       return {
         icon: Activity,
@@ -315,8 +233,8 @@ export function buildGuideContent(
           {
             term: isVi ? "Nếu biểu đồ báo \"Chưa có dữ liệu độ trễ\"" : "If it says \"No latency data\"",
             meaning: isVi
-              ? "Khoảng thời gian/camera bạn đang lọc chưa có bản ghi telemetry. Hãy chọn \"Tất cả thời gian\" hoặc bấm \"Ghi Telemetry\" để nạp số liệu đo mới."
-              : "No telemetry rows match the selected period/camera. Switch to \"All Time\" or click \"Record Benchmark\" to add measurements.",
+              ? "Khoảng thời gian/camera bạn đang lọc chưa có bản ghi telemetry. Hãy chọn \"Tất cả thời gian\" hoặc kiểm tra camera có đang được AI xử lý không — telemetry tự gửi về khoảng 30 giây/lần khi camera chạy."
+              : "No telemetry rows match the selected period/camera. Switch to \"All Time\" or check that the AI service is processing a camera — telemetry is pushed automatically about every 30 seconds while a camera runs.",
           },
         ],
         realExample: isVi
@@ -338,8 +256,8 @@ export function buildGuideContent(
           ? "Quản lý phiên bản và lựa chọn trong Registry"
           : "Manage model releases and selection in the Registry",
         simpleSummary: isVi
-          ? "Bảng này giống như \"kho lưu trữ các phiên bản AI\" (v1.0.0, v3.0.0...). Bạn có thể so sánh độ chính xác (mAP@50), tốc độ (Độ trễ TB) giữa bản cũ và bản mới trước khi bấm Triển khai."
-          : "An inventory of all registered AI model versions so you can compare accuracy and latency before deploying an upgrade.",
+          ? "Bảng này giống như \"kho lưu trữ các phiên bản AI\" (v1.0.0, v3.0.0...). Bạn xem framework, kích thước đầu vào, đường dẫn trọng số của từng bản rồi bấm Triển khai để AI service chuyển sang bản đó."
+          : "An inventory of all registered AI model versions: check framework, input size and weight path, then deploy to switch the AI service to that version.",
         howToRead: [
           {
             term: isVi ? "Đã chọn trong Registry (DEPLOYED)" : "Selected in Registry (DEPLOYED)",
@@ -361,11 +279,11 @@ export function buildGuideContent(
           },
         ],
         realExample: isVi
-          ? "Sau khi so sánh hai phiên bản, bạn có thể chọn v3.1.0 trong Registry."
-          : "After comparing the two versions, you can select v3.1.0 in the Registry.",
+          ? "Sau khi thử bản v3.1.0 ở AI Sandbox thấy ổn, bạn bấm Triển khai để chọn nó trong Registry."
+          : "After v3.1.0 looks good in the AI Sandbox, deploy it to select it in the Registry.",
         watchOut: isVi
-          ? "Hãy đối chiếu kết quả kiểm thử trong hộp so sánh trước khi cập nhật Registry."
-          : "Review the benchmark comparison before updating the Registry.",
+          ? "Sau khi triển khai, theo dõi FPS/độ trễ và tỉ lệ báo nhầm ở tab Hiệu năng để biết bản mới chạy thực tế ra sao."
+          : "After deploying, watch FPS/latency and the false-alarm rate on the Performance tab to see how the new version behaves live.",
       };
   }
 }

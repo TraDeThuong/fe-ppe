@@ -19,7 +19,6 @@ import { AiCardHelpButton } from "./ai-metrics-guide-modal";
 export interface AlertQualityCardProps {
   alertQuality?: AlertQualitySummary | null;
   violationStats?: ViolationTypeStatDto[];
-  trainingMap50?: number | null;
   canReadReporting?: boolean;
   canTestModel?: boolean;
   loading?: boolean;
@@ -65,7 +64,6 @@ function getViolationLabel(type: string, isVi: boolean): { label: string; badgeC
 export function AlertQualityCard({
   alertQuality,
   violationStats = [],
-  trainingMap50 = null,
   canReadReporting = true,
   canTestModel = false,
   loading = false,
@@ -356,13 +354,9 @@ export function AlertQualityCard({
         <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
           <span className="h-1.5 w-1.5 rounded-full bg-primary" />
           <span>
-            {trainingMap50 != null
-              ? isVi
-                ? `Benchmark lúc train (tham chiếu): mAP@50 ${(trainingMap50 * 100).toFixed(1)}%`
-                : `Training benchmark (static): mAP@50 ${(trainingMap50 * 100).toFixed(1)}%`
-              : isVi
-                ? "Số liệu tổng hợp từ sự cố thực tế tại công trường"
-                : "Aggregated from real-world reviewed site incidents"}
+            {isVi
+              ? "Số liệu tổng hợp từ sự cố thực tế tại công trường"
+              : "Aggregated from real-world reviewed site incidents"}
           </span>
         </div>
 

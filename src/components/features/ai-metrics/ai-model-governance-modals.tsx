@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Activity, AlertCircle, Cpu, Info, Layers, Plus, RefreshCw } from "lucide-react";
+import { AlertCircle, Cpu, Layers, Plus, RefreshCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -21,8 +21,6 @@ import type {
   AiModelDto,
   CreateAiModelDto,
   CreateAiModelVersionDto,
-  RecordAiPerformanceDto,
-  CameraItem,
 } from "@/types";
 
 export const MODEL_CODE_REGEX = /^[a-zA-Z0-9._-]+$/;
@@ -370,10 +368,6 @@ export function CreateModelVersionModal({
   const [modelPath, setModelPath] = useState("models/best.pt");
   const [framework, setFramework] = useState("PyTorch");
   const [inputSize, setInputSize] = useState("640x640");
-  const [mAP50, setMAP50] = useState("");
-  const [precision, setPrecision] = useState("");
-  const [recall, setRecall] = useState("");
-  const [latencyMs, setLatencyMs] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
 
   const selectedModel = useMemo(
@@ -394,10 +388,6 @@ export function CreateModelVersionModal({
       setModelPath("models/best.pt");
       setFramework("PyTorch");
       setInputSize("640x640");
-      setMAP50("");
-      setPrecision("");
-      setRecall("");
-      setLatencyMs("");
       setFormError(null);
     }
     wasOpenRef.current = open;
@@ -414,13 +404,6 @@ export function CreateModelVersionModal({
     () => models.map((m) => ({ value: m.id, label: `${m.name} (${m.code})` })),
     [models],
   );
-
-  const parseOptionalMetric = (raw: string): number | undefined => {
-    const trimmed = raw.trim();
-    if (!trimmed) return undefined;
-    const n = Number(trimmed);
-    return Number.isFinite(n) ? n : undefined;
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -472,19 +455,12 @@ export function CreateModelVersionModal({
     }
 
     setFormError(null);
-    const optionalMetrics = {
-      ...(parseOptionalMetric(mAP50) !== undefined ? { mAP50: parseOptionalMetric(mAP50) } : {}),
-      ...(parseOptionalMetric(precision) !== undefined ? { precision: parseOptionalMetric(precision) } : {}),
-      ...(parseOptionalMetric(recall) !== undefined ? { recall: parseOptionalMetric(recall) } : {}),
-      ...(parseOptionalMetric(latencyMs) !== undefined ? { latencyMs: parseOptionalMetric(latencyMs) } : {}),
-    };
     try {
       await onSubmit(targetId, {
         version: normalizedVersion,
         modelPath: trimmedPath,
         framework: framework.trim() || "PyTorch",
         inputSize: trimmedInputSize,
-        ...(Object.keys(optionalMetrics).length > 0 ? { metrics: optionalMetrics } : {}),
       });
       onOpenChange(false);
     } catch {
@@ -580,360 +556,12 @@ export function CreateModelVersionModal({
           </div>
         </div>
 
-        <div className="space-y-2 rounded-2xl p-3 shadow-nm-inset">
-          <p className="text-[11px] font-bold text-muted-foreground">
-            {isVi
-              ? "Thông số validation lúc train (tùy chọn — bỏ trống nếu chỉ có file .pt)"
-              : "Training validation metrics (optional — leave blank if you only have a .pt file)"}
-          </p>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="space-y-1">
-              <label className="text-[11px] font-bold text-muted-foreground">mAP@50</label>
-              <Input
-                type="number"
-                step="0.001"
-                min={0}
-                max={1}
-                placeholder="0.93"
-                value={mAP50}
-                onChange={(e) => setMAP50(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="text-[11px] font-bold text-muted-foreground">Precision</label>
-              <Input
-                type="number"
-                step="0.001"
-                min={0}
-                max={1}
-                placeholder="0.93"
-                value={precision}
-                onChange={(e) => setPrecision(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="text-[11px] font-bold text-muted-foreground">Recall</label>
-              <Input
-                type="number"
-                step="0.001"
-                min={0}
-                max={1}
-                placeholder="0.88"
-                value={recall}
-                onChange={(e) => setRecall(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="text-[11px] font-bold text-muted-foreground">Latency (ms)</label>
-              <Input
-                type="number"
-                step="0.1"
-                min={0.1}
-                placeholder="18"
-                value={latencyMs}
-                onChange={(e) => setLatencyMs(e.target.value)}
-              />
-            </div>
-          </div>
-        </div>
-
         <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-2">
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
             {isVi ? "Hủy" : "Cancel"}
           </Button>
           <Button type="submit" variant="primary" disabled={loading || models.length === 0}>
             {isVi ? "Thêm phiên bản" : "Create Version"}
-          </Button>
-        </div>
-      </form>
-    </Dialog>
-  );
-}
-
-export interface RecordAiBenchmarkModalProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  models: AiModelDto[];
-  loading?: boolean;
-  onSubmit: (dto: RecordAiPerformanceDto) => Promise<unknown>;
-  cameras: CameraItem[];
-  loadingCameras: boolean;
-}
-
-export function RecordAiBenchmarkModal({
-  open,
-  onOpenChange,
-  models,
-  loading = false,
-  onSubmit,
-  cameras,
-  loadingCameras: isCamerasLoading,
-}: RecordAiBenchmarkModalProps) {
-  const { locale } = useLocale();
-  const isVi = locale === "vi-VN";
-
-  const activeDeployedVersion = useMemo(() => {
-    for (const m of models) {
-      const deployed = (m.versions || []).find((v) => v.status === "DEPLOYED");
-      if (deployed) return deployed;
-    }
-    return null;
-  }, [models]);
-
-  const registeredVersions = useMemo(
-    () =>
-      models.flatMap((m) =>
-        (m.versions || []).map((v) => ({
-          id: v.id,
-          label: `${m.name} ${formatVersionTag(v.version)}`,
-        })),
-      ),
-    [models],
-  );
-
-  const todayDate = getTodayVietnamDate();
-  const [cameraId, setCameraId] = useState("");
-  const [modelVersionId, setModelVersionId] = useState("");
-  const [statDate, setStatDate] = useState(todayDate);
-  const [fps, setFps] = useState("24");
-  const [latencyMs, setLatencyMs] = useState("22");
-  const [p95LatencyMs, setP95LatencyMs] = useState("35");
-  const [e2eAlertLatencyMs, setE2eAlertLatencyMs] = useState("380");
-  const [frameCount, setFrameCount] = useState("1000");
-
-  const wasOpenRef = useRef(false);
-  useEffect(() => {
-    if (open && !wasOpenRef.current) {
-      setCameraId("");
-      setStatDate(getTodayVietnamDate());
-      setFps("24");
-      setLatencyMs("22");
-      setP95LatencyMs("35");
-      setE2eAlertLatencyMs("380");
-      setFrameCount("1000");
-      if (activeDeployedVersion) {
-        setModelVersionId("");
-      } else if (registeredVersions.length > 0) {
-        setModelVersionId(registeredVersions[0].id);
-      } else {
-        setModelVersionId("");
-      }
-    }
-    wasOpenRef.current = open;
-  }, [open, activeDeployedVersion, registeredVersions]);
-
-  const cameraOptions: SelectOption[] = useMemo(
-    () => cameras.map((c) => ({ value: c.id, label: `${c.code} — ${c.name}` })),
-    [cameras],
-  );
-
-  const resolvedCameraId = cameras.some((c) => c.id === cameraId)
-    ? cameraId
-    : cameras[0]?.id || "";
-
-  const versionOptions: SelectOption[] = useMemo(() => {
-    const items: SelectOption[] = [];
-    if (activeDeployedVersion) {
-      items.push({
-        value: "",
-        label: isVi
-          ? `Phiên bản đang Active (${formatVersionTag(activeDeployedVersion.version)})`
-          : `Active Version (${formatVersionTag(activeDeployedVersion.version)})`,
-      });
-    }
-    for (const v of registeredVersions) {
-      items.push({ value: v.id, label: v.label });
-    }
-    return items;
-  }, [activeDeployedVersion, registeredVersions, isVi]);
-
-  const effectiveVersionId =
-    modelVersionId || activeDeployedVersion?.id || registeredVersions[0]?.id || "";
-
-  const canSubmit = !loading && !isCamerasLoading && Boolean(resolvedCameraId);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!resolvedCameraId) return;
-    const resolvedVersionId = effectiveVersionId || undefined;
-    const parsedP95 = p95LatencyMs.trim() ? Number(p95LatencyMs) : undefined;
-    const parsedE2e = e2eAlertLatencyMs.trim() ? Number(e2eAlertLatencyMs) : undefined;
-    try {
-      await onSubmit({
-        cameraId: resolvedCameraId,
-        modelVersionId: resolvedVersionId,
-        statDate: statDate || undefined,
-        fps: Number(fps),
-        latencyMs: Number(latencyMs),
-        p95LatencyMs:
-          parsedP95 !== undefined && Number.isFinite(parsedP95) && parsedP95 >= 0
-            ? parsedP95
-            : undefined,
-        e2eAlertLatencyMs:
-          parsedE2e !== undefined && Number.isFinite(parsedE2e) && parsedE2e >= 0
-            ? parsedE2e
-            : undefined,
-        frameCount: Number(frameCount) || 1,
-      });
-      onOpenChange(false);
-    } catch {
-      // Lỗi đã được hiển thị qua mutation toast
-    }
-  };
-
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={onOpenChange}
-      title={isVi ? "Ghi nhận Telemetry Benchmark AI" : "Record AI Performance Telemetry"}
-      description="POST /api/v1/statistics/record-ai-performance"
-      size="md"
-    >
-      <form onSubmit={handleSubmit} className="space-y-4">
-        {!isCamerasLoading && cameras.length === 0 && (
-          <div
-            role="alert"
-            className="flex items-start gap-2 rounded-xl border border-accent/30 bg-accent/10 p-3 text-xs text-accent"
-          >
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>
-              {isVi
-                ? "Chưa có camera nào để ghi nhận telemetry. Vui lòng tạo ít nhất 1 camera trước."
-                : "No cameras available to record telemetry. Please register at least one camera first."}
-            </span>
-          </div>
-        )}
-
-        <div className="space-y-1">
-          <label className="text-xs font-bold text-foreground">Camera *</label>
-          <Select
-            size="sm"
-            disabled={isCamerasLoading || cameras.length === 0}
-            placeholder={
-              isCamerasLoading
-                ? isVi
-                  ? "Đang tải danh sách camera..."
-                  : "Loading cameras..."
-                : isVi
-                  ? "Không có camera khả dụng"
-                  : "No cameras available"
-            }
-            options={cameraOptions}
-            value={resolvedCameraId}
-            onValueChange={setCameraId}
-          />
-        </div>
-
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="space-y-1">
-            <label className="text-xs font-bold text-foreground">
-              {isVi ? "Phiên bản AI Model" : "Model Version"}
-            </label>
-            <Select
-              size="sm"
-              disabled={versionOptions.length === 0}
-              placeholder={
-                isVi ? "Chưa có phiên bản model" : "No registered versions"
-              }
-              options={versionOptions}
-              value={activeDeployedVersion ? modelVersionId : effectiveVersionId}
-              onValueChange={setModelVersionId}
-            />
-          </div>
-
-          <div className="space-y-1">
-            <label className="text-xs font-bold text-foreground">
-              {isVi ? "Ngày thống kê" : "Stat Date"}
-            </label>
-            <Input
-              type="date"
-              size="sm"
-              max={todayDate}
-              value={statDate}
-              onChange={(e) => setStatDate(e.target.value)}
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="space-y-1">
-            <label className="text-xs font-bold text-foreground">FPS (0.1–240)</label>
-            <Input
-              type="number"
-              step="0.1"
-              min={0.1}
-              max={240}
-              required
-              value={fps}
-              onChange={(e) => setFps(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1">
-            <label className="text-xs font-bold text-foreground">Latency (ms)</label>
-            <Input
-              type="number"
-              step="0.1"
-              min={0.1}
-              max={10000}
-              required
-              value={latencyMs}
-              onChange={(e) => setLatencyMs(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1">
-            <label className="text-xs font-bold text-foreground">Frames</label>
-            <Input
-              type="number"
-              min={1}
-              max={1000000}
-              required
-              value={frameCount}
-              onChange={(e) => setFrameCount(e.target.value)}
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="space-y-1">
-            <label className="text-xs font-bold text-foreground">P95 Latency (ms)</label>
-            <Input
-              type="number"
-              step="0.1"
-              min={0}
-              max={60000}
-              value={p95LatencyMs}
-              onChange={(e) => setP95LatencyMs(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1">
-            <label className="text-xs font-bold text-foreground">E2E Alert Latency (ms)</label>
-            <Input
-              type="number"
-              step="0.1"
-              min={0}
-              max={60000}
-              value={e2eAlertLatencyMs}
-              onChange={(e) => setE2eAlertLatencyMs(e.target.value)}
-            />
-          </div>
-        </div>
-
-        <div className="flex items-start gap-2 rounded-xl border border-border/40 bg-surface-elevated/40 p-2.5 text-[11px] text-muted-foreground">
-          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
-          <span>
-            {isVi
-              ? "Telemetry được cộng dồn trung bình trọng số theo từng Camera mỗi ngày (nếu ghi nhiều lần trong cùng ngày trên 1 camera, hệ thống sẽ gộp vào bản ghi ngày đó)."
-              : "Telemetry is aggregated per camera per day using weighted averages (multiple records for the same camera and date merge into that day's row)."}
-          </span>
-        </div>
-
-        <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-2">
-          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-            {isVi ? "Hủy" : "Cancel"}
-          </Button>
-          <Button type="submit" variant="primary" disabled={!canSubmit} className="gap-1.5">
-            <Activity className="h-4 w-4" />
-            <span>{isVi ? "Ghi nhận" : "Record"}</span>
           </Button>
         </div>
       </form>
@@ -1000,12 +628,6 @@ export function ModelDetailModal({ modelId, onClose }: ModelDetailModalProps) {
                     <p className="mt-0.5 text-[11px] text-muted-foreground">
                       {v.framework} · {v.inputSize} {v.modelPath ? `· ${v.modelPath}` : ""}
                     </p>
-                  </div>
-                  <div className="font-mono text-[11px] text-muted-foreground">
-                    mAP@50:{" "}
-                    {typeof v.metrics?.mAP50 === "number"
-                      ? `${(v.metrics.mAP50 * 100).toFixed(1)}%`
-                      : "--"}
                   </div>
                 </div>
               ))}

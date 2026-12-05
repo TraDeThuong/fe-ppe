@@ -12,7 +12,6 @@ import type {
   AiPerformanceStatDto,
   CreateAiModelDto,
   CreateAiModelVersionDto,
-  RecordAiPerformanceDto,
 } from "@/types";
 
 export const aiMetricsService = {
@@ -145,14 +144,5 @@ export const aiMetricsService = {
       { timeout: LONG_REQUEST_TIMEOUT_MS }
     );
     return unwrapData<AiModelVersionDto>(res);
-  },
-
-  /**
-   * POST /api/v1/statistics/record-ai-performance
-   * Ghi nhận benchmark hiệu năng FPS / Latency thực tế của camera & model version
-   */
-  async recordAiPerformance(dto: RecordAiPerformanceDto): Promise<AiPerformanceStatDto> {
-    const res = await apiClient.post<unknown>("/statistics/record-ai-performance", dto);
-    return unwrapData<AiPerformanceStatDto>(res);
   },
 };

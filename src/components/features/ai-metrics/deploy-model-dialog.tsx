@@ -23,28 +23,9 @@ export function DeployModelDialog({
   onConfirm,
   loading = false,
 }: DeployModelDialogProps) {
-  const { t, locale } = useLocale();
-  const isVietnamese = locale === "vi-VN";
+  const { t } = useLocale();
 
   if (!candidateVersion) return null;
-
-  const currentMap =
-    typeof activeVersion?.metrics?.mAP50 === "number"
-      ? `${(activeVersion.metrics.mAP50 * 100).toFixed(1)}%`
-      : "--";
-  const candidateMap =
-    typeof candidateVersion.metrics?.mAP50 === "number"
-      ? `${(candidateVersion.metrics.mAP50 * 100).toFixed(1)}%`
-      : "--";
-
-  const currentLatency =
-    typeof activeVersion?.metrics?.latencyMs === "number"
-      ? `${activeVersion.metrics.latencyMs.toFixed(1)} ms`
-      : "--";
-  const candidateLatency =
-    typeof candidateVersion.metrics?.latencyMs === "number"
-      ? `${candidateVersion.metrics.latencyMs.toFixed(1)} ms`
-      : "--";
 
   const handleConfirm = async () => {
     try {
@@ -112,8 +93,6 @@ export function DeployModelDialog({
                 {activeVersion?.version || "--"}
               </div>
               <div className="space-y-1 text-[11px] text-muted-foreground">
-                <div>mAP@50: <span className="font-semibold text-foreground">{currentMap}</span></div>
-                <div>{isVietnamese ? "Độ trễ:" : "Latency:"} <span className="font-semibold text-foreground">{currentLatency}</span></div>
                 <div className="break-words">Framework: {activeVersion?.framework || "--"}</div>
               </div>
             </div>
@@ -127,12 +106,6 @@ export function DeployModelDialog({
                 {candidateVersion.version}
               </div>
               <div className="space-y-1 text-[11px] text-muted-foreground">
-                <div>
-                  mAP@50: <span className="font-bold text-primary">{candidateMap}</span>
-                </div>
-                <div>
-                  {isVietnamese ? "Độ trễ:" : "Latency:"} <span className="font-bold text-primary">{candidateLatency}</span>
-                </div>
                 <div className="break-words">Framework: {candidateVersion.framework}</div>
               </div>
             </div>
