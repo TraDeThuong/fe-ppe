@@ -6,6 +6,8 @@ import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { authService } from "@/services/auth.service";
+import { ApiError } from "@/lib/axios";
+import { queryClient } from "@/lib/query-client";
 import { AuthProvider } from "../auth-provider";
 
 async function withAuthDom(run: (ctx: {
@@ -106,6 +108,27 @@ describe("AuthProvider ppe_site cleanup", () => {
         assert.equal(window.localStorage.getItem("ppe_site"), null);
       } finally {
         await app.unmount();
+      }
+    });
+  });
+
+  it("giữ status loading (không đá về /login) khi BE lỗi tạm thời lúc khôi phục phiên (#80)", async (t) => {
+    await withAuthDom(async ({ window, mount }) => {
+      queryClient.clear();
+      window.localStorage.setItem("ppe_remember_me", "true");
+      const getMe = t.mock.method(authService, "getMe", async () => {
+        throw new ApiError(429, "RATE_LIMIT_EXCEEDED", "Too many requests");
+      });
+
+      const app = await mount();
+      try {
+        assert.equal(getMe.mock.callCount(), 1);
+        assert.equal(app.getStatus(), "loading");
+        // Không coi là phiên bị từ chối → giữ cờ ghi nhớ để lần thử sau khôi phục được
+        assert.equal(window.localStorage.getItem("ppe_remember_me"), "true");
+      } finally {
+        await app.unmount();
+        queryClient.clear();
       }
     });
   });

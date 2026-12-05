@@ -253,10 +253,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             await purgeSessionCookies();
           }
           if (!cancelled) {
-            setStatus("unauthenticated");
             if (transient && !sessionExpiredDuringRestore) {
-              // Phiên còn sống nhưng BE tạm không trả lời → tự khôi phục, không bắt F5
+              // Phiên còn sống nhưng BE tạm không trả lời → giữ "loading" và tự khôi phục.
+              // KHÔNG chuyển "unauthenticated": guard sẽ đẩy sang /login trong khi cookie phiên
+              // vẫn còn, proxy.ts lại đẩy ngược về "/" → vòng lặp /dashboard ↔ /login.
+              setStatus("loading");
               retryTimer = setTimeout(() => void restoreSession(), RESTORE_RETRY_MS);
+            } else {
+              setStatus("unauthenticated");
             }
           }
         }
