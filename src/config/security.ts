@@ -105,9 +105,15 @@ export function buildContentSecurityPolicy(
     envObj.R2_PUBLIC_URL,
   ];
 
+  // Origin `http:` cấu hình trong env (VD MinIO local qua IP LAN `http://192.168.x.x`): dev cần
+  // cho phép ở img-src/media-src để xem ảnh bằng chứng và phát/kiểm tra video upload.
+  // `https:` đã được phép sẵn nên chỉ gom `http:`; production không thêm (giữ nguyên CSP).
+  const envHttpMediaOrigins = new Set<string>();
   for (const candidate of envUrlCandidates) {
     const origin = extractHttpOrigin(candidate);
-    if (origin) connectOrigins.add(origin);
+    if (!origin) continue;
+    connectOrigins.add(origin);
+    if (origin.startsWith("http://")) envHttpMediaOrigins.add(origin);
   }
 
   if (!isProd) {
@@ -117,7 +123,9 @@ export function buildContentSecurityPolicy(
     connectOrigins.add("ws://127.0.0.1:*");
   }
 
-  const localHttpMedia = isProd ? "" : " http://localhost:* http://127.0.0.1:*";
+  const localHttpMedia = isProd
+    ? ""
+    : ` ${["http://localhost:*", "http://127.0.0.1:*", ...envHttpMediaOrigins].join(" ")}`;
   const scriptSrc = isProd
     ? "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com"
     : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com";
