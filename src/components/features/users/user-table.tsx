@@ -23,6 +23,7 @@ import { useDebounce } from "@/hooks/use-debounce";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLocale } from "@/providers/locale-provider";
 import { isAdminRole, SYSTEM_ROLES } from "@/lib/roles";
+import { adminOnlyStatusHint, useIsUserAccessAdmin } from "./user-access";
 import { toast } from "@/lib/toast";
 import type { UserResponseDto } from "@/types";
 
@@ -70,6 +71,10 @@ export function UserTable({
   });
   const queryClient = useQueryClient();
   const canUpdate = can("USER_UPDATE");
+  // Đổi trạng thái kích hoạt: BE chỉ cho ADMIN (non-admin có USER_UPDATE bị 403) → hiện nhưng khóa + tooltip
+  const isAccessAdmin = useIsUserAccessAdmin();
+  const canManageStatus = canUpdate && isAccessAdmin;
+  const statusHint = adminOnlyStatusHint(isVietnamese);
   const canCreate = can("USER_CREATE");
   const canAssignRole = can("USER_ROLE_ASSIGN");
   // Tạo user / phân vai trò đều phải chọn vai trò → cần ROLE_READ để tải danh sách.
@@ -371,7 +376,8 @@ export function UserTable({
           label: rowUser.isActive ? (isVietnamese ? "Vô hiệu hóa" : "Deactivate") : (isVietnamese ? "Kích hoạt" : "Activate"),
           icon: rowUser.isActive ? <Lock size={14} /> : <Unlock size={14} />,
           hidden: !canUpdate,
-          disabled: isSelf && rowUser.isActive,
+          disabled: (isSelf && rowUser.isActive) || !canManageStatus,
+          title: !canManageStatus ? statusHint : undefined,
           onClick: u => setDeleteModalState({
             user: u,
             mode: u.isActive ? "deactivate" : "activate",
@@ -398,7 +404,7 @@ export function UserTable({
 
       return actions;
     },
-    [currentAdmin, isVietnamese, canUpdate, canAssignRole, canReadRoles, missingRoleReadHint, canDelete, canRestore],
+    [currentAdmin, isVietnamese, canUpdate, canManageStatus, statusHint, canAssignRole, canReadRoles, missingRoleReadHint, canDelete, canRestore],
   );
 
   // Columns definition
@@ -612,7 +618,7 @@ export function UserTable({
   }, [getRowActions, isVietnamese]);
 
   const runBulk = async (isActive: boolean) => {
-    if (bulkPending || !canUpdate) return;
+    if (bulkPending || !canManageStatus) return;
     const selectedIds = Object.keys(rowSelection).filter(id => rowSelection[id]);
     const validIds = selectedIds.filter(id => tableData.some(u => u.id === id && !u.deletedAt) && (isActive || id !== currentAdmin?.id));
     if (!validIds.length) {
@@ -646,7 +652,8 @@ export function UserTable({
         label: isVietnamese ? "Kích hoạt" : "Activate",
         icon: <Unlock size={14} />,
         variant: "primary",
-        disabled: bulkPending || !canUpdate,
+        disabled: bulkPending || !canManageStatus,
+        title: !canManageStatus ? statusHint : undefined,
         onClick: () => setBulkMode(true),
 
       },
@@ -655,12 +662,13 @@ export function UserTable({
         label: isVietnamese ? "Vô hiệu hóa" : "Deactivate",
         icon: <Lock size={14} />,
         variant: "danger",
-        disabled: bulkPending || !canUpdate,
+        disabled: bulkPending || !canManageStatus,
+        title: !canManageStatus ? statusHint : undefined,
         onClick: () => setBulkMode(false),
 
       },
     ];
-  }, [rowSelection, isVietnamese, bulkPending, canUpdate]);
+  }, [rowSelection, isVietnamese, bulkPending, canManageStatus, statusHint]);
 
   const selectFilterClass = [
     "h-9 rounded-xl px-3 text-xs font-semibold",
@@ -849,6 +857,7 @@ export function UserTable({
             onSortChange={handleCardSortChange}
             currentAdminId={currentAdmin?.id}
             canUpdate={canUpdate}
+            canManageStatus={canManageStatus}
             canAssignRole={canAssignRole}
             canReadRoles={canReadRoles}
             canDelete={canDelete}

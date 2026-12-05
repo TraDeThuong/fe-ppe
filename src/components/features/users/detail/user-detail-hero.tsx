@@ -25,6 +25,7 @@ import { useCan } from "@/hooks/use-can";
 import { useLocale } from "@/providers/locale-provider";
 import { useAuth } from "@/contexts/AuthContext";
 import { isAdminRole, SYSTEM_ROLES } from "@/lib/roles";
+import { adminOnlySitesHint, adminOnlyStatusHint, useIsUserAccessAdmin } from "../user-access";
 import { toast } from "@/lib/toast";
 import type { UserResponseDto } from "@/types";
 
@@ -56,6 +57,10 @@ export function UserDetailHero({
   const canAssignRole = can("USER_ROLE_ASSIGN");
   const canReadRoles = can("ROLE_READ");
   const canAssignSites = canUpdate;
+  // BE chỉ cho ADMIN đổi trạng thái & phân công công trường → non-admin thấy nút nhưng bị khóa + tooltip
+  const isAccessAdmin = useIsUserAccessAdmin();
+  const canManageStatus = canUpdate && isAccessAdmin;
+  const canManageSites = canAssignSites && isAccessAdmin;
   const canDelete = can("USER_DELETE");
   const canRestore = can("USER_RESTORE") || canDelete;
 
@@ -282,15 +287,22 @@ export function UserDetailHero({
             )}
 
             {canAssignSites && !isDeleted && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={onAssignSitesClick}
-                className="gap-1.5 text-xs h-9 shadow-[2px_2px_4px_var(--shadow-dark)]"
+              // span bọc để tooltip vẫn hiện khi nút bị khóa (non-admin)
+              <span
+                className="inline-flex"
+                title={!canManageSites ? adminOnlySitesHint(isVietnamese) : undefined}
               >
-                <Building2 size={13} className="text-primary" />
-                <span>{isVietnamese ? "Gán công trường" : "Assign Sites"}</span>
-              </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!canManageSites}
+                  onClick={onAssignSitesClick}
+                  className="gap-1.5 text-xs h-9 shadow-[2px_2px_4px_var(--shadow-dark)]"
+                >
+                  <Building2 size={13} className="text-primary" />
+                  <span>{isVietnamese ? "Gán công trường" : "Assign Sites"}</span>
+                </Button>
+              </span>
             )}
 
             {canAssignRole && !isDeleted && (
@@ -343,10 +355,14 @@ export function UserDetailHero({
                 </Button>
               ) : null
             ) : canUpdate ? (
+              <span
+                className="inline-flex"
+                title={!canManageStatus ? adminOnlyStatusHint(isVietnamese) : undefined}
+              >
               <Button
                 variant="outline"
                 size="sm"
-                disabled={isSelf && user.isActive}
+                disabled={(isSelf && user.isActive) || !canManageStatus}
                 onClick={() => onDeleteClick(user.isActive ? "deactivate" : "activate")}
                 className={`gap-1.5 text-xs h-9 ${
                   user.isActive ? "text-warning border-warning/30 hover:bg-warning/10" : "text-primary"
@@ -363,6 +379,7 @@ export function UserDetailHero({
                       : "Activate"}
                 </span>
               </Button>
+              </span>
             ) : null}
 
             {!isDeleted && !isSelf && canDelete && (
