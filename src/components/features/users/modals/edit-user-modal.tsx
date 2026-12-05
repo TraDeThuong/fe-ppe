@@ -11,7 +11,12 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useLocale } from "@/providers/locale-provider";
 import { isAdminRole } from "@/lib/roles";
 import type { UserResponseDto } from "@/types";
-import { buildEditUserPayload, hasSiteAssignmentChanged } from "./edit-user-payload";
+import {
+  USER_PHONE_CLEAR_SUPPORTED,
+  buildEditUserPayload,
+  hasSiteAssignmentChanged,
+  isClearingPhone,
+} from "./edit-user-payload";
 
 export interface EditUserModalProps {
   open: boolean;
@@ -79,7 +84,7 @@ export function EditUserModal({ open, onOpenChange, user }: EditUserModalProps) 
         id: user.id,
         payload: buildEditUserPayload(
           { fullName, phoneNumber, isActive },
-          { canManageStatus, isSelf },
+          { canManageStatus, isSelf, initialPhoneNumber: user.phoneNumber },
         ),
       });
 
@@ -178,6 +183,14 @@ export function EditUserModal({ open, onOpenChange, user }: EditUserModalProps) 
               className="w-full bg-transparent text-xs sm:text-sm text-foreground outline-none placeholder:text-muted-foreground/60"
             />
           </div>
+          {!USER_PHONE_CLEAR_SUPPORTED && isClearingPhone(user?.phoneNumber, phoneNumber) && (
+            <p className="mt-1.5 text-[10px] text-muted-foreground font-semibold flex items-center gap-1">
+              <AlertTriangle className="h-3 w-3 text-muted-foreground" />
+              {isVietnamese
+                ? "Hệ thống chưa hỗ trợ xóa số điện thoại: số cũ sẽ được giữ nguyên khi lưu."
+                : "Clearing the phone number is not supported yet: the current number will be kept."}
+            </p>
+          )}
         </div>
 
         {/* Trạng thái hoạt động */}
