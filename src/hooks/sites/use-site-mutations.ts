@@ -64,11 +64,26 @@ export function useDeleteSite() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ id, force = true }: { id: string; name?: string; force?: boolean }) =>
+    mutationFn: ({ id, force = false }: { id: string; name?: string; force?: boolean }) =>
       siteService.deleteSite(id, force),
-    onSuccess: (_, { name }) => {
+    onSuccess: (_, { name, force = false }) => {
       queryClient.invalidateQueries({ queryKey: siteKeys.all });
       queryClient.invalidateQueries({ queryKey: cameraKeys.all });
+      if (!force) {
+        // SEC-20: không force thì BE chỉ chuyển công trường sang ARCHIVED.
+        toast.success(
+          name
+            ? pickLocaleText(
+                `Đã lưu trữ công trường "${name}" (ARCHIVED) thay vì xóa.`,
+                `Site "${name}" was archived instead of deleted.`,
+              )
+            : pickLocaleText(
+                "Đã lưu trữ công trường (ARCHIVED) thay vì xóa.",
+                "Site was archived instead of deleted.",
+              ),
+        );
+        return;
+      }
       toast.success(
         name
           ? pickLocaleText(
