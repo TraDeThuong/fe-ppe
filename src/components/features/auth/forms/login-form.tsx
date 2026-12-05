@@ -56,6 +56,7 @@ type LoginFailure =
   | { kind: "none" }
   | { kind: "invalid"; message: string }
   | { kind: "inactive"; message: string }
+  | { kind: "unverified"; message: string }
   | { kind: "generic"; message: string };
 
 interface LockoutState {
@@ -85,10 +86,6 @@ export function LoginForm() {
   const [failure, setFailure] = useState<LoginFailure>({ kind: "none" });
   const [lockout, setLockout] = useState<LockoutState | null>(null);
   const [resendToken, setResendToken] = useState<string | null>(null);
-  // USER_INACTIVE gộp 2 trường hợp (chưa xác thực email / bị Admin vô hiệu hóa) —
-  // BE trả cùng mã + message nên FE không phân biệt được. Không bày sẵn form gửi
-  // lại email (vô nghĩa với tài khoản bị khóa): chỉ mở khi người dùng chủ động chọn.
-  const [showResend, setShowResend] = useState(false);
   const [isRedirectingGoogle, setIsRedirectingGoogle] = useState(false);
 
   const schema = useMemo(
@@ -176,8 +173,13 @@ export function LoginForm() {
           form.setValue("password", "");
           return;
         }
+        // BE tách 2 mã (identity auth.service.ts): EMAIL_NOT_VERIFIED → mở khối gửi
+        // lại email xác minh; USER_INACTIVE (Admin khóa) → chỉ báo, không gửi lại.
+        if (error.code === ErrorCode.EMAIL_NOT_VERIFIED) {
+          setFailure({ kind: "unverified", message: error.message });
+          return;
+        }
         if (error.code === ErrorCode.USER_INACTIVE) {
-          setShowResend(false);
           setFailure({ kind: "inactive", message: error.message });
           return;
         }
@@ -472,45 +474,43 @@ export function LoginForm() {
       {failure.kind === "inactive" && (
         <div
           role="alert"
+          data-testid="login-inactive"
           className="rounded-xl border border-warning/40 bg-warning/10 px-3.5 py-3 text-sm text-amber-800 dark:text-amber-300"
         >
           <p>{failure.message}</p>
-          {!showResend ? (
-            <button
-              type="button"
-              data-testid="login-inactive-show-resend"
-              onClick={() => setShowResend(true)}
-              className="mt-2 py-1.5 text-xs font-medium underline underline-offset-4 transition-opacity hover:opacity-80"
-            >
-              {t("login.inactiveShowResend")}
-            </button>
-          ) : (
-            <>
-              <TurnstileField
-                ref={turnstileRef}
-                action="resend_verification"
-                onToken={setResendToken}
-                className="mt-3"
-              />
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="mt-3 w-full"
-                disabled={resend.isPending || (turnstileRequired && !resendToken)}
-                onClick={handleResend}
-              >
-                {resend.isPending ? (
-                  <span className="inline-flex items-center gap-2">
-                    <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                    {t("login.resending")}
-                  </span>
-                ) : (
-                  t("login.resendVerification")
-                )}
-              </Button>
-            </>
-          )}
+        </div>
+      )}
+
+      {failure.kind === "unverified" && (
+        <div
+          role="alert"
+          data-testid="login-unverified"
+          className="rounded-xl border border-warning/40 bg-warning/10 px-3.5 py-3 text-sm text-amber-800 dark:text-amber-300"
+        >
+          <p>{failure.message}</p>
+          <TurnstileField
+            ref={turnstileRef}
+            action="resend_verification"
+            onToken={setResendToken}
+            className="mt-3"
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="mt-3 w-full"
+            disabled={resend.isPending || (turnstileRequired && !resendToken)}
+            onClick={handleResend}
+          >
+            {resend.isPending ? (
+              <span className="inline-flex items-center gap-2">
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                {t("login.resending")}
+              </span>
+            ) : (
+              t("login.resendVerification")
+            )}
+          </Button>
         </div>
       )}
 

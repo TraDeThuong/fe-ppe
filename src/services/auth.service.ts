@@ -88,7 +88,7 @@ export const authService = {
   /**
    * 3. POST /auth/login
    * Trả về discriminated union (requires2FA = true | LoginSuccessResponse).
-   * Lỗi có thể gặp: 423 ACCOUNT_LOCKED, 403 USER_INACTIVE, 401 INVALID_CREDENTIALS.
+   * Lỗi có thể gặp: 423 ACCOUNT_LOCKED, 403 EMAIL_NOT_VERIFIED, 403 USER_INACTIVE, 401 INVALID_CREDENTIALS.
    */
   async login(payload: LoginPayload): Promise<LoginResponse> {
     return (await apiClient.post("/auth/login", payload)) as LoginResponse;

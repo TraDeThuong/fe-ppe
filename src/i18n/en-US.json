@@ -39,7 +39,6 @@
   "login.passwordRequired": "Please enter your password.",
   "login.tryAgainIn": "Try again in",
   "login.resendVerification": "Resend verification email",
-  "login.inactiveShowResend": "Haven't verified your email? Resend verification email",
   "login.resending": "Sending…",
   "login.genericError": "Something went wrong. Please try again.",
   "login.rememberMe": "Remember me",

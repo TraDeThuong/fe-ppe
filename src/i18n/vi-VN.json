@@ -39,7 +39,6 @@
   "login.passwordRequired": "Vui lòng nhập mật khẩu.",
   "login.tryAgainIn": "Thử lại sau",
   "login.resendVerification": "Gửi lại email xác minh",
-  "login.inactiveShowResend": "Chưa xác minh email? Gửi lại email xác minh",
   "login.resending": "Đang gửi…",
   "login.genericError": "Đã xảy ra lỗi. Vui lòng thử lại.",
   "login.rememberMe": "Ghi nhớ đăng nhập",
