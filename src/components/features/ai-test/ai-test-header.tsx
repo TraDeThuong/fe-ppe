@@ -214,7 +214,8 @@ export function AiTestHeader({
                   </span>
                   {t("aiTest.header.offlineHintBefore")}{" "}
                   <code className="rounded bg-primary/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-primary">
-                    AI_ENGINE_URL
+                    {/* Trang AI Test gọi aiSandboxService → /api/ai-test/studio → AI_SANDBOX_URL (src/lib/ai-studio-proxy.ts) */}
+                    AI_SANDBOX_URL
                   </code>
                   {t("aiTest.header.offlineHintAfter")}
                 </p>
