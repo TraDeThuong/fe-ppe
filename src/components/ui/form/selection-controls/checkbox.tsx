@@ -96,7 +96,7 @@ function Checkbox({
           className={[
             "pointer-events-none inline-flex shrink-0",
             "items-center justify-center",
-            "border border-border/60 bg-background",
+            "border border-foreground/25 dark:border-white/25 bg-background",
             "text-primary transition-all duration-200",
             "shadow-[var(--nm-pressed)]",
             boxSizes[size],

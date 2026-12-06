@@ -847,7 +847,7 @@ export function ToasterProvider() {
         position="top-right"
         gutter={12}
         containerStyle={{
-          top: 20,
+          top: 76,
           right: 20,
           zIndex: 9999,
         }}

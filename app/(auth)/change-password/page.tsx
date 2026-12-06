@@ -27,41 +27,53 @@ export default function ChangePasswordPage() {
     onSettled: () => window.location.assign("/login"),
   });
 
-  return (
-    <main className="flex min-h-screen items-center justify-center bg-background p-4 sm:p-6">
-      <div className="w-full max-w-md rounded-2xl sm:rounded-[1.75rem] border border-border/40 bg-card p-5 sm:p-8 shadow-[8px_8px_20px_var(--shadow-dark),-8px_-8px_20px_var(--shadow-light)]">
-        <div className="mb-6 flex flex-col items-center gap-3 text-center">
-          <span className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-            <KeyRound className="size-6" aria-hidden="true" />
-          </span>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            {forced ? t("changePassword.forcedTitle") : t("changePassword.title")}
-          </h1>
-          <p className="text-sm leading-6 text-muted-foreground">
-            {forced ? t("changePassword.forcedMessage") : t("changePassword.subtitle")}
-          </p>
-        </div>
-
-        <ChangePasswordForm />
-
-        {forced && (
-          <Button
-            type="button"
-            variant="outline"
-            className="mt-3 w-full"
-            data-testid="change-password-logout"
-            disabled={logout.isPending}
-            onClick={() => logout.mutate(undefined)}
-          >
-            {logout.isPending ? (
-              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <LogOut className="size-4" aria-hidden="true" />
-            )}
-            {t("common.logout")}
-          </Button>
-        )}
+  const card = (
+    <div className="w-full max-w-md rounded-2xl sm:rounded-[1.75rem] border border-border/40 bg-background p-5 sm:p-6 shadow-[8px_8px_20px_var(--shadow-dark),-8px_-8px_20px_var(--shadow-light)]">
+      <div className="mb-4 flex flex-col items-center gap-2 text-center">
+        <span className="flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary">
+          <KeyRound className="size-5" aria-hidden="true" />
+        </span>
+        <h1 className="text-xl font-bold tracking-tight text-foreground">
+          {forced ? t("changePassword.forcedTitle") : t("changePassword.title")}
+        </h1>
+        <p className="text-sm leading-5 text-muted-foreground">
+          {forced ? t("changePassword.forcedMessage") : t("changePassword.subtitle")}
+        </p>
       </div>
-    </main>
+
+      <ChangePasswordForm />
+
+      {forced && (
+        <Button
+          type="button"
+          variant="outline"
+          className="mt-3 w-full"
+          data-testid="change-password-logout"
+          disabled={logout.isPending}
+          onClick={() => logout.mutate(undefined)}
+        >
+          {logout.isPending ? (
+            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <LogOut className="size-4" aria-hidden="true" />
+          )}
+          {t("common.logout")}
+        </Button>
+      )}
+    </div>
+  );
+
+  if (forced) {
+    return (
+      <main className="flex min-h-[100dvh] items-center justify-center bg-background p-4 sm:p-6">
+        {card}
+      </main>
+    );
+  }
+
+  return (
+    <div className="flex min-h-full items-center justify-center py-2 sm:py-4">
+      {card}
+    </div>
   );
 }

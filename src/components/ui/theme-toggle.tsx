@@ -116,13 +116,15 @@ export function ThemeToggle({
     },
   ];
 
-  // Tooltip mô tả trạng thái hiện tại
+  // Tooltip mô tả trạng thái hiện tại — trước khi hydrate, dùng trạng thái trung lập khớp SSR
+  const effectiveTheme = mounted ? theme : "system";
+  const effectiveResolved = mounted ? resolvedTheme : "light";
   const currentTitle =
-    theme === "system"
+    effectiveTheme === "system"
       ? isVietnamese
         ? `Giao diện: Hệ thống tự động (Hiện tại: ${isDayTime ? "Ban ngày → Sáng" : "Ban đêm → Tối"})`
         : `Theme: System Auto (Current: ${isDayTime ? "Day → Light" : "Night → Dark"})`
-      : theme === "dark"
+      : effectiveTheme === "dark"
         ? isVietnamese
           ? "Giao diện: Tối"
           : "Theme: Dark"
@@ -216,14 +218,14 @@ export function ThemeToggle({
           ${className}
         `}
       >
-        {theme === "system" ? (
+        {effectiveTheme === "system" ? (
           <SunMoon className="h-4.5 w-4.5 text-primary transition-transform duration-300 group-hover:scale-110" />
-        ) : resolvedTheme === "dark" ? (
+        ) : effectiveResolved === "dark" ? (
           <Moon className="h-4.5 w-4.5 text-indigo-400 transition-transform duration-300 group-hover:-rotate-12" />
         ) : (
           <Sun className="h-4.5 w-4.5 text-amber-500 transition-transform duration-300 group-hover:rotate-45" />
         )}
-        {theme === "system" && (
+        {effectiveTheme === "system" && (
           <span
             aria-hidden="true"
             className="absolute top-1.5 right-1.5 flex h-2 w-2"
@@ -268,16 +270,16 @@ export function ThemeToggle({
         `}
       >
         {/* Biểu tượng hiển thị theo trạng thái thực tế */}
-        {theme === "system" ? (
+        {effectiveTheme === "system" ? (
           <SunMoon className="h-4.5 w-4.5 text-primary transition-transform duration-300 group-hover:scale-110" />
-        ) : resolvedTheme === "dark" ? (
+        ) : effectiveResolved === "dark" ? (
           <Moon className="h-4.5 w-4.5 text-indigo-400 transition-transform duration-300 group-hover:-rotate-12" />
         ) : (
           <Sun className="h-4.5 w-4.5 text-amber-500 transition-transform duration-300 group-hover:rotate-45" />
         )}
 
         {/* Chấm tròn báo hiệu Realtime Auto đang hoạt động */}
-        {theme === "system" && (
+        {effectiveTheme === "system" && (
           <span
             aria-hidden="true"
             className="absolute top-1.5 right-1.5 flex h-2 w-2"
@@ -312,7 +314,7 @@ export function ThemeToggle({
               {theme === "system" && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400 ring-1 ring-inset ring-emerald-500/20">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  Live Sync
+                  {isVietnamese ? "Đồng bộ" : "Live Sync"}
                 </span>
               )}
             </div>
@@ -388,7 +390,7 @@ export function ThemeToggle({
                       </p>
                       {opt.value === "system" && (
                         <span className="rounded bg-primary/15 px-1 py-0.2 text-[9px] font-black tracking-wider text-primary uppercase">
-                          Auto
+                          {isVietnamese ? "Tự động" : "Auto"}
                         </span>
                       )}
                     </div>

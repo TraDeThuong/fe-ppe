@@ -150,7 +150,7 @@ export function SiteSelector({ variant = "default" }: SiteSelectorProps = {}) {
       </button>
 
       {open && (
-        <div className="fixed left-3 right-3 top-[64px] z-50 rounded-2xl border border-border/40 bg-card p-1.5 shadow-xl dark:border-black/60 dark:bg-card sm:absolute sm:left-0 sm:right-auto sm:top-full sm:mt-1.5 sm:w-64">
+        <div className="fixed left-3 right-3 top-[64px] z-50 rounded-2xl border border-border/40 bg-background p-1.5 shadow-[8px_8px_24px_var(--shadow-dark),-6px_-6px_20px_var(--shadow-light)] dark:border-white/10 dark:bg-background sm:absolute sm:left-0 sm:right-auto sm:top-full sm:mt-1.5 sm:w-64">
           <div className="max-h-72 overflow-y-auto space-y-1 p-0.5">
             {/* All sites option */}
             <button

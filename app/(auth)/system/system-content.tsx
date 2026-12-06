@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { RefreshButton } from "@/components/ui/refresh-action";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { PageHeader } from "@/components/features/app-shell/page-header";
+import { PageSkeleton } from "@/components/features/app-shell/page-skeleton";
 import { SystemHealthCards } from "@/components/features/system/system-health-cards";
 import type { SystemHealthFilter } from "@/components/features/system/system-health-shared";
 import {
@@ -68,6 +69,7 @@ export default function SystemContent() {
   const searchParams = useSearchParams();
 
   // Kiểm tra quyền RBAC quản trị hệ thống & điều hướng liên quan
+  const canReadSystem = authStatus === "authenticated" && can("SYSTEM_CONFIG_READ");
   const canManage = can("SYSTEM_CONFIG_MANAGE");
   const canCleanupMedia = isAdminRole(user?.role) && can("FILE_MANAGE");
   const canAccessMaintenance =
@@ -175,7 +177,7 @@ export default function SystemContent() {
       page,
       limit,
     },
-    { enabled: isConfigsTab },
+    { enabled: canReadSystem && isConfigsTab },
   );
 
   // Truy vấn danh sách cấu hình tổng thể (tối đa 100 bản ghi) để thống kê đúng phân bổ Category và Public/Private
@@ -184,10 +186,13 @@ export default function SystemContent() {
     isLoading: isLoadingAllConfigs,
     isFetching: allConfigsFetching,
     refetch: refetchAllConfigs,
-  } = useSystemConfigs({
-    page: 1,
-    limit: 100,
-  });
+  } = useSystemConfigs(
+    {
+      page: 1,
+      limit: 100,
+    },
+    { enabled: canReadSystem },
+  );
 
   const {
     data: featureFlags = [],
@@ -197,7 +202,7 @@ export default function SystemContent() {
     refetch: refetchFlags,
     toggleFlag,
     isToggling,
-  } = useFeatureFlags();
+  } = useFeatureFlags({ enabled: canReadSystem });
 
   const shouldPollHealth =
     activeTab === "health" ||
@@ -211,7 +216,9 @@ export default function SystemContent() {
     isError: isHealthError,
     refetch: refetchHealth,
     isFetching: isRefreshingHealth,
-  } = useSystemHealth(shouldPollHealth ? 30000 : false);
+  } = useSystemHealth(shouldPollHealth ? 30000 : false, {
+    enabled: canReadSystem,
+  });
 
   const {
     createConfig,
@@ -380,6 +387,10 @@ export default function SystemContent() {
       />
     </div>
   );
+
+  if (authStatus === "loading") {
+    return <PageSkeleton variant="table" />;
+  }
 
   return (
     <div className="space-y-6">

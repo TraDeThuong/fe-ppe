@@ -12,6 +12,7 @@ import {
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSite } from "@/contexts/SiteContext";
+import { hasAssignedSiteScope } from "@/lib/roles";
 import { useLocale } from "@/providers/locale-provider";
 import { useIncidentStatusCounts } from "@/hooks/incidents";
 import { useUnreadCount } from "@/hooks/notifications";
@@ -48,7 +49,8 @@ function useComputeSidebarBadges(): SidebarBadgesMap {
   const canIncidents = can("PPE_INCIDENT_READ");
   const canNotifications = can("NOTIFICATION_READ");
   const canCameras = can("PPE_CAMERA_READ");
-  const canReports = can("PPE_REPORTING_READ");
+  const hasSiteScope = hasAssignedSiteScope(user);
+  const canReports = can("PPE_REPORTING_READ") && hasSiteScope;
   const canAudit = can("AUDIT_LOG_READ");
   const canMaintenance = can("MAINTENANCE_MANAGE");
   const canCron = can("CRON_JOB_READ");

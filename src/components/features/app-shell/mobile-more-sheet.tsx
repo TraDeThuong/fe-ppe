@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronRight, LogOut, Moon, Sun, SunMoon } from "lucide-react";
+import { ChevronRight, LogOut, Moon, ShieldCheck, Sun, SunMoon } from "lucide-react";
 
 import { BottomSheet } from "@ui/bottom-sheet";
 import { EnglishFlag, VietnamFlag } from "@ui/flag-icons";
@@ -29,7 +29,7 @@ export interface MobileMoreSheetProps {
 }
 
 const rowClass =
-  "flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-[15px] transition-colors " +
+  "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-[15px] transition-colors " +
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50";
 
 /** Nội dung tab "Thêm": tài khoản · các trang còn lại · giao diện · ngôn ngữ · đăng xuất. */
@@ -95,7 +95,7 @@ export function MobileMoreSheet({
       title={isVietnamese ? "Thêm" : "More"}
       closeLabel={isVietnamese ? "Đóng" : "Close"}
     >
-      <div className="space-y-5 pt-1">
+      <div className="space-y-3.5 pt-1">
         {/* Tài khoản */}
         {user &&
           (maintenanceLocked ? (
@@ -103,15 +103,29 @@ export function MobileMoreSheet({
               {accountContent}
             </div>
           ) : (
-            <Link
-              href="/settings/profile"
-              onClick={onClose}
-              aria-current={accountActive ? "page" : undefined}
-              className="flex items-center gap-3 rounded-2xl border border-border/70 bg-background p-3 shadow-nm-sm transition-shadow active:shadow-nm-pressed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-            >
-              {accountContent}
-              <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-            </Link>
+            <div className="space-y-1.5">
+              <Link
+                href="/settings/profile"
+                onClick={onClose}
+                aria-current={accountActive ? "page" : undefined}
+                className="flex items-center gap-3 rounded-2xl border border-border/70 bg-background p-3 shadow-nm-sm transition-shadow active:shadow-nm-pressed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+              >
+                {accountContent}
+                <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+              </Link>
+              <Link
+                href="/settings/security"
+                onClick={onClose}
+                aria-current={pathname.startsWith("/settings/security") || pathname === "/change-password" ? "page" : undefined}
+                className={`${rowClass} font-medium text-foreground hover:bg-foreground/5`}
+              >
+                <ShieldCheck className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate">
+                  {isVietnamese ? "Bảo mật & Đổi mật khẩu" : "Security & Password"}
+                </span>
+                <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              </Link>
+            </div>
           ))}
 
         {/* Các trang còn lại */}

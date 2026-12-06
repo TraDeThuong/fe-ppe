@@ -16,6 +16,7 @@ import { ApiError } from "@/lib/axios";
 import { PASSWORD_MAX_LENGTH } from "@/lib/password-policy";
 import { stripQueryParams } from "@/lib/safe-redirect";
 import { useLocale } from "@/providers/locale-provider";
+import { useRetranslateFormErrors } from "@/hooks/auth/use-retranslate-form-errors";
 import { ErrorCode } from "@/types";
 import { PasswordChecklist } from "../password-checklist";
 
@@ -30,7 +31,7 @@ type ResetFailure =
   | { kind: "generic"; message: string };
 
 export function ResetPasswordForm() {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const router = useRouter();
 
   // Token reset đọc 1 lần duy nhất từ URL lúc mount:
@@ -77,6 +78,7 @@ export function ResetPasswordForm() {
     resolver: zodResolver(schema),
     defaultValues: { newPassword: "", confirmPassword: "" },
   });
+  useRetranslateFormErrors(form, locale);
 
   const resetPassword = useResetPassword({
     suppressToast: true,

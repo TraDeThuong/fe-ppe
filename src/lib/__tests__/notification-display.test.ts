@@ -116,4 +116,52 @@ describe("notification-display", () => {
     assert.equal(broadcast.kind, "BROADCAST");
     assert.equal(broadcast.isBroadcast, true);
   });
+
+  it("localizes PPE alert to clean English and resolves raw camera UUIDs without leaking UUID", () => {
+    const camUuid = "01a2083c-5e44-7e29-ad45-27ae023ab779";
+    const item = makeNotification({
+      incidentId: "inc-456",
+      severity: "HIGH",
+      title: "🚨 Cảnh báo vi phạm PPE [HIGH]: NO_HELMET tại Công trường",
+      content: `Phát hiện vi phạm NO_HELMET tại vị trí camera ${camUuid}. Mức độ: HIGH. Vui lòng kiểm tra và xử lý ngay.`,
+    });
+
+    const enParsed = parseNotificationDisplay(item, false, {
+      resolveCameraCode: (id) => (id === camUuid ? "CAM-03" : undefined),
+    });
+    assert.equal(enParsed.cameraCode, "CAM-03");
+    assert.equal(
+      enParsed.cleanTitle,
+      "PPE Violation Alert: No Hard Hat at Construction Site",
+    );
+    assert.equal(
+      enParsed.cleanBody,
+      "Detected No Hard Hat at camera CAM-03. Please inspect and resolve promptly.",
+    );
+    assert.equal(enParsed.cleanBody.includes(camUuid), false);
+
+    const viFallback = parseNotificationDisplay(item, true);
+    assert.equal(viFallback.cleanBody.includes(camUuid), false);
+    assert.ok(viFallback.cleanBody.includes("CAM-01A208"));
+  });
+
+  it("handles Vietnamese unknown camera text without truncating to 'camera Ch'", () => {
+    const item = makeNotification({
+      incidentId: "inc-789",
+      severity: "HIGH",
+      title: "🚨 Cảnh báo vi phạm PPE [HIGH]: NO_HELMET tại Công trường",
+      content:
+        "Phát hiện vi phạm NO_HELMET tại vị trí camera Chưa xác định. Mức độ: HIGH. Vui lòng kiểm tra và xử lý ngay.",
+    });
+
+    const enParsed = parseNotificationDisplay(item, false);
+    assert.equal(enParsed.cameraCode, undefined);
+    assert.equal(
+      enParsed.cleanBody,
+      "Detected No Hard Hat at unknown camera. Please inspect and resolve promptly.",
+    );
+
+    const viParsed = parseNotificationDisplay(item, true);
+    assert.ok(viParsed.cleanBody.includes("camera Chưa xác định"));
+  });
 });

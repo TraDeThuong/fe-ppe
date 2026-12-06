@@ -30,18 +30,21 @@ export function PasswordChecklist({ titleKey, labelPrefix, password }: PasswordC
   return (
     <div>
       <p className="text-xs font-semibold text-muted-foreground">{t(titleKey)}</p>
-      <ul className="mt-2 space-y-1.5">
+      <ul className="mt-1.5 grid grid-cols-1 gap-x-3 gap-y-1 sm:grid-cols-2">
         {checks.map((check) => (
           <li
             key={check.id}
             data-satisfied={check.pass}
             className={[
-              "flex items-center gap-2 text-xs transition-colors",
+              "flex items-center gap-1.5 text-xs leading-tight transition-colors",
+              check.id === "special" ? "sm:col-span-2" : "",
               check.pass ? "text-success" : "text-muted-foreground",
-            ].join(" ")}
+            ]
+              .filter(Boolean)
+              .join(" ")}
           >
             <Check
-              className={["size-3.5", check.pass ? "text-success" : "opacity-30"].join(" ")}
+              className={["size-3.5 shrink-0", check.pass ? "text-success" : "opacity-30"].join(" ")}
               aria-hidden="true"
             />
             {t(check.labelKey)}

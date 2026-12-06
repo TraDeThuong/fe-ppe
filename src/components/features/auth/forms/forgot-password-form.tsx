@@ -14,6 +14,7 @@ import { shouldToastError, useForgotPassword } from "@/hooks/auth";
 import { ApiError } from "@/lib/axios";
 import { normalizeEmail } from "@/lib/email";
 import { useLocale } from "@/providers/locale-provider";
+import { useRetranslateFormErrors } from "@/hooks/auth/use-retranslate-form-errors";
 import { ErrorCode } from "@/types";
 import {
   isTurnstileConfigured,
@@ -31,7 +32,7 @@ type ForgotPasswordFailure =
   | { kind: "generic"; message: string };
 
 export function ForgotPasswordForm() {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const router = useRouter();
   const turnstileRef = useRef<TurnstileFieldHandle>(null);
 
@@ -55,6 +56,7 @@ export function ForgotPasswordForm() {
     resolver: zodResolver(schema),
     defaultValues: { email: "" },
   });
+  useRetranslateFormErrors(form, locale);
 
   const forgotPassword = useForgotPassword({
     suppressToast: true,

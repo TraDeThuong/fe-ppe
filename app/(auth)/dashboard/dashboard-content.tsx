@@ -26,7 +26,8 @@ import {
   useDashboardPeriod,
 } from "@/hooks/dashboard/use-dashboard-data";
 import { dashboardIncidentHref } from "@/lib/dashboard-data";
-import { isAdminRole } from "@/lib/roles";
+import { useCan } from "@/hooks/use-can";
+import { hasAssignedSiteScope, isAdminRole } from "@/lib/roles";
 import type { IncidentAggregationMode } from "@/lib/incident-cluster-engine";
 import { Button } from "@/components/ui/button";
 import {
@@ -175,11 +176,12 @@ export default function DashboardContent() {
   const permissions = user?.permissions ?? [];
   const authenticated = status === "authenticated" && !!user;
   const isAdmin = isAdminRole(user?.role);
+  const hasSiteScope = hasAssignedSiteScope(user);
 
   const canViewReports =
-    authenticated && (isAdmin || permissions.includes("PPE_REPORTING_READ"));
+    authenticated && hasSiteScope && (isAdmin || permissions.includes("PPE_REPORTING_READ"));
   const canExportReports =
-    authenticated && (isAdmin || permissions.includes("PPE_REPORTING_EXPORT"));
+    authenticated && hasSiteScope && (isAdmin || permissions.includes("PPE_REPORTING_EXPORT"));
   const canViewIncidents =
     authenticated && (isAdmin || permissions.includes("PPE_INCIDENT_READ"));
   const canReviewIncidents =
@@ -191,7 +193,7 @@ export default function DashboardContent() {
   const canViewSites =
     authenticated && (isAdmin || permissions.includes("PPE_SITE_READ"));
   const canViewAiMetrics =
-    authenticated && (isAdmin || permissions.includes("PPE_AI_METRICS_READ"));
+    authenticated && hasSiteScope && (isAdmin || permissions.includes("PPE_AI_METRICS_READ"));
   const canViewAiModels =
     authenticated && (isAdmin || permissions.includes("PPE_MODEL_READ"));
   const canViewAi = canViewAiMetrics || canViewAiModels;

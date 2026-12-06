@@ -122,8 +122,8 @@ describe("NotFoundView Component Suite", () => {
       "Includes dashboard link for authenticated user",
     );
     assert.ok(
-      html.includes("Về Bảng điều khiển") || html.includes("Back to Dashboard"),
-      "Includes Back to Dashboard button",
+      html.includes("Về trang Tổng quan") || html.includes("Back to Overview"),
+      "Includes Back to Overview button",
     );
   });
 

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Loader2, LogOut, ShieldCheck, TriangleAlert } from "lucide-react";
 
 import { Button } from "@ui/button";
+import { AuthShell } from "@/components/features/auth/auth-shell";
 
 import { useConfirmDeactivate } from "@/hooks/auth";
 import { ApiError } from "@/lib/axios";
@@ -82,127 +83,113 @@ export default function DeactivateConfirmPage() {
   // ── Đang đọc token (trước hydrate) / đang xác nhận ──
   if (status.kind === "loading" || status.kind === "verifying") {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-background p-6">
-        <div className="flex flex-col items-center gap-4" aria-busy="true">
+      <AuthShell title={t("deactivateConfirm.confirmTitle")}>
+        <div className="flex flex-col items-center gap-4 py-8 text-center" aria-busy="true">
           <Loader2 className="size-8 animate-spin text-primary" aria-hidden="true" />
           <p className="text-sm text-muted-foreground">
             {status.kind === "verifying" ? t("deactivateConfirm.verifying") : t("common.loading")}
           </p>
         </div>
-      </main>
+      </AuthShell>
     );
   }
 
   // ── Chờ người dùng xác nhận (chống link scanner tự kích hoạt) ──
   if (status.kind === "confirm") {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-background p-4 sm:p-6">
+      <AuthShell
+        title={t("deactivateConfirm.confirmTitle")}
+        description={t("deactivateConfirm.confirmMessage")}
+      >
         <div
           data-testid="deactivate-confirm-prompt"
-          className="w-full max-w-md rounded-2xl sm:rounded-[1.75rem] border border-border/40 bg-card p-5 sm:p-8 text-center shadow-[8px_8px_20px_var(--shadow-dark),-8px_-8px_20px_var(--shadow-light)]"
+          className="flex flex-col items-center gap-5 py-2 text-center"
         >
-          <div className="flex flex-col items-center gap-4">
-            <TriangleAlert className="size-10 text-warning" aria-hidden="true" />
-            <h1 className="text-lg font-bold tracking-tight text-foreground">
-              {t("deactivateConfirm.confirmTitle")}
-            </h1>
-            <p className="text-sm leading-6 text-muted-foreground">
-              {t("deactivateConfirm.confirmMessage")}
-            </p>
-            <div className="mt-2 flex w-full flex-col gap-2">
-              <Button
-                variant="danger"
-                className="w-full"
-                disabled={confirm.isPending}
-                onClick={submitConfirm}
-              >
-                {t("deactivateConfirm.confirmAction")}
-              </Button>
-              <Button variant="outline" className="w-full" onClick={() => router.replace("/")}>
-                {t("deactivateConfirm.cancel")}
-              </Button>
-            </div>
+          <span className="flex size-14 items-center justify-center rounded-full bg-warning/15 text-warning">
+            <TriangleAlert className="size-7" aria-hidden="true" />
+          </span>
+          <div className="flex w-full flex-col gap-2.5">
+            <Button
+              variant="danger"
+              className="w-full"
+              disabled={confirm.isPending}
+              onClick={submitConfirm}
+            >
+              {t("deactivateConfirm.confirmAction")}
+            </Button>
+            <Button variant="outline" className="w-full" onClick={() => router.replace("/")}>
+              {t("deactivateConfirm.cancel")}
+            </Button>
           </div>
         </div>
-      </main>
+      </AuthShell>
     );
   }
 
   // ── Thành công: màn "tạm biệt" ──
   if (status.kind === "success") {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-background p-4 sm:p-6">
+      <AuthShell
+        title={t("deactivateConfirm.successTitle")}
+        description={t("deactivateConfirm.successMessage")}
+      >
         <div
           data-testid="deactivate-confirm-success"
-          className="w-full max-w-md rounded-2xl sm:rounded-[1.75rem] border border-border/40 bg-card p-5 sm:p-8 text-center shadow-[8px_8px_20px_var(--shadow-dark),-8px_-8px_20px_var(--shadow-light)]"
+          className="flex flex-col items-center gap-5 py-2 text-center"
         >
-          <div className="flex flex-col items-center gap-4">
-            <span className="flex size-14 items-center justify-center rounded-full bg-success/15 text-success">
-              <ShieldCheck className="size-7" aria-hidden="true" />
-            </span>
-            <h1 className="text-xl font-bold tracking-tight text-foreground">
-              {t("deactivateConfirm.successTitle")}
-            </h1>
-            <p className="text-sm leading-6 text-muted-foreground">
-              {t("deactivateConfirm.successMessage")}
-            </p>
-            <Button className="mt-2 w-full" onClick={() => router.replace("/login")}>
-              {t("deactivateConfirm.backToLogin")}
-            </Button>
-          </div>
+          <span className="flex size-14 items-center justify-center rounded-full bg-success/15 text-success">
+            <ShieldCheck className="size-7" aria-hidden="true" />
+          </span>
+          <Button className="w-full" onClick={() => router.replace("/login")}>
+            {t("deactivateConfirm.backToLogin")}
+          </Button>
         </div>
-      </main>
+      </AuthShell>
     );
   }
 
   // ── Link thiếu token / token hết hạn hoặc sai ──
   if (status.kind === "missingToken" || status.kind === "invalidToken") {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-background p-4 sm:p-6">
+      <AuthShell
+        title={t("deactivateConfirm.invalidTitle")}
+        description={t("deactivateConfirm.invalidMessage")}
+      >
         <div
           data-testid="deactivate-confirm-invalid"
-          className="w-full max-w-md rounded-2xl sm:rounded-[1.75rem] border border-border/40 bg-card p-5 sm:p-8 text-center shadow-[8px_8px_20px_var(--shadow-dark),-8px_-8px_20px_var(--shadow-light)]"
+          className="flex flex-col items-center gap-5 py-2 text-center"
         >
-          <div className="flex flex-col items-center gap-4">
-            <TriangleAlert className="size-10 text-danger" aria-hidden="true" />
-            <h1 className="text-lg font-bold tracking-tight text-foreground">
-              {t("deactivateConfirm.invalidTitle")}
-            </h1>
-            <p className="text-sm leading-6 text-muted-foreground">
-              {t("deactivateConfirm.invalidMessage")}
-            </p>
-            <Button className="mt-2 w-full" onClick={() => router.replace("/login")}>
-              {t("deactivateConfirm.backToLogin")}
-            </Button>
-          </div>
+          <span className="flex size-14 items-center justify-center rounded-full bg-danger/15 text-danger">
+            <TriangleAlert className="size-7" aria-hidden="true" />
+          </span>
+          <Button className="w-full" onClick={() => router.replace("/login")}>
+            {t("deactivateConfirm.backToLogin")}
+          </Button>
         </div>
-      </main>
+      </AuthShell>
     );
   }
 
   // ── Lỗi hệ thống (mạng/5xx): cho thử lại ──
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background p-4 sm:p-6">
+    <AuthShell title={t("deactivateConfirm.errorTitle")}>
       <div
         data-testid="deactivate-confirm-error"
-        className="w-full max-w-md rounded-2xl sm:rounded-[1.75rem] border border-border/40 bg-card p-5 sm:p-8 text-center shadow-[8px_8px_20px_var(--shadow-dark),-8px_-8px_20px_var(--shadow-light)]"
+        className="flex flex-col items-center gap-5 py-2 text-center"
       >
-        <div className="flex flex-col items-center gap-4">
-          <TriangleAlert className="size-10 text-warning" aria-hidden="true" />
-          <h1 className="text-lg font-bold tracking-tight text-foreground">
-            {t("deactivateConfirm.errorTitle")}
-          </h1>
-          <div className="flex w-full flex-col gap-2">
-            <Button className="w-full" disabled={confirm.isPending} onClick={submitConfirm}>
-              {t("deactivateConfirm.retry")}
-            </Button>
-            <Button variant="outline" className="w-full" onClick={() => router.replace("/login")}>
-              <LogOut className="size-4" aria-hidden="true" />
-              {t("deactivateConfirm.backToLogin")}
-            </Button>
-          </div>
+        <span className="flex size-14 items-center justify-center rounded-full bg-warning/15 text-warning">
+          <TriangleAlert className="size-7" aria-hidden="true" />
+        </span>
+        <div className="flex w-full flex-col gap-2.5">
+          <Button className="w-full" disabled={confirm.isPending} onClick={submitConfirm}>
+            {t("deactivateConfirm.retry")}
+          </Button>
+          <Button variant="outline" className="w-full" onClick={() => router.replace("/login")}>
+            <LogOut className="size-4" aria-hidden="true" />
+            {t("deactivateConfirm.backToLogin")}
+          </Button>
         </div>
       </div>
-    </main>
+    </AuthShell>
   );
 }

@@ -14,6 +14,7 @@ import { shouldToastError, useChangePassword, useLogout } from "@/hooks/auth";
 import { ApiError } from "@/lib/axios";
 import { PASSWORD_MAX_LENGTH } from "@/lib/password-policy";
 import { useLocale } from "@/providers/locale-provider";
+import { useRetranslateFormErrors } from "@/hooks/auth/use-retranslate-form-errors";
 import { ErrorCode } from "@/types";
 import { PasswordChecklist } from "../password-checklist";
 
@@ -44,7 +45,7 @@ type ChangeFailure =
   | { kind: "generic"; message: string };
 
 export function ChangePasswordForm() {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const router = useRouter();
 
   const [failure, setFailure] = useState<ChangeFailure>({ kind: "none" });
@@ -78,6 +79,7 @@ export function ChangePasswordForm() {
     resolver: zodResolver(schema),
     defaultValues: { oldPassword: "", newPassword: "", confirmPassword: "" },
   });
+  useRetranslateFormErrors(form, locale);
 
   const changePassword = useChangePassword({
     suppressToast: true,
@@ -147,7 +149,7 @@ export function ChangePasswordForm() {
   const newPassword = form.watch("newPassword") ?? "";
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="flex flex-col gap-5">
+    <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="flex flex-col gap-3.5">
       <FormField
         id="oldPassword"
         label={t("changePassword.oldPassword")}

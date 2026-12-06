@@ -35,10 +35,20 @@ export function PageHeader({
 }: PageHeaderProps) {
   const { t } = useLocale();
 
+  const homeLabel = t("common.breadcrumb.home");
+  const visibleBreadcrumbs = (breadcrumbs ?? []).filter((crumb, idx) => {
+    if (idx !== 0) return true;
+    return (
+      crumb.href !== "/dashboard" &&
+      crumb.href !== "/" &&
+      crumb.label !== homeLabel
+    );
+  });
+
   return (
     <div className={`space-y-3 ${className}`}>
       {/* Optional Breadcrumbs — ẩn trên mobile (đã có nút quay lại ở thanh đầu trang) */}
-      {breadcrumbs && breadcrumbs.length > 0 && (
+      {visibleBreadcrumbs.length > 0 && (
         <nav
           aria-label="Breadcrumb"
           className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground max-md:hidden"
@@ -48,9 +58,9 @@ export function PageHeader({
             className="flex items-center gap-1 transition-colors hover:text-foreground"
           >
             <Home className="h-3.5 w-3.5" />
-            <span>{t("common.breadcrumb.home")}</span>
+            <span>{homeLabel}</span>
           </Link>
-          {breadcrumbs.map((crumb, idx) => (
+          {visibleBreadcrumbs.map((crumb, idx) => (
             <div key={idx} className="flex items-center gap-1.5">
               <ChevronRight className="h-3 w-3 text-muted-foreground/60" />
               {crumb.href ? (

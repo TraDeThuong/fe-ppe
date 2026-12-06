@@ -95,7 +95,7 @@ export function NotificationBell() {
   const { lastAlert } = useRealtime();
   const { enabled: soundEnabled, toggleSound, playAlert } = useNotificationSound();
   const { getCameraCode, getSiteName } = useEntityLookup({
-    enabled: canReadNotifications,
+    enabled: canReadNotifications && (open || Boolean(lastAlert)),
   });
 
   // Lưu tham chiếu mới nhất cho lookup & locale để effect SSE không đổ chuông lặp khi catalog refresh
@@ -241,7 +241,11 @@ export function NotificationBell() {
       );
       return;
     }
-    const parsed = parseNotificationDisplay(item, isVietnamese);
+    const parseOptions = {
+      resolveCameraCode: (cameraId: string) => getCameraCode(cameraId, ""),
+      resolveSiteName: (siteId: string) => getSiteName(siteId, ""),
+    };
+    const parsed = parseNotificationDisplay(item, isVietnamese, parseOptions);
     if (parsed.incidentHref) {
       router.push(parsed.incidentHref);
     } else if (item.actionUrl) {
@@ -257,7 +261,7 @@ export function NotificationBell() {
         onClick={() => setOpen((v) => !v)}
         aria-label={t("header.notifications.title")}
         aria-expanded={open}
-        className={`relative flex size-9 sm:size-10 items-center justify-center rounded-xl border border-border/40 bg-background text-foreground shadow-[3px_3px_6px_var(--shadow-dark),-3px_-3px_6px_var(--shadow-light)] transition-all hover:text-primary active:shadow-[inset_2px_2px_4px_var(--shadow-dark)] ${
+        className={`relative flex size-9 items-center justify-center rounded-xl border border-[color-mix(in_srgb,var(--shadow-light)_30%,transparent)] bg-background text-foreground shadow-[2px_2px_5px_color-mix(in_srgb,var(--shadow-dark)_20%,transparent),-2px_-2px_5px_color-mix(in_srgb,var(--shadow-light)_70%,transparent)] transition-all hover:text-primary active:shadow-[inset_2px_2px_4px_var(--shadow-dark)] ${
           isRinging ? "animate-bounce text-primary ring-2 ring-primary/40" : ""
         }`}
       >
@@ -351,7 +355,10 @@ export function NotificationBell() {
               bellClusters.map((cluster) => {
                 const item = cluster.primary;
                 const isRead = cluster.unreadCount === 0;
-                const parsedItem = parseNotificationDisplay(item, isVietnamese);
+                const parsedItem = parseNotificationDisplay(item, isVietnamese, {
+                  resolveCameraCode: (cameraId) => getCameraCode(cameraId, ""),
+                  resolveSiteName: (siteId) => getSiteName(siteId, ""),
+                });
                 const incStatus = item.incidentId
                   ? incidentStatusMap.get(item.incidentId)
                   : undefined;

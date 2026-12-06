@@ -18,6 +18,8 @@ import {
   recordActivity,
   shouldRestoreSession,
 } from "@/lib/session-manager";
+import { markSkipNextOnce } from "@/lib/safe-redirect";
+import { matchesRoutePrefix, PROTECTED_AUTH_PREFIXES } from "@/config/routes";
 
 /** Khoảng chờ trước khi thử khôi phục phiên lại sau lỗi tạm thời (mất mạng, 5xx, 429) */
 const RESTORE_RETRY_MS = 10_000;
@@ -157,6 +159,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [clearClientSession]);
 
   const logout = useCallback(async () => {
+    markSkipNextOnce();
+    await queryClient.cancelQueries();
     let loggedOutOnServer = false;
     try {
       await authService.logout({
@@ -168,7 +172,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       clearClientSession();
       if (!loggedOutOnServer) {
-        void purgeSessionCookies();
+        await purgeSessionCookies();
+      }
+      if (
+        typeof window !== "undefined" &&
+        typeof navigator !== "undefined" &&
+        !navigator.userAgent.toLowerCase().includes("jsdom") &&
+        matchesRoutePrefix(window.location.pathname, PROTECTED_AUTH_PREFIXES)
+      ) {
+        window.location.replace("/login");
       }
     }
   }, [clearClientSession]);

@@ -94,6 +94,16 @@ export function AuthLayoutClient({ children }: { children: React.ReactNode }) {
   // nếu layout chặn thì page bị drop khỏi instant-navigation validation.
   // Trang con tự hiển thị skeleton theo status; redirect ở effect dưới.
   if (!user) {
+    if (status === "unauthenticated") {
+      return (
+        <>
+          {routeGuard}
+          <div className="flex min-h-screen items-center justify-center bg-background text-muted-foreground">
+            <p>{t("guard.skeleton")}</p>
+          </div>
+        </>
+      );
+    }
     return (
       <>
         {routeGuard}
@@ -105,7 +115,7 @@ export function AuthLayoutClient({ children }: { children: React.ReactNode }) {
   if (!user.isActive) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background p-4 sm:p-6">
-        <div className="w-full max-w-md rounded-2xl bg-card p-5 sm:p-8 text-center shadow-[8px_8px_16px_var(--shadow-dark),-8px_-8px_16px_var(--shadow-light)]">
+        <div className="w-full max-w-md rounded-2xl border border-border/40 bg-background p-5 sm:p-8 text-center shadow-[8px_8px_16px_var(--shadow-dark),-8px_-8px_16px_var(--shadow-light)]">
           <h1 className="text-lg font-semibold text-foreground">
             {t("guard.inactiveTitle")}
           </h1>

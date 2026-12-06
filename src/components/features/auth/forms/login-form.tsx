@@ -41,6 +41,7 @@ import {
 } from "@/lib/safe-redirect";
 import { getRememberedEmail, isRememberMe } from "@/lib/session-manager";
 import { useLocale } from "@/providers/locale-provider";
+import { useRetranslateFormErrors } from "@/hooks/auth/use-retranslate-form-errors";
 import { ErrorCode, type GoogleAuthUrlParams } from "@/types";
 import {
   isTurnstileConfigured,
@@ -79,7 +80,7 @@ function formatCountdown(totalSeconds: number): string {
 }
 
 export function LoginForm() {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const router = useRouter();
   const turnstileRef = useRef<TurnstileFieldHandle>(null);
   const submitLockRef = useRef(false);
@@ -111,6 +112,7 @@ export function LoginForm() {
     resolver: zodResolver(schema),
     defaultValues: { email: "", password: "", rememberMe: false },
   });
+  useRetranslateFormErrors(form, locale);
 
   // Tự động điền email và trạng thái ghi nhớ nếu đã từng tick ghi nhớ đăng nhập
   useEffect(() => {

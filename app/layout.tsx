@@ -20,8 +20,8 @@ export const metadata: Metadata = {
   description: "Hệ thống giám sát an toàn lao động Smart PPE",
 };
 
-// Đặt data-theme trước first paint để tránh flash sai theme (hệ thống tự động theo ngày 06:00-18:00 và đêm 18:00-06:00)
-const themeScript = `(function(){try{var t=localStorage.getItem("theme");if(t!=="dark"&&t!=="light"){var h=new Date().getHours();t=(h>=6&&h<18)?"light":"dark"}document.documentElement.setAttribute("data-theme",t)}catch(e){}})()`;
+// Đặt data-theme và lang trước first paint để tránh flash sai theme/ngôn ngữ
+const themeScript = `(function(){try{var t=localStorage.getItem("theme");if(t!=="dark"&&t!=="light"){var h=new Date().getHours();t=(h>=6&&h<18)?"light":"dark"}document.documentElement.setAttribute("data-theme",t);var l=localStorage.getItem("ppe.locale");if(l==="en-US"||l==="vi-VN"){document.documentElement.lang=l}}catch(e){}})()`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
@@ -34,7 +34,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <InlineScript html={themeScript} />
       </head>
-      <body className="min-h-full flex flex-col">
+      <body suppressHydrationWarning className="min-h-full flex flex-col">
         <AppProviders>{children}</AppProviders>
       </body>
     </html>

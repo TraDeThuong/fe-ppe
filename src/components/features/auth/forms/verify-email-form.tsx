@@ -15,6 +15,7 @@ import { ApiError } from "@/lib/axios";
 import { normalizeEmail } from "@/lib/email";
 import { stripQueryParams } from "@/lib/safe-redirect";
 import { useLocale } from "@/providers/locale-provider";
+import { useRetranslateFormErrors } from "@/hooks/auth/use-retranslate-form-errors";
 import { ErrorCode } from "@/types";
 import {
   isTurnstileConfigured,
@@ -42,6 +43,7 @@ function StatusPanel({
   message,
   actions,
   tone = "success",
+  showBackToLogin = true,
 }: {
   testId: string;
   icon: React.ReactNode;
@@ -49,6 +51,7 @@ function StatusPanel({
   message: string;
   actions?: React.ReactNode;
   tone?: "success" | "warning";
+  showBackToLogin?: boolean;
 }) {
   const { t } = useLocale();
   const router = useRouter();
@@ -67,16 +70,18 @@ function StatusPanel({
       <p className="max-w-sm text-sm leading-6 text-muted-foreground">{message}</p>
       <div className="flex flex-col items-center gap-3">
         {actions}
-        <Button type="button" variant="outline" onClick={() => router.replace("/login")}>
-          {t("verifyEmail.backToLogin")}
-        </Button>
+        {showBackToLogin && (
+          <Button type="button" variant="outline" onClick={() => router.replace("/login")}>
+            {t("verifyEmail.backToLogin")}
+          </Button>
+        )}
       </div>
     </div>
   );
 }
 
 function ResendPanel() {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const turnstileRef = useRef<TurnstileFieldHandle>(null);
 
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
@@ -103,6 +108,7 @@ function ResendPanel() {
     resolver: zodResolver(schema),
     defaultValues: { email: "" },
   });
+  useRetranslateFormErrors(form, locale);
 
   const resend = useResendVerification({
     suppressToast: true,
@@ -333,6 +339,7 @@ export function VerifyEmailForm() {
         icon={<Mail className="size-7" aria-hidden="true" />}
         title={t("verifyEmail.confirmTitle")}
         message={t("verifyEmail.confirmMessage")}
+        showBackToLogin={false}
         actions={
           <Button type="button" onClick={submitVerify} disabled={verify.isPending}>
             {t("verifyEmail.confirmAction")}

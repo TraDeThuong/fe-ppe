@@ -15,6 +15,7 @@ import { ApiError } from "@/lib/axios";
 import { PASSWORD_MAX_LENGTH } from "@/lib/password-policy";
 import { normalizeEmail } from "@/lib/email";
 import { useLocale } from "@/providers/locale-provider";
+import { useRetranslateFormErrors } from "@/hooks/auth/use-retranslate-form-errors";
 import { ErrorCode } from "@/types";
 import { PasswordChecklist } from "../password-checklist";
 import {
@@ -36,7 +37,7 @@ type RegisterFailure =
   | { kind: "generic"; message: string };
 
 export function RegisterForm() {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const router = useRouter();
   const turnstileRef = useRef<TurnstileFieldHandle>(null);
 
@@ -76,6 +77,7 @@ export function RegisterForm() {
     resolver: zodResolver(schema),
     defaultValues: { email: "", password: "", confirmPassword: "", fullName: "" },
   });
+  useRetranslateFormErrors(form, locale);
 
   const register = useRegister({
     suppressToast: true,
@@ -168,7 +170,7 @@ export function RegisterForm() {
   const password = form.watch("password") ?? "";
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="flex flex-col gap-5">
+    <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="flex flex-col gap-3">
       <FormField id="fullName" label={t("register.fullName")} error={form.formState.errors.fullName?.message}>
         <Input
           autoComplete="name"
@@ -196,33 +198,35 @@ export function RegisterForm() {
         />
       </FormField>
 
-      <FormField
-        id="password"
-        label={t("register.password")}
-        required
-        error={form.formState.errors.password?.message}
-      >
-        <PasswordInput
-          autoComplete="new-password"
-          placeholder={t("register.passwordPlaceholder")}
-          disabled={register.isPending}
-          {...form.register("password")}
-        />
-      </FormField>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <FormField
+          id="password"
+          label={t("register.password")}
+          required
+          error={form.formState.errors.password?.message}
+        >
+          <PasswordInput
+            autoComplete="new-password"
+            placeholder={t("register.passwordPlaceholder")}
+            disabled={register.isPending}
+            {...form.register("password")}
+          />
+        </FormField>
 
-      <FormField
-        id="confirmPassword"
-        label={t("register.confirmPassword")}
-        required
-        error={form.formState.errors.confirmPassword?.message}
-      >
-        <PasswordInput
-          autoComplete="new-password"
-          placeholder={t("register.confirmPasswordPlaceholder")}
-          disabled={register.isPending}
-          {...form.register("confirmPassword")}
-        />
-      </FormField>
+        <FormField
+          id="confirmPassword"
+          label={t("register.confirmPassword")}
+          required
+          error={form.formState.errors.confirmPassword?.message}
+        >
+          <PasswordInput
+            autoComplete="new-password"
+            placeholder={t("register.confirmPasswordPlaceholder")}
+            disabled={register.isPending}
+            {...form.register("confirmPassword")}
+          />
+        </FormField>
+      </div>
 
       {/* Checklist password policy realtime — cập nhật theo từng ký tự gõ */}
       <PasswordChecklist

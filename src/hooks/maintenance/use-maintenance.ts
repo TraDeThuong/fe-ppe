@@ -33,8 +33,9 @@ export function useMaintenanceStatus(options?: {
     refetchInterval: (query) =>
       options?.refetchInterval ?? (query.state.status === "error" ? 10_000 : 30_000),
     refetchOnWindowFocus: (query) => query.state.status === "error",
+    refetchOnMount: false,
     refetchOnReconnect: true,
-    staleTime: 10000,
+    staleTime: 30_000,
     enabled: options?.enabled ?? true,
   });
 

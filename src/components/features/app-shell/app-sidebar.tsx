@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -9,7 +10,6 @@ import {
   ChevronsRight,
   HardHat,
   Loader2,
-  ShieldCheck,
 } from "lucide-react";
 
 import { useAuth } from "@/contexts/AuthContext";
@@ -45,10 +45,17 @@ export function AppSidebar({
 
   const [collapsed, setCollapsed] = useState(false);
   const [pendingRoute, setPendingRoute] = useState<string | null>(null);
+  const [collapsedTooltip, setCollapsedTooltip] = useState<{
+    label: string;
+    badge?: SidebarBadgesMap[string];
+    top: number;
+    left: number;
+  } | null>(null);
 
   useEffect(() => {
     setPendingRoute(null);
-  }, [pathname]);
+    setCollapsedTooltip(null);
+  }, [pathname, collapsed]);
 
   useEffect(() => {
     const stored = window.localStorage.getItem(COLLAPSED_KEY);
@@ -191,9 +198,11 @@ export function AppSidebar({
 
       {/* Navigation */}
       <nav
-        aria-label="Main navigation"
-        className="relative z-10 flex-1 space-y-3 overflow-x-hidden
-          overflow-y-auto px-3 py-3"
+        aria-label={isVietnamese ? "Điều hướng chính" : "Main navigation"}
+        className={[
+          "relative z-10 flex-1 space-y-3 overflow-x-hidden overflow-y-auto py-3",
+          iconOnly ? "px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : "px-3",
+        ].join(" ")}
       >
         {groups.map((group) => {
           const groupItems = items.filter(
@@ -256,7 +265,28 @@ export function AppSidebar({
                             setPendingRoute(item.route);
                           }
                         }}
-                        title={iconOnly ? collapsedAccessibleLabel : undefined}
+                        onMouseEnter={(e) => {
+                          if (!iconOnly) return;
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          setCollapsedTooltip({
+                            label: itemLabel,
+                            badge,
+                            top: rect.top + rect.height / 2,
+                            left: rect.right + 12,
+                          });
+                        }}
+                        onMouseLeave={() => setCollapsedTooltip(null)}
+                        onFocus={(e) => {
+                          if (!iconOnly) return;
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          setCollapsedTooltip({
+                            label: itemLabel,
+                            badge,
+                            top: rect.top + rect.height / 2,
+                            left: rect.right + 12,
+                          });
+                        }}
+                        onBlur={() => setCollapsedTooltip(null)}
                         aria-label={
                           iconOnly ? collapsedAccessibleLabel : undefined
                         }
@@ -373,22 +403,6 @@ export function AppSidebar({
                             <Loader2 className="h-2.5 w-2.5 animate-spin text-primary" />
                           </span>
                         )}
-
-                        {/* Tooltip for collapsed desktop sidebar */}
-                        {iconOnly && (
-                          <span
-                            aria-hidden="true"
-                            className="pointer-events-none absolute left-[calc(100%+12px)]
-                              z-50 hidden whitespace-nowrap rounded-xl
-                              border border-white/40 bg-background px-3 py-2
-                              text-xs font-medium text-foreground
-                              shadow-[5px_5px_12px_var(--shadow-dark),-3px_-3px_8px_var(--shadow-light)]
-                              group-hover/item:flex group-hover/item:items-center group-hover/item:gap-2"
-                          >
-                            <span>{itemLabel}</span>
-                            {badge && <SidebarBadge badge={badge} size="sm" />}
-                          </span>
-                        )}
                       </Link>
                     </li>
                   );
@@ -404,38 +418,6 @@ export function AppSidebar({
         className="relative z-10 shrink-0 border-t border-[var(--shadow-dark)]/10
           p-3 shadow-[0_-1px_0_var(--shadow-light)]"
       >
-        {!iconOnly && (
-          <div
-            className="mb-3 flex items-center gap-2 rounded-2xl
-              border border-white/30 bg-background/70 p-3
-              shadow-[inset_2px_2px_5px_var(--shadow-dark),inset_-2px_-2px_5px_var(--shadow-light)]
-              dark:border-white/5"
-          >
-            <span
-              className="flex h-8 w-8 shrink-0 items-center justify-center
-                rounded-xl bg-background text-primary shadow-nm-sm"
-            >
-              <ShieldCheck className="h-4 w-4" />
-            </span>
-
-            <span className="min-w-0">
-              <span className="block truncate text-[10px] font-semibold text-foreground">
-                Smart PPE
-              </span>
-
-              <span className="mt-0.5 block text-[9px] text-muted-foreground">
-                {isVietnamese ? "Không gian an toàn" : "Safety workspace"}
-              </span>
-            </span>
-
-            <span
-              aria-hidden="true"
-              className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full
-                bg-primary shadow-[0_0_6px_var(--shadow-dark)]"
-            />
-          </div>
-        )}
-
         <Button
           type="button"
           variant="outline"
@@ -459,20 +441,23 @@ export function AppSidebar({
                 ? "Thu gọn menu"
                 : "Collapse sidebar"
           }
-          className="hidden h-10 w-full items-center justify-center gap-2
-            rounded-2xl border border-white/40 bg-background
-            text-muted-foreground
-            shadow-[4px_4px_8px_var(--shadow-dark),-4px_-4px_8px_var(--shadow-light)]
-            transition-all duration-300
-            hover:-translate-y-0.5 hover:text-primary hover:shadow-nm
-            active:translate-y-0 active:shadow-nm-pressed
-            dark:border-white/5 md:flex"
+          className={[
+            "hidden h-10 w-full items-center justify-center gap-2",
+            "rounded-2xl border border-white/40 bg-background",
+            "text-muted-foreground",
+            "shadow-[4px_4px_8px_var(--shadow-dark),-4px_-4px_8px_var(--shadow-light)]",
+            "transition-all duration-300",
+            "hover:-translate-y-0.5 hover:text-primary hover:shadow-nm",
+            "active:translate-y-0 active:shadow-nm-pressed",
+            "dark:border-white/5 md:flex",
+            collapsed ? "px-0" : "px-3",
+          ].join(" ")}
         >
           {collapsed ? (
-            <ChevronsRight className="h-4 w-4" />
+            <ChevronsRight className="h-4 w-4 shrink-0" />
           ) : (
             <>
-              <ChevronsLeft className="h-4 w-4" />
+              <ChevronsLeft className="h-4 w-4 shrink-0" />
               <span className="text-[11px] font-semibold">
                 {isVietnamese ? "Thu gọn menu" : "Collapse menu"}
               </span>
@@ -480,6 +465,30 @@ export function AppSidebar({
           )}
         </Button>
       </footer>
+
+      {/* Tooltip nổi cho Sidebar thu gọn — portal ra body để không bị cắt bởi overflow */}
+      {typeof document !== "undefined" &&
+        iconOnly &&
+        collapsedTooltip &&
+        createPortal(
+          <div
+            role="tooltip"
+            style={{
+              top: `${collapsedTooltip.top}px`,
+              left: `${collapsedTooltip.left}px`,
+            }}
+            className="pointer-events-none fixed z-[90] flex -translate-y-1/2 items-center gap-2
+              whitespace-nowrap rounded-xl border border-white/40 bg-background px-3 py-2
+              text-xs font-medium text-foreground dark:border-white/10
+              shadow-[5px_5px_12px_var(--shadow-dark),-3px_-3px_8px_var(--shadow-light)]"
+          >
+            <span>{collapsedTooltip.label}</span>
+            {collapsedTooltip.badge && (
+              <SidebarBadge badge={collapsedTooltip.badge} size="sm" />
+            )}
+          </div>,
+          document.body,
+        )}
     </aside>
   );
 }

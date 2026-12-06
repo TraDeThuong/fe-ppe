@@ -85,6 +85,7 @@ class SoundService {
   private isClient = typeof window !== "undefined";
   private currentUserId: string | null = null;
   private gestureUnlockerAttached = false;
+  private hasUserInteracted = false;
 
   constructor() {
     if (this.isClient) {
@@ -94,10 +95,18 @@ class SoundService {
   }
 
   /**
-   * Khởi tạo hoặc kích hoạt AudioContext sau cử chỉ của người dùng
+   * Khởi tạo hoặc kích hoạt AudioContext đúng lúc phát âm thanh, chỉ sau user gesture hợp lệ
    */
   private getAudioContext(): AudioContext | null {
     if (!this.isClient) return null;
+    const hasNativeActivation =
+      typeof navigator !== "undefined" &&
+      "userActivation" in navigator &&
+      navigator.userActivation != null
+        ? navigator.userActivation.hasBeenActive
+        : this.hasUserInteracted;
+    if (!this.hasUserInteracted || !hasNativeActivation) return null;
+
     if (!this.audioCtx) {
       const AudioCtxClass =
         window.AudioContext ||
@@ -115,16 +124,18 @@ class SoundService {
   }
 
   /**
-   * Tự động giải phóng AudioContext ngay sau tương tác đầu tiên của người dùng trên trang
+   * Đánh dấu đã có tương tác thật của người dùng; không khởi tạo AudioContext sớm
+   * để tránh cảnh báo Autoplay trên các trang không phát âm thanh (vd /login).
    */
   public initUserGestureUnlocker(): void {
     if (!this.isClient || this.gestureUnlockerAttached) return;
     this.gestureUnlockerAttached = true;
 
-    const unlock = () => {
-      const ctx = this.getAudioContext();
-      if (ctx && ctx.state === "suspended") {
-        ctx.resume().catch(() => {});
+    const unlock = (event: Event) => {
+      if (!event.isTrusted) return;
+      this.hasUserInteracted = true;
+      if (this.audioCtx && this.audioCtx.state === "suspended") {
+        this.audioCtx.resume().catch(() => {});
       }
       document.removeEventListener("click", unlock, true);
       document.removeEventListener("keydown", unlock, true);

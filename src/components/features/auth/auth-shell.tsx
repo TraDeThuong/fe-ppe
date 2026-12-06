@@ -275,7 +275,7 @@ export function AuthShell({
   }
 
   return (
-    <main className="relative isolate flex min-h-[100dvh] flex-col items-center justify-center overflow-x-hidden bg-background px-4 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-10">
+    <main className="relative isolate flex min-h-[100dvh] flex-col items-center justify-center overflow-x-hidden bg-background px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-3 lg:py-3.5">
       {/* Ambient background */}
       <div
         aria-hidden="true"
@@ -289,17 +289,17 @@ export function AuthShell({
       <NeumorphicTileWall />
 
       {/* Main Container */}
-      <div className="relative z-10 flex w-full max-w-md flex-col items-center gap-5 sm:gap-6 md:max-w-7xl">
+      <div className="relative z-10 flex w-full max-w-md flex-col items-center gap-3 sm:gap-4 md:max-w-7xl">
         {/* Top Header Bar: Logo & Theme/Language controls */}
         <header className="flex w-full items-center justify-between px-1">
           {/* Brand */}
           <div className="flex items-center gap-2.5 sm:gap-3">
-            <span className="flex size-9 sm:size-10 shrink-0 items-center justify-center rounded-xl bg-card text-primary shadow-[4px_4px_8px_var(--shadow-dark),-4px_-4px_8px_var(--shadow-light)]">
+            <span className="flex size-9 sm:size-10 shrink-0 items-center justify-center rounded-xl bg-background text-primary shadow-[4px_4px_8px_var(--shadow-dark),-4px_-4px_8px_var(--shadow-light)]">
               <HardHat className="size-4 sm:size-5" aria-hidden="true" />
             </span>
             <div className="flex flex-col">
               <span className="text-sm sm:text-base font-black tracking-wider text-foreground uppercase">
-                SMART PPE
+                {t("app.name")}
               </span>
               <span className="text-[9px] sm:text-[10px] font-semibold tracking-widest text-muted-foreground uppercase">
                 {t("authShell.brandSubtitle")}
@@ -343,10 +343,10 @@ export function AuthShell({
         >
           <div className="grid grid-cols-1 md:grid-cols-2">
             {/* Left: Recessed Image Slideshow (ẨN TRÊN MOBILE, CHỈ HIỆN TỪ md TRỞ LÊN) */}
-            <div className="hidden md:block p-4 sm:p-6 lg:p-7">
+            <div className="hidden md:block p-4 sm:p-5 lg:p-6">
               <div
                 className={[
-                  "group relative h-full min-h-[580px] rounded-[1.4rem] p-[6px]",
+                  "group relative h-full min-h-[400px] lg:min-h-[450px] rounded-[1.4rem] p-[6px]",
                   "bg-background",
                   "shadow-[inset_5px_5px_10px_var(--shadow-dark),inset_-5px_-5px_10px_var(--shadow-light)]",
                 ].join(" ")}
@@ -405,9 +405,9 @@ export function AuthShell({
               </div>
             </div>
 
-            {/* Right: Form (Căn chỉnh cân đối trên Mobile, bỏ khoảng trống pt-20 thừa thãi) */}
-            <div className="flex flex-col justify-center px-5 py-7 sm:px-8 sm:py-9 md:px-10 md:py-12 lg:px-14 xl:px-16">
-              <CardHeader className="space-y-2 px-0 pb-6 pt-0">
+            {/* Right: Form (Căn chỉnh cân đối trên Mobile & màn chiếu 1366x768) */}
+            <div className="flex flex-col justify-center px-5 py-5 sm:px-8 sm:py-6 md:px-10 md:py-5 lg:px-12 lg:py-6 xl:px-14">
+              <CardHeader className="space-y-1 px-0 pb-3 pt-0">
                 <Typography
                   variant="embossed"
                   className="text-2xl font-black sm:text-3xl lg:text-4xl"

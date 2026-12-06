@@ -1,10 +1,13 @@
 "use client";
 
+import { useContext } from "react";
 import {
   hashKey,
   useQuery,
   type UseQueryOptions,
 } from "@tanstack/react-query";
+import { AuthContext } from "@/contexts/AuthContext";
+import { hasAssignedSiteScope } from "@/lib/roles";
 import {
   fetchReportArchiveCounts,
   fetchReportHistoryForTypes,
@@ -35,7 +38,9 @@ export function useReportHistory(
   params?: ReportHistoryQueryDto,
   options?: UseReportHistoryOptions,
 ) {
-  const { scopeUserId, reportTypes, ...queryOptions } = options ?? {};
+  const authUser = useContext(AuthContext)?.user;
+  const hasScope = !authUser || hasAssignedSiteScope(authUser);
+  const { scopeUserId, reportTypes, enabled = true, ...queryOptions } = options ?? {};
   const multiTypes = reportTypes?.length ? reportTypes : undefined;
   const queryKey = reportingKeys.history(params, multiTypes, scopeUserId);
   const scopeHash = hashKey(queryKey.slice(0, -1));
@@ -63,6 +68,7 @@ export function useReportHistory(
       return hasPendingOrProcessing ? 4000 : false;
     },
     ...queryOptions,
+    enabled: Boolean(enabled) && hasScope,
   });
 }
 
@@ -76,6 +82,8 @@ export function useReportArchiveCounts(
   params: { siteId?: string },
   options?: { enabled?: boolean },
 ) {
+  const authUser = useContext(AuthContext)?.user;
+  const hasScope = !authUser || hasAssignedSiteScope(authUser);
   return useQuery<ReportArchiveCounts, Error>({
     queryKey: reportingKeys.archiveCounts(params),
     queryFn: ({ signal }) =>
@@ -83,7 +91,7 @@ export function useReportArchiveCounts(
         (query) => reportingService.getReportHistory(query, { signal }),
         params,
       ),
-    enabled: options?.enabled ?? true,
+    enabled: (options?.enabled ?? true) && hasScope,
     staleTime: 30 * 1000,
   });
 }

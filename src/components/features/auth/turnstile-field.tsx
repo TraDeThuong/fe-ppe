@@ -4,6 +4,8 @@ import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 
 import { env } from "@/config/env";
 import { pickLocaleText } from "@/lib/i18n-runtime";
+import { useLocale } from "@/providers/locale-provider";
+import { useOptionalTheme } from "@/providers/theme-provider";
 
 declare global {
   interface Window {
@@ -77,6 +79,12 @@ export const TurnstileField = forwardRef<TurnstileFieldHandle, TurnstileFieldPro
     { action, theme = "auto", size = "normal", className, onToken },
     ref,
   ) {
+    const { locale } = useLocale();
+    const themeCtx = useOptionalTheme();
+    const turnstileLang = locale === "vi-VN" ? "vi" : "en";
+    const resolvedTurnstileTheme =
+      theme === "auto" ? (themeCtx?.resolvedTheme ?? "auto") : theme;
+
     const containerRef = useRef<HTMLDivElement>(null);
     const widgetIdRef = useRef<string | null>(null);
     const onTokenRef = useRef(onToken);
@@ -107,7 +115,8 @@ export const TurnstileField = forwardRef<TurnstileFieldHandle, TurnstileFieldPro
           widgetIdRef.current = window.turnstile.render(containerRef.current, {
             sitekey: siteKey,
             action,
-            theme,
+            theme: resolvedTurnstileTheme,
+            language: turnstileLang,
             size,
             callback: (token: string) => onTokenRef.current(token),
             "expired-callback": () => onTokenRef.current(null),
@@ -125,7 +134,7 @@ export const TurnstileField = forwardRef<TurnstileFieldHandle, TurnstileFieldPro
           widgetIdRef.current = null;
         }
       };
-    }, [action, theme, size]);
+    }, [action, resolvedTurnstileTheme, turnstileLang, size]);
 
     return <div ref={containerRef} className={className} />;
   },

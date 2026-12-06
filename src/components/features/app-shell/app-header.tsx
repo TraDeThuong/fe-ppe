@@ -12,7 +12,8 @@ import { MobileTopBar } from "./mobile-top-bar";
 const headerActionClass =
   "relative z-10 flex h-9 shrink-0 items-center justify-center " +
   "rounded-xl border border-[color-mix(in_srgb,var(--shadow-light)_30%,transparent)] " +
-  "bg-background transition-all duration-200 " +
+  "bg-background shadow-[2px_2px_5px_color-mix(in_srgb,var(--shadow-dark)_20%,transparent),-2px_-2px_5px_color-mix(in_srgb,var(--shadow-light)_70%,transparent)] " +
+  "transition-all duration-200 " +
   "hover:text-primary active:shadow-nm-pressed " +
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50";
 
@@ -115,15 +116,7 @@ export function AppHeader({ maintenanceLocked = false }: AppHeaderProps = {}) {
 
             {/* Notifications */}
             {!maintenanceLocked && (
-              <div
-                className="
-                  relative z-10 flex h-9 w-9 shrink-0 items-center justify-center
-                  sm:h-9 sm:w-auto sm:rounded-xl sm:border sm:px-1
-                  sm:border-[color-mix(in_srgb,var(--shadow-light)_30%,transparent)]
-                  sm:bg-background
-                  sm:shadow-[3px_3px_6px_color-mix(in_srgb,var(--shadow-dark)_25%,transparent),-3px_-3px_6px_color-mix(in_srgb,var(--shadow-light)_75%,transparent)]
-                "
-              >
+              <div className="relative z-10 flex shrink-0 items-center justify-center">
                 <NotificationBell />
               </div>
             )}
@@ -144,8 +137,8 @@ export function AppHeader({ maintenanceLocked = false }: AppHeaderProps = {}) {
               }
               title={
                 isVietnamese
-                  ? "Chuyển sang English"
-                  : "Switch to Tiếng Việt"
+                  ? "Chuyển sang tiếng Anh"
+                  : "Switch to Vietnamese"
               }
               onClick={() => setLocale(isVietnamese ? "en-US" : "vi-VN")}
               className={`

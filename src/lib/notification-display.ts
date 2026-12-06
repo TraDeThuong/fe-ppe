@@ -132,12 +132,25 @@ function replaceViolationCodesInText(text: string, isVietnamese: boolean): strin
   );
 }
 
+export interface ParseNotificationDisplayOptions {
+  resolveCameraCode?: (cameraId: string) => string | undefined;
+  resolveSiteName?: (siteId: string) => string | undefined;
+}
+
+const UUID_INLINE_RE =
+  /\b[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b/gi;
+
+function resolveShortCameraFallback(rawUuid: string): string {
+  return `CAM-${rawUuid.slice(0, 6).toUpperCase()}`;
+}
+
 /**
  * Chuẩn hóa tiêu đề, nội dung và trích xuất metadata có cấu trúc từ bản ghi NotificationItemDto.
  */
 export function parseNotificationDisplay(
   notification: NotificationItemDto,
   isVietnamese = true,
+  options?: ParseNotificationDisplayOptions,
 ): ParsedNotificationDisplay {
   const meta = ((notification as unknown as { metadata?: Record<string, unknown>; data?: Record<string, unknown> })
     .metadata ||
@@ -198,7 +211,11 @@ export function parseNotificationDisplay(
     ? formatViolationTypeLabel(violationCode, isVietnamese)
     : undefined;
 
-  // Trích xuất mã camera từ metadata hoặc nội dung chuẩn
+  // Trích xuất mã camera từ metadata hoặc nội dung chuẩn (kể cả khi nội dung gốc chứa UUID)
+  const metaCameraId =
+    typeof meta.cameraId === "string" && UUID_RE.test(meta.cameraId)
+      ? meta.cameraId
+      : undefined;
   const metaCam =
     typeof meta.cameraCode === "string" && !UUID_RE.test(meta.cameraCode)
       ? meta.cameraCode
@@ -206,22 +223,50 @@ export function parseNotificationDisplay(
         ? meta.cameraId
         : undefined;
   const camMatch =
-    rawBody.match(/tại vị trí camera\s+([A-Za-z0-9_-]+)/i) ||
+    rawBody.match(
+      /tại vị trí camera\s+([^.,;\n]+?)(?=\s+(?:cho bạn|với|lúc)\b|[.,;\n]|$)/i,
+    ) ||
     rawBody.match(
       /tại\s+([A-Z0-9][A-Z0-9_-]{1,24})(?=\s+(?:cho bạn|với|lúc)|[:.,]|$)/,
     );
+  const rawMatchedCam = camMatch?.[1]?.trim();
+  const isUnknownCamText = Boolean(
+    rawMatchedCam &&
+      /^(chưa xác định|unknown(?:\s+camera)?)$/i.test(rawMatchedCam),
+  );
+  const matchedCamToken = isUnknownCamText ? undefined : rawMatchedCam;
+  const matchedCamUuid =
+    matchedCamToken && UUID_RE.test(matchedCamToken)
+      ? matchedCamToken
+      : metaCameraId;
+  const resolvedCamFromLookup = matchedCamUuid
+    ? options?.resolveCameraCode?.(matchedCamUuid)?.trim()
+    : undefined;
   const cameraCode =
-    metaCam || (camMatch?.[1] && !UUID_RE.test(camMatch[1]) ? camMatch[1] : undefined);
+    metaCam ||
+    (matchedCamToken && !UUID_RE.test(matchedCamToken)
+      ? matchedCamToken
+      : resolvedCamFromLookup && !UUID_RE.test(resolvedCamFromLookup)
+        ? resolvedCamFromLookup
+        : matchedCamUuid
+          ? resolveShortCameraFallback(matchedCamUuid)
+          : undefined);
 
   // Trích xuất tên công trường từ metadata hoặc tiêu đề chuẩn
+  const metaSiteId =
+    typeof meta.siteId === "string" && UUID_RE.test(meta.siteId)
+      ? meta.siteId
+      : undefined;
   const metaSite =
     typeof meta.siteName === "string" && !UUID_RE.test(meta.siteName)
       ? meta.siteName
-      : undefined;
+      : metaSiteId
+        ? options?.resolveSiteName?.(metaSiteId)?.trim()
+        : undefined;
   const siteTitleMatch = rawTitle.match(/\btại\s+(.+)$/i);
   const parsedSite = siteTitleMatch?.[1]?.trim();
   const siteName =
-    metaSite ||
+    (metaSite && !UUID_RE.test(metaSite) ? metaSite : undefined) ||
     (parsedSite &&
     parsedSite.toLowerCase() !== "công trường" &&
     !UUID_RE.test(parsedSite)
@@ -237,7 +282,7 @@ export function parseNotificationDisplay(
     .replace(/\s{2,}/g, " ")
     .replace(/\s+:/g, ":")
     .trim();
-  const cleanTitle = replaceViolationCodesInText(titleWithoutBrackets, isVietnamese) || rawTitle;
+  let cleanTitle = replaceViolationCodesInText(titleWithoutBrackets, isVietnamese) || rawTitle;
 
   // Làm sạch nội dung & tách ghi chú chỉ đạo / nghiệm thu / bình luận
   let cleanBody = rawBody;
@@ -287,6 +332,29 @@ export function parseNotificationDisplay(
   }
 
   cleanBody = replaceViolationCodesInText(cleanBody, isVietnamese);
+
+  // Khử UUID camera thô còn sót trong nội dung thông báo
+  cleanBody = cleanBody.replace(UUID_INLINE_RE, (uuid) => {
+    const resolved = options?.resolveCameraCode?.(uuid)?.trim();
+    if (resolved && !UUID_RE.test(resolved)) return resolved;
+    return cameraCode || resolveShortCameraFallback(uuid);
+  });
+
+  // Khi chuyển sang tiếng Anh, chuẩn hóa các thông báo cảnh báo PPE tiếng Việt lưu sẵn trong DB
+  if (kind === "PPE_ALERT" && !isVietnamese) {
+    const resolvedViolation = violationLabel || "PPE Violation";
+    if (/^cảnh báo vi phạm ppe\b/i.test(titleWithoutBrackets)) {
+      cleanTitle = `PPE Violation Alert: ${resolvedViolation} at ${siteName || "Construction Site"}`;
+    }
+    if (/^phát hiện vi phạm\b/i.test(rawBody)) {
+      const cameraPhrase = cameraCode
+        ? `camera ${cameraCode}`
+        : isUnknownCamText
+          ? "unknown camera"
+          : "on-site camera";
+      cleanBody = `Detected ${resolvedViolation} at ${cameraPhrase}. Please inspect and resolve promptly.`;
+    }
+  }
 
   const groupCount = incidentTarget.group?.incidentIds.length ?? 0;
   const incidentHref =

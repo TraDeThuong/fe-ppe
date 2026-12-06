@@ -149,7 +149,10 @@ export function buildIncidentToastPayload({
     },
   };
 
-  const parsed = parseNotificationDisplay(syntheticNotification, isVietnamese);
+  const parsed = parseNotificationDisplay(syntheticNotification, isVietnamese, {
+    resolveCameraCode,
+    resolveSiteName: resolveSiteName ? (id) => resolveSiteName(id, "") : undefined,
+  });
   const violationCode =
     alertData.violationType?.toUpperCase().trim() || parsed.violationCode;
   const violationLabel = violationCode
