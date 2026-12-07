@@ -25,7 +25,15 @@ function makeSites(start: number, count: number): SiteItem[] {
   });
 }
 
-async function renderSiteSelector(initialSiteId: string | null) {
+async function renderSiteSelector(
+  initialSiteId: string | null,
+  user: { id: string; role: string; permissions: string[]; siteIds?: string[] } = {
+    id: "u1",
+    role: "ADMIN",
+    permissions: ["PPE_SITE_READ"],
+    siteIds: [],
+  },
+) {
   const dom = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost:3000" });
   const globals = globalThis as Record<string, unknown>;
   const keys = ["window", "document", "HTMLElement", "Element", "Node", "localStorage", "sessionStorage", "IS_REACT_ACT_ENVIRONMENT"] as const;
@@ -65,7 +73,7 @@ async function renderSiteSelector(initialSiteId: string | null) {
           <AuthContext.Provider
             value={{
               status: "authenticated",
-              user: { id: "u1", role: "ADMIN", permissions: ["PPE_SITE_READ"], siteIds: [] } as never,
+              user: user as never,
               setUser: () => {},
               logout: async () => {},
             }}
@@ -160,6 +168,27 @@ describe("SiteSelector >100 sites", () => {
     try {
       assert.equal(view.getSiteId(), "site-105");
       assert.equal(view.dom.window.localStorage.getItem("ppe_site"), "site-105");
+    } finally {
+      await view.cleanup();
+    }
+  });
+
+  it("M1-08: tự động ghim và hiển thị tên công trường duy nhất cho non-admin chỉ có 1 công trường", async (t) => {
+    t.mock.method(siteService, "getSites", async () => ({
+      items: makeSites(1, 1),
+      meta: { page: 1, limit: 100, total: 1, totalPages: 1 },
+    }));
+
+    const view = await renderSiteSelector(null, {
+      id: "u-officer",
+      role: "SAFETY_OFFICER",
+      permissions: ["PPE_SITE_READ"],
+      siteIds: ["site-1"],
+    });
+    try {
+      assert.equal(view.getSiteId(), "site-1");
+      assert.ok(view.buttonLabel().includes("Site 1"));
+      assert.ok(!view.buttonLabel().includes("Tất cả công trường"));
     } finally {
       await view.cleanup();
     }

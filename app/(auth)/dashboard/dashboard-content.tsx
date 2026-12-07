@@ -20,16 +20,19 @@ import {
 import { incidentKeys } from "@/hooks/incidents/incident.query-keys";
 import { cameraKeys } from "@/hooks/cameras/camera.query-keys";
 import { aiMetricsKeys } from "@/hooks/ai-metrics/ai-metrics.query-keys";
-import { siteKeys, useSites } from "@/hooks/sites";
+import { siteKeys, useSitesCatalog } from "@/hooks/sites";
 import {
   useDashboardData,
   useDashboardPeriod,
 } from "@/hooks/dashboard/use-dashboard-data";
+import {
+  falseAlarmRate,
+  outcomeCountsFromStatusCounts,
+  resolutionRate,
+} from "@/lib/metrics/incident-metrics";
 import { dashboardIncidentHref } from "@/lib/dashboard-data";
-import { useCan } from "@/hooks/use-can";
 import { hasAssignedSiteScope, isAdminRole } from "@/lib/roles";
 import type { IncidentAggregationMode } from "@/lib/incident-cluster-engine";
-import { Button } from "@/components/ui/button";
 import {
   DashboardHeroHeader,
   DashboardKpiRibbon,
@@ -48,7 +51,7 @@ import {
 } from "@/components/features/dashboard/dashboard-data-state";
 import { GenerateReportModal } from "@/components/features/reports";
 import { DashboardMobileOverview } from "@/components/features/dashboard/mobile";
-import { useResponsiveVariant } from "@/hooks/use-media-query";
+import { useIsDesktop, useResponsiveVariant } from "@/hooks/use-media-query";
 import { ResolveIncidentModal } from "@/components/features/incidents/resolve-incident-modal";
 import { ReviewIncidentModal } from "@/components/features/incidents/review-incident-modal";
 import type {
@@ -83,6 +86,7 @@ export default function DashboardContent() {
   const isVietnamese = locale === "vi-VN";
   // Mobile (< 768px): bản Tổng quan gọn; bản desktop (kể cả mô hình 3D) không được mount trên điện thoại.
   const { showMobile, showDesktop } = useResponsiveVariant();
+  const isDesktopViewport = useIsDesktop();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -197,18 +201,65 @@ export default function DashboardContent() {
   const canViewAiModels =
     authenticated && (isAdmin || permissions.includes("PPE_MODEL_READ"));
   const canViewAi = canViewAiMetrics || canViewAiModels;
+  const canManageSafety =
+    authenticated &&
+    (isAdmin ||
+      permissions.includes("PPE_SAFETY_CONFIG_MANAGE") ||
+      permissions.includes("PPE_RESTRICTED_AREA_MANAGE") ||
+      permissions.includes("PPE_SITE_MANAGE"));
+
+  const showNavTabs = canViewReports;
+  const effectiveTab: DashboardTabKey =
+    !showNavTabs ||
+    (activeTab === "safety" && !canViewReports) ||
+    (activeTab === "devices" && !(canViewCameras || canViewAi))
+      ? "overview"
+      : activeTab;
+
+  const tabParam = searchParams.get("tab");
+  useEffect(() => {
+    if (!authenticated) return;
+    if (
+      activeTab !== effectiveTab ||
+      (tabParam && tabParam !== effectiveTab)
+    ) {
+      handleTabChange(effectiveTab);
+    }
+  }, [authenticated, activeTab, effectiveTab, tabParam, handleTabChange]);
+
+  const { data: sitesList = [] } = useSitesCatalog({
+    enabled: canViewSites && isReady,
+  });
+  const singleAssignedSite =
+    !isAdmin && sitesList.length === 1 ? sitesList[0] : null;
+  const effectiveSiteId = singleAssignedSite?.id ?? siteId;
+
+  useEffect(() => {
+    if (!isReady || !singleAssignedSite) return;
+    if (siteId !== singleAssignedSite.id) {
+      setSiteId(singleAssignedSite.id);
+    }
+  }, [isReady, singleAssignedSite, siteId, setSiteId]);
+
+  const siteName =
+    sitesList.find((site) => site.id === effectiveSiteId)?.name ??
+    singleAssignedSite?.name ??
+    (effectiveSiteId
+      ? `Site #${effectiveSiteId.slice(0, 8)}`
+      : t("dashboard.data.allSites"));
 
   // 100% REAL queries from existing backend endpoints
   const data = useDashboardData({
     userId: user?.id,
-    siteId,
+    siteId: effectiveSiteId,
     period,
-    activeTab,
+    activeTab: effectiveTab,
+    desktopOnly: isDesktopViewport,
     ready: authenticated && isReady,
     incidents: canViewIncidents,
     analytics: canViewReports,
     cameras: canViewCameras,
-    cameraCatalog: activeTab === "devices",
+    cameraCatalog: effectiveTab === "devices" && isDesktopViewport,
     model: canViewAiModels,
     aiMetrics: canViewAiMetrics,
     groupingMode,
@@ -217,13 +268,13 @@ export default function DashboardContent() {
 
   const {
     periodQuery,
+    periodCountsQuery,
     pendingQuery,
     recentQuery,
     unresolvedClusters,
     cameraQuery,
     cameraCountsQuery,
     onlineQuery,
-    dashboardKpiQuery,
     trendsQuery,
     trendsWindow,
     trends,
@@ -233,14 +284,6 @@ export default function DashboardContent() {
     modelsQuery,
     analytics,
   } = data;
-
-  const { data: sitesData } = useSites(
-    { limit: 100 },
-    { enabled: canViewSites && isReady },
-  );
-  const siteName =
-    sitesData?.items.find((site) => site.id === siteId)?.name ??
-    (siteId ? `Site #${siteId.slice(0, 8)}` : t("dashboard.data.allSites"));
 
   const { data: reportTemplates = [] } = useReportTemplates({
     enabled: canExportReports && reportModalOpen,
@@ -298,11 +341,23 @@ export default function DashboardContent() {
     [],
   );
 
-  const previousConnection = useRef(isConnected);
+  const hadEstablishedConnectionRef = useRef(false);
+  const wasDisconnectedAfterConnectRef = useRef(false);
   useEffect(() => {
-    if (isConnected && !previousConnection.current && authenticated)
-      void invalidate();
-    previousConnection.current = isConnected;
+    if (!authenticated) {
+      hadEstablishedConnectionRef.current = false;
+      wasDisconnectedAfterConnectRef.current = false;
+      return;
+    }
+    if (isConnected) {
+      if (hadEstablishedConnectionRef.current && wasDisconnectedAfterConnectRef.current) {
+        void invalidate();
+      }
+      hadEstablishedConnectionRef.current = true;
+      wasDisconnectedAfterConnectRef.current = false;
+    } else if (hadEstablishedConnectionRef.current) {
+      wasDisconnectedAfterConnectRef.current = true;
+    }
   }, [isConnected, authenticated, invalidate]);
 
   const handleRefresh = async () => {
@@ -322,15 +377,14 @@ export default function DashboardContent() {
     await batchReview.mutateAsync({ ids, action, resolutionNote });
   };
 
-  const totalHref = dashboardIncidentHref(siteId, period);
-  const pendingHref = dashboardIncidentHref(siteId, null, "PENDING_REVIEW");
+  const totalHref = dashboardIncidentHref(effectiveSiteId, period);
+  const pendingHref = dashboardIncidentHref(effectiveSiteId, null, "PENDING_REVIEW");
   const cameras = cameraQuery.data?.complete ? cameraQuery.data.items : [];
   const totalCamerasCount =
     cameraCountsQuery.data?.total ?? cameraQuery.data?.total ?? null;
   const onlineCamerasCount =
     cameraCountsQuery.data?.online ?? onlineQuery.data ?? null;
-  const rawPendingCount =
-    pendingQuery.data ?? dashboardKpiQuery.data?.pendingReview ?? null;
+  const rawPendingCount = pendingQuery.data ?? null;
   const clusteredPendingCount = useMemo(() => {
     if (!recentQuery.data) return null;
     return unresolvedClusters.filter(
@@ -345,11 +399,26 @@ export default function DashboardContent() {
       : rawPendingCount;
   const displayPeriodTotal =
     period && canViewReports
-      ? (analytics?.total ??
-          periodQuery.data?.total ??
-          dashboardKpiQuery.data?.totalIncidents ??
-          null)
+      ? (analytics?.total ?? periodQuery.data?.total ?? null)
       : null;
+  const periodCountsOutcome = useMemo(
+    () =>
+      periodCountsQuery.data
+        ? outcomeCountsFromStatusCounts(periodCountsQuery.data)
+        : null,
+    [periodCountsQuery.data],
+  );
+  const mobilePeriodTotal = period
+    ? (displayPeriodTotal ?? periodCountsQuery.data?.total ?? null)
+    : null;
+  const mobileFalseAlarmRate = period
+    ? (analytics?.falseAlarmRate ??
+        (periodCountsOutcome ? falseAlarmRate(periodCountsOutcome) : null))
+    : null;
+  const mobileResolutionRate = period
+    ? (analytics?.resolutionRate ??
+        (periodCountsOutcome ? resolutionRate(periodCountsOutcome) : null))
+    : null;
   const displayRawPeriodTotal =
     period && canViewReports
       ? (analytics?.rawTotal ?? periodQuery.data?.total ?? null)
@@ -364,9 +433,9 @@ export default function DashboardContent() {
     return {
       noHelmetCount: countOf("NO_HELMET"),
       noVestCount: countOf("NO_VEST"),
-      complianceRate:
-        typeof analytics.complianceRate === "number"
-          ? analytics.complianceRate
+      resolutionRate:
+        typeof analytics.resolutionRate === "number"
+          ? analytics.resolutionRate
           : null,
       periodLabel: period
         ? periodState.preset === "custom"
@@ -401,23 +470,18 @@ export default function DashboardContent() {
     if (activeVersion?.version) {
       const ver = activeVersion.version.replace(/^v/i, "");
       modelLabel = activeModelName ? `${activeModelName} v${ver}` : `v${ver}`;
-    } else if (dashboardKpiQuery.data?.activeModel) {
-      const ver = dashboardKpiQuery.data.activeModel.version.replace(
-        /^v/i,
-        "",
-      );
-      modelLabel = `${dashboardKpiQuery.data.activeModel.name} v${ver}`;
     }
+    const noCamerasInScope = totalCamerasCount === 0;
     return {
       modelLabel,
-      avgFps: aiTelemetry.avgFps,
-      avgLatencyMs: aiTelemetry.avgLatencyMs,
+      avgFps: noCamerasInScope ? null : aiTelemetry.avgFps,
+      avgLatencyMs: noCamerasInScope ? null : aiTelemetry.avgLatencyMs,
     };
   }, [
     canViewAi,
     modelQuery.data,
     activeModelName,
-    dashboardKpiQuery.data?.activeModel,
+    totalCamerasCount,
     aiTelemetry.avgFps,
     aiTelemetry.avgLatencyMs,
   ]);
@@ -451,7 +515,6 @@ export default function DashboardContent() {
       loading={periodQuery.isFetching && !periodQuery.data}
       message={unavailable}
       stale={periodQuery.isRefetchError}
-      updatedAt={periodQuery.dataUpdatedAt}
       onRetry={
         canViewReports && period && isReady
           ? () => void periodQuery.refetch()
@@ -464,7 +527,6 @@ export default function DashboardContent() {
       loading={pendingQuery.isLoading}
       message={pendingQuery.isError ? t("dashboard.data.error") : null}
       stale={pendingQuery.isRefetchError}
-      updatedAt={pendingQuery.dataUpdatedAt}
       onRetry={() => void pendingQuery.refetch()}
     />
   );
@@ -481,29 +543,44 @@ export default function DashboardContent() {
             : null
       }
       stale={cameraCountsQuery.isRefetchError}
-      updatedAt={cameraCountsQuery.dataUpdatedAt}
       onRetry={() => void cameraCountsQuery.refetch()}
     />
   );
+  const kpiUpdatedAt =
+    Math.max(
+      canViewReports ? periodQuery.dataUpdatedAt || 0 : 0,
+      canViewIncidents ? pendingQuery.dataUpdatedAt || 0 : 0,
+      canViewCameras ? cameraCountsQuery.dataUpdatedAt || 0 : 0,
+    ) || undefined;
+  const kpiStatusFooter = kpiUpdatedAt ? (
+    <DashboardDataState updatedAt={kpiUpdatedAt} />
+  ) : null;
 
   if (!user) return null;
 
   return (
     <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-6 pb-10">
-      {/* Mobile (< 768px): ô số liệu bấm được + sự cố chưa xử lý */}
+      {/* Mobile (< 768px): ô số liệu bấm được + bộ chọn Kỳ gọn + 2 ô KPI trong kỳ + sự cố chưa xử lý */}
       {showMobile && (
         <div className="md:hidden">
           <DashboardMobileOverview
             isOfficer={(user.role || "").toUpperCase() === "SAFETY_OFFICER"}
             canViewIncidents={canViewIncidents}
             canViewCameras={canViewCameras}
+            canViewReports={canViewReports}
             pendingCount={effectivePendingCount}
             confirmedCount={recentQuery.data?.totalConfirmed ?? null}
             onlineCameras={onlineCamerasCount}
             totalCameras={totalCamerasCount}
+            periodTotal={mobilePeriodTotal}
+            falseAlarmRate={mobileFalseAlarmRate}
+            resolutionRate={mobileResolutionRate}
+            preset={periodState.preset}
+            onChangePreset={periodState.setPreset}
+            periodHref={totalHref}
             pendingHref={pendingHref}
-            confirmedHref={dashboardIncidentHref(siteId, null, "CONFIRMED")}
-            viewAllHref={dashboardIncidentHref(siteId)}
+            confirmedHref={dashboardIncidentHref(effectiveSiteId, null, "CONFIRMED")}
+            viewAllHref={dashboardIncidentHref(effectiveSiteId)}
             incidents={recentIncidents}
             incidentsLoading={recentQuery.isLoading}
             incidentsError={recentQuery.isError && !recentQuery.data}
@@ -526,21 +603,23 @@ export default function DashboardContent() {
         pendingCount={effectivePendingCount}
         canExportReports={canExportReports}
         onOpenExportReport={() => setReportModalOpen(true)}
-        activeTab={activeTab}
+        showNavTabs={showNavTabs}
+        activeTab={effectiveTab}
         onChangeTab={handleTabChange}
         onlineCameras={onlineCamerasCount}
         totalCameras={totalCamerasCount}
-        canViewSafety={canViewIncidents || canViewReports}
+        canViewSafety={canViewReports}
         canViewDevices={canViewCameras || canViewAi}
         showFilterBar={canViewReports || canViewIncidents}
-        sites={sitesData?.items ?? []}
-        siteId={siteId}
+        sites={sitesList}
+        siteId={effectiveSiteId}
+        isAdmin={isAdmin}
         onSiteChange={setSiteId}
         canViewSites={canViewSites}
         periodState={periodState}
       />
 
-      {activeTab === "overview" && (
+      {effectiveTab === "overview" && (
         <DashboardKpiRibbon
           total={displayPeriodTotal}
           rawTotal={displayRawPeriodTotal}
@@ -548,7 +627,7 @@ export default function DashboardContent() {
           rawPendingCount={rawPendingCount}
           confirmedCount={
             recentQuery.data?.totalConfirmed ??
-            analytics?.trueViolations ??
+            analytics?.confirmedIncidents ??
             null
           }
           totalCamerasCount={totalCamerasCount}
@@ -561,6 +640,7 @@ export default function DashboardContent() {
           periodState={periodNotice}
           pendingState={pendingNotice}
           cameraState={cameraNotice}
+          statusFooter={kpiStatusFooter}
           onFilterPending={() => router.push(pendingHref)}
           onNavigateCameras={() => router.push("/cameras")}
           onNavigateReports={() => router.push("/reports")}
@@ -569,11 +649,11 @@ export default function DashboardContent() {
       )}
 
       {/* TAB 1: OVERVIEW */}
-      {activeTab === "overview" && (
+      {effectiveTab === "overview" && (
         <div className="space-y-6">
-          {/* Row 1: Symmetrical Hero (50% 3D Helmet + 50% Live Incidents or Quick Actions) */}
-          <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
-            <div className="h-full">
+          {/* Row 1: Asymmetric Hero (5/12 3D Helmet + 7/12 Live Incidents or Quick Actions) */}
+          <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
+            <div className="h-full lg:col-span-5">
               <HelmetShowcase
                 className="h-full"
                 title={t("dashboard.data.model3d")}
@@ -586,7 +666,7 @@ export default function DashboardContent() {
             </div>
 
             {canViewIncidents ? (
-              <div className="flex h-full flex-col justify-between space-y-2">
+              <div className="flex h-full flex-col justify-between space-y-2 lg:col-span-7">
                 <DashboardLiveIncidents
                   incidents={recentIncidents}
                   totalPendingCount={recentQuery.data?.totalPending}
@@ -600,9 +680,8 @@ export default function DashboardContent() {
                   canResolve={canResolveIncidents}
                   isRealtimeConnected={isConnected}
                   batchReviewPending={batchReview.isPending}
-                  dateRangeLabel={period ? `${period.startDate} → ${period.endDate}` : null}
                   onBatchReview={canReviewIncidents ? handleBatchReview : undefined}
-                  viewAllHref={dashboardIncidentHref(siteId)}
+                  viewAllHref={dashboardIncidentHref(effectiveSiteId)}
                   onReview={(incident) => {
                     setSelectedIncident(incident);
                     setReviewModalOpen(true);
@@ -620,15 +699,16 @@ export default function DashboardContent() {
                 />
               </div>
             ) : (
-              <div className="h-full">
+              <div className="h-full lg:col-span-7">
                 <DashboardQuickActions
                   onOpenGenerateReport={
                     canExportReports ? () => setReportModalOpen(true) : undefined
                   }
+                  pendingHref={pendingHref}
                   canExportReports={canExportReports}
                   canReviewIncidents={canReviewIncidents}
                   canViewCameras={canViewCameras}
-                  canViewSites={canViewSites}
+                  canManageSafety={canManageSafety}
                 />
               </div>
             )}
@@ -655,17 +735,18 @@ export default function DashboardContent() {
               onOpenGenerateReport={
                 canExportReports ? () => setReportModalOpen(true) : undefined
               }
+              pendingHref={pendingHref}
               canExportReports={canExportReports}
               canReviewIncidents={canReviewIncidents}
               canViewCameras={canViewCameras}
-              canViewSites={canViewSites}
+              canManageSafety={canManageSafety}
             />
           )}
         </div>
       )}
 
       {/* TAB 2: SAFETY & INCIDENTS (DEEP-DIVE) */}
-      {activeTab === "safety" && (
+      {effectiveTab === "safety" && (
         <div className="space-y-6">
           {/* Operational Analytics Suite (Hourly & Severity & MTTR) */}
           {canViewReports &&
@@ -692,7 +773,7 @@ export default function DashboardContent() {
       )}
 
       {/* TAB 3: DEVICES & AI INTELLIGENCE */}
-      {activeTab === "devices" && (
+      {effectiveTab === "devices" && (
         <div className="space-y-6">
           {/* Devices Top Action & Summary Bar */}
           <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/40 bg-surface/90 p-4 shadow-[4px_6px_16px_rgba(0,0,0,0.03),-3px_-3px_10px_rgba(255,255,255,0.6)] dark:border-white/[0.08] dark:bg-card/40 dark:shadow-[0_8px_24px_rgba(0,0,0,0.25)]">
@@ -701,11 +782,11 @@ export default function DashboardContent() {
                 <Cctv className="size-5 text-muted-foreground" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-foreground">
+                <h2 className="text-sm font-bold text-foreground">
                   {isVietnamese
-                    ? "Hạ tầng Camera & Trí tuệ Nhân tạo AI"
+                    ? "Hạ tầng Camera & Trí tuệ Nhân tạo"
                     : "Camera Infrastructure & AI Vision"}
-                </h3>
+                </h2>
                 <p className="text-xs text-muted-foreground">
                   {isVietnamese
                     ? "Giám sát luồng RTSP trực tiếp và thông số mô hình thị giác máy tính"
@@ -717,26 +798,29 @@ export default function DashboardContent() {
             <div className="flex flex-wrap items-center gap-2">
               {canViewCameras && (
                 <>
-                  <Link href="/cameras">
-                    <Button variant="outline" size="sm" className="gap-1.5">
-                      <Cctv className="size-3.5" />
-                      {isVietnamese ? "Danh sách Camera" : "Camera Fleet"}
-                    </Button>
+                  <Link
+                    href="/cameras"
+                    className="inline-flex h-8 items-center justify-center gap-1.5 rounded-xl border border-border/70 bg-background px-3 text-sm font-medium text-foreground shadow-[6px_6px_14px_var(--shadow-dark),-6px_-6px_14px_var(--shadow-light)] transition-all hover:shadow-[10px_10px_20px_var(--shadow-dark),-10px_-10px_20px_var(--shadow-light)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+                  >
+                    <Cctv className="size-3.5" />
+                    {isVietnamese ? "Danh sách Camera" : "Camera Fleet"}
                   </Link>
-                  <Link href="/cameras?view=wall">
-                    <Button variant="primary" size="sm" className="gap-1.5">
-                      <Cctv className="size-3.5" />
-                      {isVietnamese ? "Mở Video Wall RTSP" : "Open RTSP Video Wall"}
-                    </Button>
+                  <Link
+                    href="/cameras?view=wall"
+                    className="inline-flex h-8 items-center justify-center gap-1.5 rounded-xl bg-primary px-3 text-sm font-medium text-primary-foreground shadow-[8px_8px_16px_rgba(0,0,0,0.24),-4px_-4px_10px_rgba(255,255,255,0.16)] transition-all hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+                  >
+                    <Cctv className="size-3.5" />
+                    {isVietnamese ? "Mở Video Wall RTSP" : "Open RTSP Video Wall"}
                   </Link>
                 </>
               )}
               {canViewAi && (
-                <Link href="/ai-metrics">
-                  <Button variant="outline" size="sm" className="gap-1.5">
-                    <Cpu className="size-3.5" />
-                    {isVietnamese ? "Quản lý Mô hình AI" : "AI Model Governance"}
-                  </Button>
+                <Link
+                  href="/ai-metrics"
+                  className="inline-flex h-8 items-center justify-center gap-1.5 rounded-xl border border-border/70 bg-background px-3 text-sm font-medium text-foreground shadow-[6px_6px_14px_var(--shadow-dark),-6px_-6px_14px_var(--shadow-light)] transition-all hover:shadow-[10px_10px_20px_var(--shadow-dark),-10px_-10px_20px_var(--shadow-light)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+                >
+                  <Cpu className="size-3.5" />
+                  {isVietnamese ? "Hiệu năng & Mô hình AI" : "AI Metrics & Models"}
                 </Link>
               )}
             </div>
@@ -749,6 +833,8 @@ export default function DashboardContent() {
                 activeVersion={modelQuery.data}
                 modelName={activeModelName}
                 telemetry={aiTelemetry}
+                canViewAiMetrics={canViewAiMetrics}
+                canViewAiModels={canViewAiModels}
                 loading={modelQuery.isLoading || aiPerformanceQuery.isLoading}
                 error={modelQuery.isError && !modelQuery.data}
                 className="h-full"
@@ -832,8 +918,8 @@ export default function DashboardContent() {
           open={reportModalOpen}
           onOpenChange={setReportModalOpen}
           templates={reportTemplates}
-          sites={sitesData?.items ?? []}
-          defaultSiteId={siteId || undefined}
+          sites={sitesList}
+          defaultSiteId={effectiveSiteId || undefined}
           onSubmit={async (dto: GenerateReportDto) => {
             await generateReport.mutateAsync(dto);
           }}

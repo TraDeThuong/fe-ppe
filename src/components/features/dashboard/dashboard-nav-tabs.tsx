@@ -126,8 +126,8 @@ export function DashboardNavTabs({
   return (
     <div
       role="tablist"
-      aria-label="Dashboard sub-navigation"
-      className={`grid w-full gap-2.5 rounded-[24px] p-2.5 ${gridColsClass} ${NM.recessed} ${className}`}
+      aria-label={t("nav.dashboard")}
+      className={`grid w-full gap-2 rounded-[22px] p-2 ${gridColsClass} ${NM.recessed} ${className}`}
     >
       {tabs.map((tab, idx) => {
         const isActive = activeTab === tab.value;
@@ -143,7 +143,7 @@ export function DashboardNavTabs({
             tabIndex={isActive ? 0 : -1}
             onClick={() => onChangeTab(tab.value)}
             onKeyDown={(event) => handleKeyDown(event, idx)}
-            className={`group relative flex cursor-pointer items-center justify-between gap-2 sm:gap-3 rounded-2xl px-3 py-2.5 sm:px-4 sm:py-3 text-left transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
+            className={`group relative flex cursor-pointer items-center justify-between gap-2 sm:gap-3 rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5 text-left transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
               isActive
                 ? `${NM.extruded} scale-[1.005]`
                 : "text-muted-foreground hover:bg-primary/[0.03]"
@@ -151,7 +151,7 @@ export function DashboardNavTabs({
           >
             <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
               <div
-                className={`relative flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl transition-all duration-300 ${
+                className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-all duration-300 ${
                   isActive
                     ? tab.useAccent
                       ? "bg-accent text-accent-foreground shadow-sm"
@@ -167,9 +167,9 @@ export function DashboardNavTabs({
                     className={`font-mono text-[10px] font-bold ${
                       isActive
                         ? tab.useAccent
-                          ? "text-accent"
+                          ? "text-warning dark:text-accent"
                           : "text-primary"
-                        : "text-muted-foreground/60"
+                        : "text-muted-foreground"
                     }`}
                   >
                     {tab.index}
@@ -194,7 +194,7 @@ export function DashboardNavTabs({
               <span
                 className={`shrink-0 rounded-full px-2.5 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-wider ${
                   tab.useAccent
-                    ? "bg-accent/15 text-accent"
+                    ? "bg-warning/15 text-warning dark:bg-accent/15 dark:text-accent"
                     : "bg-primary/15 text-primary"
                 }`}
               >
@@ -205,7 +205,7 @@ export function DashboardNavTabs({
             {isActive && (
               <span
                 className={`absolute bottom-0 left-1/2 h-[3px] w-14 -translate-x-1/2 rounded-t-full ${
-                  tab.useAccent ? "bg-accent" : "bg-primary"
+                  tab.useAccent ? "bg-warning dark:bg-accent" : "bg-primary"
                 }`}
               />
             )}

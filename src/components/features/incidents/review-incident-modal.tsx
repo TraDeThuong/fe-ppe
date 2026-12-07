@@ -145,7 +145,14 @@ export function ReviewIncidentModal({
             </span>
             <span className="mx-2 text-muted-foreground">•</span>
             <span className="font-semibold text-foreground">
-              {incident?.violationType}
+              {(() => {
+                const code = String(incident?.violationType || "").toUpperCase();
+                if (code === "NO_HELMET") return t("incidents.violation.noHelmet");
+                if (code === "NO_VEST") return t("incidents.violation.noVest");
+                if (code === "RESTRICTED_AREA") return t("incidents.violation.restrictedArea");
+                if (code === "MULTI_VIOLATION") return t("incidents.violation.multi");
+                return incident?.violationType;
+              })()}
             </span>
           </div>
           <span className="font-mono text-muted-foreground">
@@ -185,10 +192,14 @@ export function ReviewIncidentModal({
         {/* Reason when dismissed */}
         {decision === "DISMISSED" && (
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-muted-foreground">
+            <label
+              htmlFor="review-incident-dismiss-reason"
+              className="text-xs font-semibold text-muted-foreground"
+            >
               {isVietnamese ? "Lý do bác bỏ" : "Dismissal Reason"} <span className="text-danger">*</span>
             </label>
             <select
+              id="review-incident-dismiss-reason"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               className="w-full rounded-xl border border-border/50 bg-background/50 px-3.5 py-2.5 text-xs shadow-nm-inset focus:border-primary focus:outline-none"
@@ -215,10 +226,14 @@ export function ReviewIncidentModal({
 
         {/* Review Notes */}
         <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-muted-foreground">
-            {isVietnamese ? "Ghi chú thẩm duyệt (Notes)" : "Review Notes"}
+          <label
+            htmlFor="review-incident-notes"
+            className="text-xs font-semibold text-muted-foreground"
+          >
+            {isVietnamese ? "Ghi chú thẩm duyệt" : "Review Notes"}
           </label>
           <textarea
+            id="review-incident-notes"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder={

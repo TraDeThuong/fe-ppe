@@ -123,7 +123,7 @@ export function DashboardHourlyRiskChart({
               "If a specific hour repeatedly spikes, consider targeted safety briefings or extra supervision during that window.",
             ],
     meaning: isVi
-      ? "Card này tổng hợp toàn bộ sự cố trong kỳ đã chọn theo 24 khung giờ Việt Nam (UTC+7) và gom thành 3 ca trực (Sáng 06–14h, Chiều 14–22h, Đêm 22–06h), giúp bạn nhận diện khung giờ cao điểm vi phạm."
+      ? "Biểu đồ này tổng hợp toàn bộ sự cố trong kỳ đã chọn theo 24 khung giờ Việt Nam (UTC+7) và gom thành 3 ca trực (Sáng 06–14h, Chiều 14–22h, Đêm 22–06h), giúp bạn nhận diện khung giờ cao điểm vi phạm."
       : "This card groups all incidents in the selected period across 24 Vietnam-time hours (UTC+7) and 3 shifts (Morning 06–14h, Afternoon 14–22h, Night 22–06h) to highlight peak violation windows.",
   };
 
@@ -134,8 +134,8 @@ export function DashboardHourlyRiskChart({
       icon={<Clock className="size-4" />}
       headerAction={
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center gap-2 rounded-xl border border-accent/35 bg-accent/10 px-3 py-1.5 dark:border-accent/30 dark:bg-accent/15">
-            <Flame className="size-3.5 text-accent" />
+          <div className="inline-flex items-center gap-2 rounded-xl border border-warning/35 bg-warning/10 px-3 py-1.5 dark:border-accent/30 dark:bg-accent/15">
+            <Flame className="size-3.5 text-warning dark:text-accent" />
             <span className="text-[11px] font-semibold text-muted-foreground">
               {t("dashboard.charts.peakHour")}:
             </span>
@@ -167,9 +167,9 @@ export function DashboardHourlyRiskChart({
           </div>
 
           <div className="max-w-md space-y-1.5">
-            <h4 className="text-sm font-black text-foreground">
+            <h3 className="text-sm font-black text-foreground">
               {t("dashboard.charts.hourlyEmptyTitle")}
-            </h4>
+            </h3>
             <p className="text-xs leading-relaxed text-muted-foreground">
               {t("dashboard.charts.hourlyEmptyDesc")}
             </p>
@@ -274,7 +274,7 @@ export function DashboardHourlyRiskChart({
                       <span
                         className={`flex items-center text-[9px] font-bold tabular-nums transition-opacity ${
                           isPeak
-                            ? "text-accent"
+                            ? "text-warning dark:text-accent"
                             : isHovered
                               ? "text-primary"
                               : "text-muted-foreground"
@@ -320,6 +320,7 @@ export function DashboardHourlyRiskChart({
 
                       {/* Hour axis */}
                       <span
+                        aria-hidden={!(hour % 3 === 0 || isHovered)}
                         className={`flex items-center font-mono text-[9px] tabular-nums ${
                           hour % 3 === 0 || isHovered
                             ? "font-bold text-foreground/80"
@@ -361,11 +362,11 @@ export function DashboardHourlyRiskChart({
               </p>
             </div>
 
-            <div className="rounded-2xl border border-accent/35 bg-accent/[0.08] p-3.5 dark:border-accent/30 dark:bg-accent/15">
+            <div className="rounded-2xl border border-warning/35 bg-warning/[0.08] p-3.5 dark:border-accent/30 dark:bg-accent/15">
               <p className="text-[11px] font-semibold text-muted-foreground">
                 {t("dashboard.charts.peakHour")}
               </p>
-              <p className="mt-1 text-2xl font-black tracking-tight tabular-nums text-accent">
+              <p className="mt-1 text-2xl font-black tracking-tight tabular-nums text-warning dark:text-accent">
                 {peakHour >= 0
                   ? `${String(peakHour).padStart(2, "0")}:00`
                   : "--:--"}
@@ -383,11 +384,11 @@ export function DashboardHourlyRiskChart({
           {/* Shift distribution */}
           <div className="flex flex-1 flex-col justify-between rounded-2xl border border-border/35 bg-background/55 p-3.5 dark:border-white/[0.06] dark:bg-background/35">
             <div className="mb-2.5 flex items-center justify-between">
-              <h4 className="text-xs font-bold text-foreground">
+              <h3 className="text-xs font-bold text-foreground">
                 {t("dashboard.charts.shiftDistribution")}
-              </h4>
+              </h3>
               <span className="font-mono text-[10px] font-semibold text-muted-foreground">
-                24h · 3 shifts
+                {isVi ? "24 giờ · 3 ca trực" : "24h · 3 shifts"}
               </span>
             </div>
 
@@ -420,8 +421,8 @@ export function DashboardHourlyRiskChart({
                           <span
                             className={`flex size-7 shrink-0 items-center justify-center rounded-lg ${
                               isHighest
-                                ? "bg-accent/15 text-accent"
-                                : "bg-primary/10 text-primary"
+                                ? "bg-warning/15 text-warning dark:bg-accent/15 dark:text-accent"
+                                : "bg-primary/15 text-primary"
                             }`}
                           >
                             <ShiftIcon className="size-3.5" />
@@ -439,7 +440,7 @@ export function DashboardHourlyRiskChart({
                         <div className="text-right">
                           <span
                             className={`text-sm font-black tabular-nums ${
-                              isHighest ? "text-accent" : "text-foreground"
+                              isHighest ? "text-warning dark:text-accent" : "text-foreground"
                             }`}
                           >
                             <AnimatedNumber
@@ -479,7 +480,7 @@ export function DashboardHourlyRiskChart({
                     <div className="flex items-center justify-between gap-1">
                       <ShiftIcon
                         className={`size-3.5 shrink-0 ${
-                          isHighest ? "text-accent" : "text-primary"
+                          isHighest ? "text-warning dark:text-accent" : "text-primary"
                         }`}
                       />
                       <span className="font-mono text-[9px] font-semibold tabular-nums text-muted-foreground">
@@ -494,7 +495,7 @@ export function DashboardHourlyRiskChart({
                     <div className="mt-1 flex items-baseline justify-between gap-1">
                       <span
                         className={`text-lg font-black tabular-nums ${
-                          isHighest ? "text-accent" : "text-foreground"
+                          isHighest ? "text-warning dark:text-accent" : "text-foreground"
                         }`}
                       >
                         <AnimatedNumber

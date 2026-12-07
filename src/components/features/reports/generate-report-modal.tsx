@@ -22,6 +22,33 @@ export interface GenerateReportModalProps {
   validatePeriod?: (start: string, end: string) => boolean;
 }
 
+const SYSTEM_TEMPLATE_LABELS: Record<string, { vi: string; en: string }> = {
+  PPE_DAILY_SHIFT: {
+    vi: "Báo cáo An toàn PPE theo Ca / Ngày",
+    en: "Daily Shift PPE Safety Report",
+  },
+  HSE_WEEKLY_AUDIT: {
+    vi: "Kiểm toán An toàn HSE Hàng tuần",
+    en: "Weekly HSE Safety Audit",
+  },
+  COMPLIANCE_MONTHLY: {
+    vi: "Tổng kết Tuân thủ PPE Hàng tháng",
+    en: "Monthly PPE Compliance Summary",
+  },
+  VIOLATION_SUMMARY_REPORT: {
+    vi: "Báo cáo Tổng hợp Vi phạm PPE",
+    en: "PPE Violation Summary Report",
+  },
+};
+
+function formatTemplateDisplayName(tpl: ReportTemplateDto, isVietnamese: boolean): string {
+  const code = String(tpl.code || "").trim().toUpperCase();
+  if (code && SYSTEM_TEMPLATE_LABELS[code]) {
+    return isVietnamese ? SYSTEM_TEMPLATE_LABELS[code].vi : SYSTEM_TEMPLATE_LABELS[code].en;
+  }
+  return tpl.name;
+}
+
 function inferReportTypeFromCode(code?: string): string {
   if (!code) return "DAILY";
   const upper = code.toUpperCase();
@@ -170,14 +197,18 @@ export function GenerateReportModal({
           : submitError}</p>}
         {/* Template Select */}
         <div className="space-y-1.5">
-          <label className="text-sm font-medium text-[var(--neu-text-primary)]">
+          <label
+            htmlFor="generate-report-template"
+            className="text-sm font-medium text-foreground"
+          >
             {t("reports.generate.template")}
           </label>
           <select
+            id="generate-report-template"
             value={templateId}
             onChange={(e) => handleTemplateChange(e.target.value)}
             required
-            className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--neu-inset)] border border-[var(--neu-border)] text-sm text-[var(--neu-text-primary)] focus:outline-none focus:ring-2 focus:ring-primary/30"
+            className="w-full rounded-xl border border-border/50 bg-background/70 px-3.5 py-2.5 text-sm text-foreground shadow-nm-inset focus:outline-none focus:ring-2 focus:ring-primary/30"
           >
             {templates.length === 0 && (
               <option value="">
@@ -189,7 +220,7 @@ export function GenerateReportModal({
                 Boolean(tpl.status) && tpl.status.toUpperCase() !== "ACTIVE";
               return (
                 <option key={tpl.id} value={tpl.id} disabled={isInactive}>
-                  {tpl.name} ({tpl.fileType}){isInactive ? ` — ${t("reports.templates.inactiveBadge")}` : ""}
+                  {formatTemplateDisplayName(tpl, isVietnamese)} ({tpl.fileType}){isInactive ? ` — ${t("reports.templates.inactiveBadge")}` : ""}
                 </option>
               );
             })}
@@ -198,28 +229,32 @@ export function GenerateReportModal({
 
         {/* Report Type Select */}
         <div className="space-y-1.5">
-          <label className="text-sm font-medium text-[var(--neu-text-primary)]">
+          <label
+            htmlFor="generate-report-type"
+            className="text-sm font-medium text-foreground"
+          >
             {isVietnamese ? "Loại kỳ báo cáo" : "Report Type"}
           </label>
           <select
+            id="generate-report-type"
             value={reportType}
             onChange={(e) => setReportType(e.target.value)}
-            className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--neu-inset)] border border-[var(--neu-border)] text-sm text-[var(--neu-text-primary)] focus:outline-none focus:ring-2 focus:ring-primary/30"
+            className="w-full rounded-xl border border-border/50 bg-background/70 px-3.5 py-2.5 text-sm text-foreground shadow-nm-inset focus:outline-none focus:ring-2 focus:ring-primary/30"
           >
-            <option value="DAILY">{isVietnamese ? "Báo cáo Ngày (DAILY)" : "Daily Report (DAILY)"}</option>
-            <option value="WEEKLY">{isVietnamese ? "Báo cáo Tuần (WEEKLY)" : "Weekly Report (WEEKLY)"}</option>
-            <option value="MONTHLY">{isVietnamese ? "Báo cáo Tháng (MONTHLY)" : "Monthly Report (MONTHLY)"}</option>
-            <option value="VIOLATION_SUMMARY">{isVietnamese ? "Tổng hợp Vi phạm (VIOLATION_SUMMARY)" : "Violation Summary"}</option>
-            <option value="AI_PERFORMANCE">{isVietnamese ? "Hiệu năng AI (AI_PERFORMANCE)" : "AI Performance"}</option>
+            <option value="DAILY">{isVietnamese ? "Báo cáo Ngày" : "Daily Report"}</option>
+            <option value="WEEKLY">{isVietnamese ? "Báo cáo Tuần" : "Weekly Report"}</option>
+            <option value="MONTHLY">{isVietnamese ? "Báo cáo Tháng" : "Monthly Report"}</option>
+            <option value="VIOLATION_SUMMARY">{isVietnamese ? "Tổng hợp Vi phạm" : "Violation Summary"}</option>
+            <option value="AI_PERFORMANCE">{isVietnamese ? "Hiệu năng AI" : "AI Performance"}</option>
           </select>
         </div>
 
         {/* Output Format (Read-only, determined by selected template per BE SEC-35) */}
         <div className="space-y-1.5">
-          <label className="text-sm font-medium text-[var(--neu-text-primary)]">
+          <span className="block text-sm font-medium text-foreground">
             {t("reports.generate.format")}
-          </label>
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--neu-border)] bg-[var(--neu-inset)] px-3.5 py-2.5">
+          </span>
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-border/50 bg-background/70 px-3.5 py-2.5 shadow-nm-inset">
             <div className="flex items-center gap-2.5">
               {resolvedFormat === "EXCEL" || resolvedFormat === "CSV" ? (
                 <FileSpreadsheet className="h-4 w-4 text-primary shrink-0" />
@@ -228,11 +263,11 @@ export function GenerateReportModal({
               ) : (
                 <FileText className="h-4 w-4 text-primary shrink-0" />
               )}
-              <span className="text-xs text-[var(--neu-text-secondary)]">
+              <span className="text-xs text-muted-foreground">
                 {t("reports.generate.formatByTemplate")}
               </span>
             </div>
-            <span className="shrink-0 rounded-lg bg-primary/10 px-2.5 py-1 text-[11px] font-extrabold tracking-wider text-primary">
+            <span className="shrink-0 rounded-lg bg-primary/15 px-2.5 py-1 text-[11px] font-extrabold tracking-wider text-primary">
               {resolvedFormat}
             </span>
           </div>
@@ -240,14 +275,18 @@ export function GenerateReportModal({
 
         {/* Site Scope Select */}
         <div className="space-y-1.5">
-          <label className="text-sm font-medium text-[var(--neu-text-primary)]">
+          <label
+            htmlFor="generate-report-site"
+            className="text-sm font-medium text-foreground"
+          >
             {t("reports.generate.site")}
           </label>
           <select
+            id="generate-report-site"
             value={siteId}
             onChange={(e) => setSiteId(e.target.value)}
             required
-            className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--neu-inset)] border border-[var(--neu-border)] text-sm text-[var(--neu-text-primary)] focus:outline-none focus:ring-2 focus:ring-primary/30"
+            className="w-full rounded-xl border border-border/50 bg-background/70 px-3.5 py-2.5 text-sm text-foreground shadow-nm-inset focus:outline-none focus:ring-2 focus:ring-primary/30"
           >
             {sites.map((s) => (
               <option key={s.id} value={s.id}>
@@ -260,27 +299,35 @@ export function GenerateReportModal({
         {/* Date Range Row */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <label className="text-sm font-medium text-[var(--neu-text-primary)]">
+            <label
+              htmlFor="generate-report-start"
+              className="text-sm font-medium text-foreground"
+            >
               {t("reports.generate.from")}
             </label>
             <input
+              id="generate-report-start"
               type="date"
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-[var(--neu-inset)] border border-[var(--neu-border)] text-sm text-[var(--neu-text-primary)] focus:outline-none focus:ring-2 focus:ring-primary/30"
+              className="w-full rounded-xl border border-border/50 bg-background/70 px-3 py-2 text-sm text-foreground shadow-nm-inset focus:outline-none focus:ring-2 focus:ring-primary/30"
               required
             />
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-sm font-medium text-[var(--neu-text-primary)]">
+            <label
+              htmlFor="generate-report-end"
+              className="text-sm font-medium text-foreground"
+            >
               {t("reports.generate.to")}
             </label>
             <input
+              id="generate-report-end"
               type="date"
               value={endDate}
               onChange={(e) => setEndDate(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-[var(--neu-inset)] border border-[var(--neu-border)] text-sm text-[var(--neu-text-primary)] focus:outline-none focus:ring-2 focus:ring-primary/30"
+              className="w-full rounded-xl border border-border/50 bg-background/70 px-3 py-2 text-sm text-foreground shadow-nm-inset focus:outline-none focus:ring-2 focus:ring-primary/30"
               required
             />
           </div>

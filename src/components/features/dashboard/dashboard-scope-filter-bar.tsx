@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo } from "react";
-import { Building2, CalendarRange, Layers, RotateCcw } from "lucide-react";
+import { CalendarRange, Layers, RotateCcw } from "lucide-react";
 import { NM } from "@/components/features/ai-test/nm-styles";
 import { Input } from "@/components/ui/form/foundation/input";
 import {
@@ -32,6 +32,7 @@ export interface DashboardScopeFilterBarProps {
   sites?: DashboardScopeSiteOption[];
   siteId?: string | null;
   siteName?: string | null;
+  isAdmin?: boolean;
   onSiteChange?: (siteId: string | null) => void;
   canViewSites?: boolean;
   periodState: DashboardPeriodState;
@@ -46,8 +47,7 @@ export function DashboardScopeFilterBar({
   sites = [],
   siteId = null,
   siteName,
-  onSiteChange,
-  canViewSites = true,
+  isAdmin = false,
   periodState,
   groupingMode = "clustered",
   onChangeGroupingMode,
@@ -56,17 +56,6 @@ export function DashboardScopeFilterBar({
   const { t, locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
   const { period } = periodState;
-
-  const siteOptions = useMemo<SelectOption[]>(
-    () => [
-      { value: "", label: t("dashboard.data.allSites") },
-      ...sites.map((site) => ({
-        value: site.id,
-        label: site.name,
-      })),
-    ],
-    [sites, t],
-  );
 
   const presetOptions = useMemo<SelectOption[]>(
     () =>
@@ -80,12 +69,12 @@ export function DashboardScopeFilterBar({
   const resolvedSiteName =
     siteName ||
     sites.find((s) => s.id === siteId)?.name ||
+    (!isAdmin && sites.length === 1 ? sites[0]?.name : undefined) ||
     t("dashboard.data.allSites");
 
-  const hasCustomFilter = Boolean(siteId) || periodState.preset !== "today";
+  const hasCustomFilter = periodState.preset !== "today";
 
   const handleReset = () => {
-    onSiteChange?.(null);
     periodState.setPreset("today");
   };
 
@@ -93,27 +82,11 @@ export function DashboardScopeFilterBar({
     <div
       role="region"
       aria-label={t("dashboard.period.title")}
-      className={`rounded-[22px] p-3.5 sm:p-4 ${NM.recessed} ${className}`}
+      className={`rounded-[20px] p-3 sm:p-3.5 ${NM.recessed} ${className}`}
     >
-      <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
-        {/* Left: Portal Select Filters + Optional Custom Date Range */}
+      <div className="flex flex-col gap-2.5 xl:flex-row xl:items-end xl:justify-between">
+        {/* Left: Period & Optional Custom Date Range (Site selector lives in AppHeader) */}
         <div className="flex flex-wrap items-end gap-3">
-          {canViewSites && onSiteChange && (
-            <div className="w-full space-y-1.5 sm:w-auto sm:min-w-[230px]">
-              <span className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground">
-                <Building2 className="size-3 text-primary" />
-                {t("dashboard.activeSite")}
-              </span>
-              <Select
-                size="sm"
-                ariaLabel={t("dashboard.activeSite")}
-                options={siteOptions}
-                value={siteId || ""}
-                onValueChange={(value) => onSiteChange(value || null)}
-                placeholder={t("dashboard.data.allSites")}
-              />
-            </div>
-          )}
 
           <div className="w-full space-y-1.5 sm:w-auto sm:min-w-[190px]">
             <span className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground">
@@ -193,6 +166,7 @@ export function DashboardScopeFilterBar({
               >
                 <button
                   type="button"
+                  aria-pressed={groupingMode === "clustered"}
                   onClick={() => onChangeGroupingMode("clustered")}
                   className={`h-7 cursor-pointer rounded-lg px-2.5 text-[11px] font-bold transition-all ${
                     groupingMode === "clustered"
@@ -204,6 +178,7 @@ export function DashboardScopeFilterBar({
                 </button>
                 <button
                   type="button"
+                  aria-pressed={groupingMode === "raw"}
                   onClick={() => onChangeGroupingMode("raw")}
                   className={`h-7 cursor-pointer rounded-lg px-2.5 text-[11px] font-bold transition-all ${
                     groupingMode === "raw"
@@ -243,7 +218,7 @@ export function DashboardScopeFilterBar({
             </span>
           </p>
           <p className="mt-0.5 text-[10px] font-medium text-muted-foreground">
-            Asia/Ho_Chi_Minh (UTC+7)
+            {isVietnamese ? "Giờ Việt Nam (UTC+7)" : "Asia/Ho_Chi_Minh (UTC+7)"}
           </p>
         </div>
       </div>

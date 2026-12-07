@@ -3,7 +3,11 @@ import type { IncidentItem, IncidentStatusCounts } from "@/types";
 export type IncidentListScope = "work" | "history" | "all";
 
 export function getAwaitingAcceptanceCount(counts?: IncidentStatusCounts): number | undefined {
-  return counts && counts.resolved - counts.closed;
+  if (!counts) return undefined;
+  if (typeof counts.awaitingAcceptance === "number") {
+    return Math.max(0, counts.awaitingAcceptance);
+  }
+  return Math.max(0, counts.resolved - counts.closed);
 }
 
 export const incidentWorkStatuses = {

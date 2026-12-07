@@ -12,7 +12,6 @@ import { aiMetricsKeys } from "@/hooks/ai-metrics/ai-metrics.query-keys";
 import { reportingKeys } from "@/hooks/reporting/reporting.query-keys";
 import {
   extractIncidentMetaTotal,
-  fetchSeverityStatusMatrix,
   withDerivedCounts,
 } from "@/lib/incident-counts";
 import {
@@ -87,6 +86,7 @@ interface DashboardAccess {
   siteId: string | null;
   period: DashboardPeriod | null;
   activeTab: "overview" | "safety" | "devices";
+  desktopOnly?: boolean;
   incidents: boolean;
   analytics: boolean;
   cameras: boolean;
@@ -109,6 +109,7 @@ function visibleQuery<T>(query: UseQueryResult<T, Error>, enabled: boolean) {
 
 export function useDashboardData(access: DashboardAccess) {
   const { userId, siteId, period, ready } = access;
+  const desktop = access.desktopOnly ?? true;
   const scope = { dashboardUser: userId, siteId };
   const polling = {
     refetchInterval: 60_000,
@@ -141,7 +142,7 @@ export function useDashboardData(access: DashboardAccess) {
   });
   const violationQuery = useQuery({
     queryKey: [...reportingKeys.distribution(statsFilter), "dashboard", userId],
-    enabled: ready && access.analytics && !!statsFilter,
+    enabled: desktop && ready && access.analytics && !!statsFilter,
     queryFn: ({ signal }) =>
       reportingService.getViolationDistribution(statsFilter, {
         signal,
@@ -161,6 +162,7 @@ export function useDashboardData(access: DashboardAccess) {
     [siteId, period],
   );
   const canLoadHourlyRisk =
+    desktop &&
     ready &&
     access.analytics &&
     access.activeTab === "safety" &&
@@ -184,6 +186,7 @@ export function useDashboardData(access: DashboardAccess) {
     [statsFilter],
   );
   const canLoadCameraRankings =
+    desktop &&
     ready &&
     access.analytics &&
     access.activeTab === "devices" &&
@@ -226,37 +229,29 @@ export function useDashboardData(access: DashboardAccess) {
       ),
     ...polling,
   });
-  const severityMatrixQuery = useQuery({
-    queryKey: [
-      ...incidentKeys.statusCounts(periodCountsParams ?? null),
-      "severity-matrix",
-    ],
-    // 16 request nhỏ: chỉ tải khi đang xem tab An toàn, không tự poll (SSE / focus làm mới).
-    enabled:
-      ready &&
-      access.incidents &&
-      access.activeTab === "safety" &&
-      !!periodCountsParams,
-    queryFn: ({ signal }) =>
-      fetchSeverityStatusMatrix(
-        (query) =>
-          incidentService.getIncidents(query, { signal, suppressToast: true }),
-        periodCountsParams ?? {},
-      ),
-    staleTime: 60_000,
-    refetchOnWindowFocus: true,
-    retry: false,
-  });
+  const pendingCountsKeyParams = useMemo(
+    () => (siteId ? { siteId } : {}),
+    [siteId],
+  );
   const pendingQuery = useQuery({
-    queryKey: [...incidentKeys.lists(), "dashboard-pending", scope],
+    queryKey: incidentKeys.statusCounts(pendingCountsKeyParams),
     enabled: ready && access.incidents,
     queryFn: async ({ signal }) => {
       try {
-        const counts = await incidentService.getStatusCounts({
-          siteId: siteId || undefined,
-        });
-        return counts.pendingReview;
-      } catch {
+        return withDerivedCounts(
+          await incidentService.getStatusCounts(
+            siteId ? { siteId } : undefined,
+            { signal, suppressToast: true },
+          ),
+        );
+      } catch (err) {
+        const errStatus =
+          err && typeof err === "object" && "status" in err
+            ? Number((err as { status?: unknown }).status)
+            : undefined;
+        if (errStatus === 401 || errStatus === 403) {
+          throw err;
+        }
         const page = await incidentService.getIncidents(
           {
             siteId: siteId || undefined,
@@ -268,9 +263,18 @@ export function useDashboardData(access: DashboardAccess) {
         );
         const total = pageTotal(page, 1, 1);
         if (total === null) throw new Error("Invalid incident count metadata");
-        return total;
+        return withDerivedCounts({
+          total,
+          pendingReview: total,
+          confirmed: 0,
+          critical: 0,
+          resolved: 0,
+          closed: 0,
+          dismissed: 0,
+        });
       }
     },
+    select: (counts) => counts.pendingReview,
     ...polling,
     refetchInterval: 15_000,
   });
@@ -317,13 +321,6 @@ export function useDashboardData(access: DashboardAccess) {
     ...polling,
     refetchInterval: 15_000,
   });
-  const dashboardKpiQuery = useQuery({
-    queryKey: [...reportingKeys.dashboardKpi(siteId), "dashboard", userId],
-    // BE GET /statistics/dashboard-kpi yêu cầu chặt quyền PPE_REPORTING_READ (access.analytics)
-    enabled: ready && access.analytics,
-    queryFn: () => reportingService.getDashboardKpi(siteId || undefined),
-    ...polling,
-  });
   const trendGroupBy: DashboardTrendGroupBy = access.trendGroupBy ?? "DAY";
   const trendsWindow = useMemo(
     () => resolveDashboardTrendsWindow(period, trendGroupBy),
@@ -343,7 +340,7 @@ export function useDashboardData(access: DashboardAccess) {
   );
   const trendsQuery = useQuery({
     queryKey: [...reportingKeys.trends(trendsParams), "dashboard", userId],
-    enabled: ready && access.analytics && !!trendsWindow,
+    enabled: desktop && ready && access.analytics && !!trendsWindow,
     queryFn: ({ signal }) =>
       reportingService.getTrends(trendsParams, {
         signal,
@@ -367,7 +364,7 @@ export function useDashboardData(access: DashboardAccess) {
       "dashboard",
       userId,
     ],
-    enabled: ready && Boolean(access.aiMetrics) && !!period,
+    enabled: desktop && ready && Boolean(access.aiMetrics) && !!period,
     queryFn: ({ signal }) =>
       reportingService.getAiPerformance(aiPerfParams, {
         signal,
@@ -381,6 +378,7 @@ export function useDashboardData(access: DashboardAccess) {
   const cameraQuery = useQuery({
     queryKey: [...cameraKeys.lists(), "dashboard-catalog", scope],
     enabled:
+      desktop &&
       ready &&
       access.cameras &&
       ((access.cameraCatalog ?? true) || recentNeedsCameraName),
@@ -396,12 +394,19 @@ export function useDashboardData(access: DashboardAccess) {
     ...polling,
   });
   const cameraCountsQuery = useQuery({
-    queryKey: [...cameraKeys.statusCounts(siteId), "dashboard", userId],
+    queryKey: cameraKeys.statusCounts(siteId),
     enabled: ready && access.cameras,
     queryFn: async ({ signal }) => {
       try {
         return await cameraService.getStatusCounts(siteId || undefined);
-      } catch {
+      } catch (err) {
+        const errStatus =
+          err && typeof err === "object" && "status" in err
+            ? Number((err as { status?: unknown }).status)
+            : undefined;
+        if (errStatus === 401 || errStatus === 403) {
+          throw err;
+        }
         const [allPage, onlinePage] = await Promise.all([
           cameraService.getCameras(
             { siteId: siteId || undefined, page: 1, limit: 1 },
@@ -428,7 +433,7 @@ export function useDashboardData(access: DashboardAccess) {
   });
   const modelQuery = useQuery({
     queryKey: [...aiMetricsKeys.activeVersion(), "dashboard", userId],
-    enabled: ready && access.model,
+    enabled: desktop && ready && access.model,
     queryFn: async ({ signal }) => {
       try {
         return await aiMetricsService.getActiveModelVersion({
@@ -449,9 +454,18 @@ export function useDashboardData(access: DashboardAccess) {
     },
     ...polling,
   });
+  const needsModelCatalog = Boolean(
+    modelQuery.data &&
+      !modelQuery.data.modelName &&
+      !modelQuery.data.model?.name &&
+      !(
+        typeof modelQuery.data.metrics?.modelName === "string" &&
+        modelQuery.data.metrics.modelName.trim()
+      ),
+  );
   const modelsQuery = useQuery({
     queryKey: [...aiMetricsKeys.models(), "dashboard", userId],
-    enabled: ready && access.model,
+    enabled: desktop && ready && access.model && needsModelCatalog,
     queryFn: () => aiMetricsService.getAiModels(),
     ...polling,
   });
@@ -486,10 +500,6 @@ export function useDashboardData(access: DashboardAccess) {
     periodCountsQuery,
     ready && access.incidents && !!periodCountsParams,
   );
-  const visibleSeverityMatrix = visibleQuery(
-    severityMatrixQuery,
-    ready && access.incidents && access.activeTab === "safety",
-  );
   const analytics = useMemo(() => {
     if (!visibleSummary.data) return null;
     return buildDashboardAnalyticsFromReporting({
@@ -498,7 +508,6 @@ export function useDashboardData(access: DashboardAccess) {
       hourlyRisk: visibleHourlyRisk.data,
       cameraRankings: visibleCameraRankings.data,
       periodCounts: visiblePeriodCounts.data,
-      severityMatrix: visibleSeverityMatrix.data,
     });
   }, [
     visibleSummary.data,
@@ -506,7 +515,6 @@ export function useDashboardData(access: DashboardAccess) {
     visibleHourlyRisk.data,
     visibleCameraRankings.data,
     visiblePeriodCounts.data,
-    visibleSeverityMatrix.data,
   ]);
   const visiblePeriod = useMemo(
     () => ({
@@ -521,11 +529,10 @@ export function useDashboardData(access: DashboardAccess) {
       refetch: async () => {
         const [summaryRes] = await Promise.all([
           summaryQuery.refetch(),
-          violationQuery.refetch(),
+          ...(desktop ? [violationQuery.refetch(), trendsQuery.refetch()] : []),
           ...(canLoadHourlyRisk ? [hourlyRiskQuery.refetch()] : []),
           ...(canLoadCameraRankings ? [cameraRankingsQuery.refetch()] : []),
           ...(access.incidents ? [periodCountsQuery.refetch()] : []),
-          trendsQuery.refetch(),
         ]);
         return summaryRes;
       },
@@ -534,6 +541,7 @@ export function useDashboardData(access: DashboardAccess) {
       visibleSummary,
       analytics?.total,
       summaryQuery,
+      desktop,
       violationQuery,
       canLoadHourlyRisk,
       canLoadCameraRankings,
@@ -545,19 +553,15 @@ export function useDashboardData(access: DashboardAccess) {
     ],
   );
   const visibleRecent = visibleQuery(recentQuery, ready && access.incidents);
-  const visibleDashboardKpi = visibleQuery(
-    dashboardKpiQuery,
-    ready && access.analytics,
-  );
-  const visibleModel = visibleQuery(modelQuery, ready && access.model);
-  const visibleModels = visibleQuery(modelsQuery, ready && access.model);
+  const visibleModel = visibleQuery(modelQuery, desktop && ready && access.model);
+  const visibleModels = visibleQuery(modelsQuery, desktop && ready && access.model);
   const visibleTrends = visibleQuery(
     trendsQuery,
-    ready && access.analytics && !!trendsWindow,
+    desktop && ready && access.analytics && !!trendsWindow,
   );
   const visibleAiPerformance = visibleQuery(
     aiPerformanceQuery,
-    ready && Boolean(access.aiMetrics) && !!period,
+    desktop && ready && Boolean(access.aiMetrics) && !!period,
   );
   const trends = useMemo(
     () => normalizeDashboardTrends(visibleTrends.data ?? [], trendsWindow),
@@ -568,13 +572,9 @@ export function useDashboardData(access: DashboardAccess) {
       summarizeAiPerformanceTelemetry(
         visibleAiPerformance.data,
         visibleModel.data,
-        visibleDashboardKpi.data?.activeModel ?? null,
+        null,
       ),
-    [
-      visibleAiPerformance.data,
-      visibleModel.data,
-      visibleDashboardKpi.data?.activeModel,
-    ],
+    [visibleAiPerformance.data, visibleModel.data],
   );
   const unresolvedClusters = useMemo(() => {
     const items = visibleRecent.data?.items ?? [];
@@ -583,6 +583,7 @@ export function useDashboardData(access: DashboardAccess) {
   }, [visibleRecent.data?.items]);
   return {
     periodQuery: visiblePeriod,
+    periodCountsQuery: visiblePeriodCounts,
     summaryQuery: visibleSummary,
     violationQuery: visibleViolation,
     hourlyRiskQuery: visibleHourlyRisk,
@@ -590,10 +591,9 @@ export function useDashboardData(access: DashboardAccess) {
     pendingQuery: visibleQuery(pendingQuery, ready && access.incidents),
     recentQuery: visibleRecent,
     unresolvedClusters,
-    cameraQuery: visibleQuery(cameraQuery, ready && access.cameras),
+    cameraQuery: visibleQuery(cameraQuery, desktop && ready && access.cameras),
     cameraCountsQuery: visibleCameraCounts,
     onlineQuery,
-    dashboardKpiQuery: visibleDashboardKpi,
     trendsQuery: visibleTrends,
     trendsWindow,
     trends,

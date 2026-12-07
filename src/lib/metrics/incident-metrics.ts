@@ -36,13 +36,25 @@ export function outcomeCountsFromStatusCounts(counts: IncidentStatusCounts): Inc
   };
 }
 
-/** `trueViolations` của reporting chỉ là CONFIRMED; `resolvedIncidents` đã gồm CLOSED. */
+/**
+ * BE trả `trueViolations` = CONFIRMED + RESOLVED + CLOSED(resolved_at != null),
+ * và `resolvedIncidents` = RESOLVED + CLOSED(resolved_at != null).
+ * Khi `severityBreakdown` có đủ `.confirmed`, ưu tiên cộng trực tiếp; ngược lại suy ra `confirmed = max(0, trueViolations - resolved)`.
+ */
 export function outcomeCountsFromSummary(summary: StatisticsSummaryDto): IncidentOutcomeCounts {
+  const resolved = nonNegative(summary.resolvedIncidents);
+  const sb = summary.severityBreakdown;
+  const tiers = sb ? [sb.CRITICAL, sb.HIGH, sb.MEDIUM, sb.LOW] : [];
+  const hasExplicitConfirmed =
+    tiers.length === 4 && tiers.every((item) => typeof item?.confirmed === "number");
+  const confirmed = hasExplicitConfirmed
+    ? tiers.reduce((sum, item) => sum + nonNegative(item?.confirmed), 0)
+    : Math.max(0, nonNegative(summary.trueViolations) - resolved);
   return {
     total: nonNegative(summary.totalIncidents),
     pending: nonNegative(summary.openIncidents),
-    confirmed: nonNegative(summary.trueViolations),
-    resolved: nonNegative(summary.resolvedIncidents),
+    confirmed,
+    resolved,
     dismissed: nonNegative(summary.falseAlarms),
   };
 }

@@ -37,9 +37,9 @@ export function DashboardPanel({
             </span>
           )}
           <div className="min-w-0">
-            <h3 className="text-base font-bold tracking-tight text-foreground">
+            <h2 className="text-base font-bold tracking-tight text-foreground">
               {title}
-            </h3>
+            </h2>
             {description && (
               <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
                 {description}

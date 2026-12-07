@@ -260,6 +260,8 @@ export interface IncidentStatusCounts {
   confirmed: number;
   critical: number;
   resolved: number;
+  /** RESOLVED chờ nghiệm thu (BE trả kèm trên SQL path). */
+  awaitingAcceptance?: number;
   closed: number;
   dismissed: number;
   /** CONFIRMED chưa có phân công ACTIVE (hợp đồng mục 3; BE cũ không trả). */
@@ -294,7 +296,10 @@ export interface IncidentAnalyticsSummaryQuery {
 
 export interface IncidentAnalyticsSeverityItem {
   count: number;
+  pending?: number;
+  confirmed?: number;
   resolved: number;
+  dismissed?: number;
   actualMttrMinutes: number;
 }
 

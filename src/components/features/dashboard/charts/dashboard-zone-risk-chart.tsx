@@ -123,7 +123,7 @@ function CameraIncidentBreakdown({
             <span className="text-muted-foreground/50">·</span>
             <span
               className={
-                pending > 0 ? "font-bold text-accent" : "text-muted-foreground"
+                pending > 0 ? "font-bold text-warning dark:text-accent" : "text-muted-foreground"
               }
             >
               {formatNumber(pending)}{" "}
@@ -220,8 +220,8 @@ export function DashboardZoneRiskChart({
       {
         label: isVi ? "Camera hiện hành" : "Active cameras",
         value: catalogComplete
-          ? `${number.format(onlineCount)}/${number.format(rows.length)} online`
-          : `${number.format(rows.length)} cam`,
+          ? `${number.format(onlineCount)}/${number.format(rows.length)} ${isVi ? "trực tuyến" : "online"}`
+          : `${number.format(rows.length)} ${isVi ? "camera" : "cam"}`,
         tone: "default",
       },
       {
@@ -274,7 +274,7 @@ export function DashboardZoneRiskChart({
               "The segmented bar on each row shows Resolved (green), Backlog (amber), and Dismissed (gray) proportions.",
             ],
     meaning: isVi
-      ? "Card này đối chiếu danh mục camera đang hoạt động với số sự cố trong kỳ theo từng trạng thái xử lý, giúp bạn tập trung ngay vào các camera có tồn đọng mà không bị nhiễu bởi dữ liệu camera cũ đã xóa."
+      ? "Biểu đồ này đối chiếu danh mục camera đang hoạt động với số sự cố trong kỳ theo từng trạng thái xử lý, giúp bạn tập trung ngay vào các camera có tồn đọng mà không bị nhiễu bởi dữ liệu camera cũ đã xóa."
       : "This card pairs active fleet cameras with period incident counts by resolution status, helping you spot active backlog without noise from deleted historical cameras.",
   };
 
@@ -307,7 +307,7 @@ export function DashboardZoneRiskChart({
                 />
               </span>
               <span className="text-[11px] font-medium text-muted-foreground">
-                {catalogComplete ? "online" : "cam"}
+                {catalogComplete ? (isVi ? "trực tuyến" : "online") : isVi ? "camera" : "cam"}
               </span>
             </div>
           )}
@@ -347,7 +347,10 @@ export function DashboardZoneRiskChart({
           <p className="text-sm font-semibold text-muted-foreground">
             {incidentUnavailable || catalogError || t("dashboard.charts.noIncidents")}
           </p>
-          {(incidentUnavailable || catalogError) && onRetry && (
+          {(incidentUnavailable || catalogError) &&
+            incidentUnavailable !== t("dashboard.data.noAccess") &&
+            catalogError !== t("dashboard.data.noAccess") &&
+            onRetry && (
             <button
               type="button"
               onClick={onRetry}
@@ -382,7 +385,7 @@ export function DashboardZoneRiskChart({
                   </p>
                   <p
                     className={`mt-0.5 text-lg font-black tracking-tight tabular-nums ${
-                      periodPending > 0 ? "text-accent" : "text-foreground"
+                      periodPending > 0 ? "text-warning dark:text-accent" : "text-foreground"
                     }`}
                   >
                     <AnimatedNumber value={periodPending} format={(v) => number.format(v)} />
@@ -624,7 +627,7 @@ export function DashboardZoneRiskChart({
               {catalogError || t("dashboard.charts.catalogUnavailable")}
             </p>
           </div>
-          {catalogError && onRetry && (
+          {catalogError && catalogError !== t("dashboard.data.noAccess") && onRetry && (
             <button
               type="button"
               onClick={onRetry}

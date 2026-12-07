@@ -160,7 +160,7 @@ describe("D08 /incidents Standardization (RBAC, VIDEO_CLIP, Real AI Telemetry, C
     assert.match(html, /Track #12/);
     assert.match(html, /AI 89%/);
     assert.doesNotMatch(html, /camera-live-evidence\.jpg/);
-    assert.match(html, /aria-label="No snapshot"/);
+    assert.match(html, /aria-label="(Không có ảnh chụp|No snapshot)"/);
 
     const realSnapshotHtml = renderWithAuth(
       <IncidentTable

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Camera, Video } from "lucide-react";
+import { useLocale } from "@/providers/locale-provider";
 import type { IncidentItem } from "@/types";
 import {
   isVideoEvidence,
@@ -25,6 +26,8 @@ export function IncidentThumbnail({
   hasVideo = false,
   className = "h-11 w-16",
 }: IncidentThumbnailProps) {
+  const { locale } = useLocale();
+  const isVietnamese = locale === "vi-VN";
   const [hasError, setHasError] = useState(false);
 
   useEffect(() => {
@@ -44,9 +47,15 @@ export function IncidentThumbnail({
           onError={() => setHasError(true)}
         />
       ) : hasVideo ? (
-        <Video className="h-4 w-4 text-primary/80" aria-label="Video evidence" />
+        <Video
+          className="h-4 w-4 text-primary/80"
+          aria-label={isVietnamese ? "Minh chứng video" : "Video evidence"}
+        />
       ) : (
-        <Camera className="h-4 w-4 text-muted-foreground/60" aria-label="No snapshot" />
+        <Camera
+          className="h-4 w-4 text-muted-foreground/60"
+          aria-label={isVietnamese ? "Không có ảnh chụp" : "No snapshot"}
+        />
       )}
     </div>
   );

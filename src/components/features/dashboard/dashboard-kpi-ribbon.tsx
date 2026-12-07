@@ -41,6 +41,7 @@ export interface DashboardKpiRibbonProps {
   periodState?: React.ReactNode;
   pendingState?: React.ReactNode;
   cameraState?: React.ReactNode;
+  statusFooter?: React.ReactNode;
   className?: string;
   onFilterPending?: () => void;
   onNavigateCameras?: () => void;
@@ -165,13 +166,13 @@ function KpiTile({
 
         <div className="flex items-center gap-2">
           {index && (
-            <span className="font-mono text-[9px] font-bold tracking-widest text-muted-foreground/40">
+            <span className="font-mono text-[9px] font-bold tracking-widest text-muted-foreground">
               {index}
             </span>
           )}
 
           {onClick && (
-            <span className="flex size-7 items-center justify-center rounded-full text-muted-foreground/50 transition-all duration-300 group-hover:bg-primary/10 group-hover:text-primary">
+            <span className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-all duration-300 group-hover:bg-primary/15 group-hover:text-primary">
               <ArrowUpRight
                 size={15}
                 className="transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
@@ -254,6 +255,7 @@ export function DashboardKpiRibbon({
   periodState,
   pendingState,
   cameraState,
+  statusFooter,
   className = "",
   onFilterPending,
   onNavigateCameras,
@@ -302,14 +304,23 @@ export function DashboardKpiRibbon({
       : null;
 
   const resolvedInPeriod =
-    analytics?.resolvedIncidents !== undefined
-      ? analytics.resolvedIncidents
-      : null;
+    analytics?.resolvedIncidents ??
+    (analytics?.severities
+      ? analytics.severities.reduce((sum, row) => sum + (row.resolved ?? 0), 0)
+      : null);
 
   const trueViolationsInPeriod =
     analytics && analytics.reviewed > 0
-      ? Math.max(0, analytics.reviewed - analytics.dismissed)
+      ? (analytics.trueViolations ??
+          Math.max(0, analytics.reviewed - analytics.dismissed))
       : null;
+
+  const resolutionRateInPeriod =
+    analytics?.resolutionRate !== undefined
+      ? analytics.resolutionRate
+      : trueViolationsInPeriod && trueViolationsInPeriod > 0 && resolvedInPeriod !== null
+        ? (resolvedInPeriod / trueViolationsInPeriod) * 100
+        : null;
 
   const periodTotalFooter = (() => {
     const chartSample = analytics?.chartSampleTotal;
@@ -358,7 +369,7 @@ export function DashboardKpiRibbon({
   })();
 
   const aiFooterSuffix = (() => {
-    if (!aiSummary) return null;
+    if (!aiSummary || totalCamerasCount === 0) return null;
     const parts: string[] = [];
     if (aiSummary.modelLabel) parts.push(aiSummary.modelLabel);
     if (
@@ -406,16 +417,15 @@ export function DashboardKpiRibbon({
 
   const falseAlertFooter = (() => {
     if (analytics && analytics.reviewed > 0) {
-      if (
-        typeof analytics.complianceRate === "number" &&
-        trueViolationsInPeriod !== null
-      ) {
-        const complianceFormatted = number.format(
-          Math.round(analytics.complianceRate * 10) / 10,
-        );
-        return t("dashboard.kpi.trueViolationsAndCompliance", {
+      if (trueViolationsInPeriod !== null) {
+        const resolutionText =
+          typeof resolutionRateInPeriod === "number" &&
+          Number.isFinite(resolutionRateInPeriod)
+            ? `${number.format(Math.round(resolutionRateInPeriod * 10) / 10)}%`
+            : "—";
+        return t("dashboard.kpi.trueViolationsAndResolution", {
           trueCount: number.format(trueViolationsInPeriod),
-          compliance: complianceFormatted,
+          resolution: resolutionText,
         });
       }
       return `${number.format(analytics.dismissed)} / ${number.format(analytics.reviewed)} · ${t("dashboard.kpi.reviewedInPeriod")}`;
@@ -425,6 +435,86 @@ export function DashboardKpiRibbon({
 
   const hasAccess =
     canViewReports || canViewIncidents || canViewCameras;
+
+  const visibleTiles: Array<{
+    key: string;
+    notice?: React.ReactNode;
+    props: KpiTileProps;
+  }> = [];
+
+  if (canViewReports) {
+    visibleTiles.push({
+      key: "period-total",
+      notice: periodState,
+      props: {
+        title: t("dashboard.kpi.periodTotal"),
+        value: total === null ? "—" : number.format(total),
+        icon: ShieldAlert,
+        tone: "primary",
+        footer: periodTotalFooter,
+        onClick: canViewIncidents ? onNavigateIncidents : undefined,
+      },
+    });
+  }
+
+  if (canViewIncidents) {
+    visibleTiles.push({
+      key: "pending",
+      notice: pendingState,
+      props: {
+        title: t("dashboard.kpi.pending"),
+        value: pendingCount === null ? "—" : number.format(pendingCount),
+        icon: Clock,
+        tone: pendingCount ? "warning" : "primary",
+        footer: pendingFooter,
+        onClick: onFilterPending,
+      },
+    });
+  }
+
+  if (canViewCameras) {
+    visibleTiles.push({
+      key: "cameras",
+      notice: cameraState,
+      props: {
+        title: t("dashboard.kpi.onlineCameras"),
+        value: cameraRatio,
+        icon: Camera,
+        tone:
+          offlineCamerasCount !== null && offlineCamerasCount > 0
+            ? "warning"
+            : "success",
+        footer: cameraFooter,
+        onClick: onNavigateCameras,
+      },
+    });
+  }
+
+  if (canViewReports) {
+    visibleTiles.push({
+      key: "false-alert",
+      props: {
+        title: t("dashboard.kpi.falseAlertRate"),
+        value: dismissedRate,
+        icon: CheckCircle2,
+        tone:
+          effectiveFalseAlertRateValue !== null &&
+          effectiveFalseAlertRateValue >= 30
+            ? "warning"
+            : "primary",
+        footer: falseAlertFooter,
+      },
+    });
+  }
+
+  const gridColsClass =
+    visibleTiles.length <= 1
+      ? "grid-cols-1"
+      : visibleTiles.length === 2
+        ? "grid-cols-1 sm:grid-cols-2"
+        : visibleTiles.length === 3
+          ? "grid-cols-1 sm:grid-cols-3"
+          : "grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4";
 
   return (
     <section
@@ -499,12 +589,12 @@ export function DashboardKpiRibbon({
 
           {/* Hàng giữa: Tiêu đề & Mô tả ngắn */}
           <div className="my-auto py-0.5">
-            <p className="text-[9px] font-extrabold uppercase tracking-[0.2em] text-primary/80">
+            <p className="text-[9px] font-extrabold uppercase tracking-[0.2em] text-primary">
               {t("dashboard.kpi.overviewEyebrow")}
             </p>
-            <h3 className="mt-0.5 text-base font-black leading-snug tracking-tight text-foreground sm:text-lg">
+            <h2 className="mt-0.5 text-base font-black leading-snug tracking-tight text-foreground sm:text-lg">
               {t("dashboard.kpi.overview")}
-            </h3>
+            </h2>
             <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-muted-foreground">
               {t("dashboard.kpi.scope")}
             </p>
@@ -552,74 +642,21 @@ export function DashboardKpiRibbon({
           ].join(" ")}
         >
           {hasAccess ? (
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
-              {canViewReports && (
-                <div className="flex min-w-0 flex-col gap-1.5">
-                  <KpiTile
-                    index="01"
-                    title={t("dashboard.kpi.periodTotal")}
-                    value={total === null ? "—" : number.format(total)}
-                    icon={ShieldAlert}
-                    tone="primary"
-                    footer={periodTotalFooter}
-                    onClick={canViewIncidents ? onNavigateIncidents : undefined}
-                  />
-                  {periodState}
-                </div>
-              )}
-
-              {canViewIncidents && (
-                <div className="flex min-w-0 flex-col gap-1.5">
-                  <KpiTile
-                    index="02"
-                    title={t("dashboard.kpi.pending")}
-                    value={
-                      pendingCount === null ? "—" : number.format(pendingCount)
-                    }
-                    icon={Clock}
-                    tone={pendingCount ? "warning" : "primary"}
-                    footer={pendingFooter}
-                    onClick={onFilterPending}
-                  />
-                  {pendingState}
-                </div>
-              )}
-
-              {canViewCameras && (
-                <div className="flex min-w-0 flex-col gap-1.5">
-                  <KpiTile
-                    index="03"
-                    title={t("dashboard.kpi.onlineCameras")}
-                    value={cameraRatio}
-                    icon={Camera}
-                    tone={
-                      offlineCamerasCount !== null && offlineCamerasCount > 0
-                        ? "warning"
-                        : "success"
-                    }
-                    footer={cameraFooter}
-                    onClick={onNavigateCameras}
-                  />
-                  {cameraState}
-                </div>
-              )}
-
-              {canViewReports && (
-                <div className="flex min-w-0 flex-col gap-1.5">
-                  <KpiTile
-                    index="04"
-                    title={t("dashboard.kpi.falseAlertRate")}
-                    value={dismissedRate}
-                    icon={CheckCircle2}
-                    tone={
-                      effectiveFalseAlertRateValue !== null &&
-                      effectiveFalseAlertRateValue >= 30
-                        ? "warning"
-                        : "primary"
-                    }
-                    footer={falseAlertFooter}
-                  />
-                  {periodState}
+            <div className="space-y-2">
+              <div className={`grid gap-2.5 ${gridColsClass}`}>
+                {visibleTiles.map((tile, idx) => (
+                  <div key={tile.key} className="flex min-w-0 flex-col gap-1.5">
+                    <KpiTile
+                      index={String(idx + 1).padStart(2, "0")}
+                      {...tile.props}
+                    />
+                    {tile.notice}
+                  </div>
+                ))}
+              </div>
+              {statusFooter && (
+                <div className="flex flex-wrap items-center justify-end gap-2 px-1 pt-0.5">
+                  {statusFooter}
                 </div>
               )}
             </div>

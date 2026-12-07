@@ -43,6 +43,7 @@ export interface DashboardHeroHeaderProps {
   canExportReports?: boolean;
   onOpenExportReport?: () => void;
   // Integrated domain navigation tabs
+  showNavTabs?: boolean;
   activeTab?: DashboardTabKey;
   onChangeTab?: (tab: DashboardTabKey) => void;
   onlineCameras?: number | null;
@@ -53,6 +54,7 @@ export interface DashboardHeroHeaderProps {
   showFilterBar?: boolean;
   sites?: DashboardScopeSiteOption[];
   siteId?: string | null;
+  isAdmin?: boolean;
   onSiteChange?: (siteId: string | null) => void;
   canViewSites?: boolean;
   periodState?: DashboardPeriodState;
@@ -77,6 +79,7 @@ export function DashboardHeroHeader({
   pendingCount,
   canExportReports = false,
   onOpenExportReport,
+  showNavTabs = true,
   activeTab,
   onChangeTab,
   onlineCameras,
@@ -86,6 +89,7 @@ export function DashboardHeroHeader({
   showFilterBar = false,
   sites = [],
   siteId = null,
+  isAdmin = false,
   onSiteChange,
   canViewSites = true,
   periodState,
@@ -151,12 +155,12 @@ export function DashboardHeroHeader({
   };
 
   const ShiftIcon = shiftConfig[shiftKey].icon;
-  const resolvedSiteLabel = siteName || t("dashboard.allSites");
+  const resolvedSiteLabel = siteName || t("dashboard.data.allSites");
 
   return (
     <section
-      aria-label="Dashboard Command Console Header"
-      className={`relative overflow-hidden rounded-[22px] p-3.5 sm:rounded-[30px] sm:p-7 transition-all duration-300 ${NM.chassis}`}
+      aria-label={isVietnamese ? "Thanh điều khiển Bảng điều khiển" : "Dashboard Command Console Header"}
+      className={`relative overflow-hidden rounded-[22px] p-3 sm:rounded-[26px] sm:p-4 lg:p-5 transition-all duration-300 ${NM.chassis}`}
     >
       {/* Top specular highlight */}
       <div
@@ -164,19 +168,19 @@ export function DashboardHeroHeader({
         className="pointer-events-none absolute inset-x-6 sm:inset-x-10 top-0 h-[1px] bg-gradient-to-r from-transparent via-primary/40 to-transparent"
       />
 
-      <div className="relative space-y-3.5 sm:space-y-5">
+      <div className="relative space-y-3 sm:space-y-3.5">
         {/* ============================================================
             TẦNG 1: IDENTITY (TRÁI) & COMPACT CLOCK + ICON ACTIONS (PHẢI)
            ============================================================ */}
-        <div className="flex flex-col gap-3 sm:gap-5 xl:flex-row xl:items-center xl:justify-between">
+        <div className="flex flex-col gap-3 sm:gap-4 xl:flex-row xl:items-center xl:justify-between">
           {/* Left Identity Cluster */}
-          <div className="flex items-center sm:items-start gap-3 sm:gap-4">
+          <div className="flex items-center sm:items-start gap-3">
             {/* 3D Extruded Emblem */}
             <div
-              className={`relative flex h-10 w-10 sm:h-14 sm:w-14 shrink-0 items-center justify-center rounded-xl sm:rounded-2xl ${NM.extruded}`}
+              className={`relative flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-xl sm:rounded-2xl ${NM.extruded}`}
             >
-              <div className="flex h-7 w-7 sm:h-10 sm:w-10 items-center justify-center rounded-lg sm:rounded-xl bg-gradient-to-br from-primary to-accent text-primary-foreground shadow-md">
-                <LayoutDashboard className="size-4 sm:size-5" />
+              <div className="flex h-7 w-7 sm:h-9 sm:w-9 items-center justify-center rounded-lg sm:rounded-xl bg-gradient-to-br from-primary to-accent text-primary-foreground shadow-md">
+                <LayoutDashboard className="size-4" />
               </div>
               <span className="absolute -right-1 -top-1 flex h-3 w-3 sm:h-3.5 sm:w-3.5 items-center justify-center rounded-full bg-background shadow-sm">
                 <span
@@ -209,12 +213,12 @@ export function DashboardHeroHeader({
                         : "bg-muted-foreground"
                       }`}
                   />
-                  LIVE
+                  {isVietnamese ? "TRỰC TIẾP" : "LIVE"}
                 </span>
 
                 {/* Desktop-only Subtitle Badge */}
-                <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-primary">
-                  Smart PPE · Command Center
+                <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-primary/15 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-primary">
+                  {isVietnamese ? "Smart PPE · Trung tâm điều hành" : "Smart PPE · Command Center"}
                 </span>
               </div>
 
@@ -227,7 +231,7 @@ export function DashboardHeroHeader({
                   </strong>
                 </span>
 
-                <span className="inline-flex items-center gap-1 rounded-xl bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary">
+                <span className="inline-flex items-center gap-1 rounded-xl bg-primary/15 px-2.5 py-1 text-[11px] font-bold text-primary">
                   <ShieldCheck className="size-3.5" />
                   {roleDisplay}
                 </span>
@@ -329,7 +333,7 @@ export function DashboardHeroHeader({
         {/* ============================================================
             TẦNG 2: DOMAIN NAVIGATION SWITCH TRACK
            ============================================================ */}
-        {activeTab && onChangeTab && (
+        {showNavTabs && activeTab && onChangeTab && (
           <div className="-mx-3.5 px-3.5 sm:mx-0 sm:px-0 overflow-x-auto no-scrollbar">
             <DashboardNavTabs
               activeTab={activeTab}
@@ -351,6 +355,7 @@ export function DashboardHeroHeader({
             sites={sites}
             siteId={siteId}
             siteName={siteName}
+            isAdmin={isAdmin}
             onSiteChange={onSiteChange}
             canViewSites={canViewSites}
             periodState={periodState}

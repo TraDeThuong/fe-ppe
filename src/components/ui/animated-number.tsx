@@ -271,8 +271,12 @@ function formatGroupedInteger(n: number, sep: string): string {
   return String(rounded).replace(/\B(?=(\d{3})+(?!\d))/g, sep);
 }
 
-function formatTokenAtProgress(parsed: ParsedToken, progress: number): string {
-  const current = parsed.target * progress;
+function formatTokenAtProgress(
+  parsed: ParsedToken,
+  progress: number,
+  fromTarget = 0,
+): string {
+  const current = fromTarget + (parsed.target - fromTarget) * progress;
   if (parsed.groupSep) {
     return formatGroupedInteger(current, parsed.groupSep);
   }
@@ -294,6 +298,9 @@ function AnimatedMetricString({
 }) {
   const [progress, setProgress] = React.useState<number>(1);
   const completedRawRef = React.useRef<string | null>(null);
+  const startedRawRef = React.useRef<string | null>(null);
+  const fromTokensRef = React.useRef<Array<number> | null>(null);
+  const activeTokensRef = React.useRef<Array<{ part: string; parsed: ParsedToken | null }> | null>(null);
 
   const tokens = React.useMemo(() => {
     const parts = raw.split(/(\d[\d.,]*)/g);
@@ -307,6 +314,9 @@ function AnimatedMetricString({
   useIsomorphicLayoutEffect(() => {
     if (!hasAnimatableToken || prefersReducedMotion()) {
       completedRawRef.current = raw;
+      startedRawRef.current = raw;
+      activeTokensRef.current = tokens;
+      fromTokensRef.current = tokens.map((t) => t.parsed?.target ?? 0);
       setProgress(1);
       return;
     }
@@ -315,6 +325,23 @@ function AnimatedMetricString({
       return;
     }
 
+    if (startedRawRef.current !== raw) {
+      const prevTokens = activeTokensRef.current;
+      const sameSkeleton =
+        Boolean(prevTokens) &&
+        prevTokens!.length === tokens.length &&
+        prevTokens!.every(
+          (prev, idx) =>
+            Boolean(prev.parsed) === Boolean(tokens[idx]?.parsed) &&
+            (!prev.parsed ? prev.part === tokens[idx]?.part : true),
+        );
+
+      fromTokensRef.current = sameSkeleton
+        ? prevTokens!.map((prev) => prev.parsed?.target ?? 0)
+        : tokens.map(() => 0);
+      activeTokensRef.current = tokens;
+      startedRawRef.current = raw;
+    }
     setProgress(0);
 
     let rafId = 0;
@@ -334,6 +361,7 @@ function AnimatedMetricString({
           rafId = requestAnimationFrame(step);
         } else {
           completedRawRef.current = raw;
+          fromTokensRef.current = tokens.map((tok) => tok.parsed?.target ?? 0);
           setProgress(1);
         }
       };
@@ -352,14 +380,17 @@ function AnimatedMetricString({
       if (timeoutId !== null) clearTimeout(timeoutId);
       if (rafId) cancelAnimationFrame(rafId);
     };
-  }, [raw, duration, delay, hasAnimatableToken]);
+  }, [raw, duration, delay, hasAnimatableToken, tokens]);
 
   if (!hasAnimatableToken || progress >= 1) {
     return <>{raw}</>;
   }
 
+  const fromList = fromTokensRef.current;
   const text = tokens
-    .map((t) => (t.parsed ? formatTokenAtProgress(t.parsed, progress) : t.part))
+    .map((t, idx) =>
+      t.parsed ? formatTokenAtProgress(t.parsed, progress, fromList?.[idx] ?? 0) : t.part,
+    )
     .join("");
 
   return <>{text}</>;

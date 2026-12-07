@@ -13,19 +13,23 @@ import { useLocale } from "@/providers/locale-provider";
 
 export interface DashboardQuickActionsProps {
   onOpenGenerateReport?: () => void;
+  pendingHref?: string;
   canExportReports?: boolean;
   canReviewIncidents?: boolean;
   canViewCameras: boolean;
-  canViewSites: boolean;
+  canManageSafety?: boolean;
+  /** @deprecated Dùng `canManageSafety` để kiểm tra quyền quản trị thay cho `PPE_SITE_READ`. */
+  canViewSites?: boolean;
   columns?: 2 | 4;
 }
 
 export function DashboardQuickActions({
   onOpenGenerateReport,
+  pendingHref,
   canExportReports = true,
   canReviewIncidents = true,
   canViewCameras,
-  canViewSites,
+  canManageSafety = false,
   columns = 2,
 }: DashboardQuickActionsProps) {
   const { t, locale } = useLocale();
@@ -33,18 +37,16 @@ export function DashboardQuickActions({
 
   const actions = [
     {
-      code: "01",
       title: t("dashboard.quickActions.reviewPending"),
       description: isVietnamese
         ? "Xử lý danh sách sự cố vi phạm đang chờ xác nhận"
         : "Process list of unconfirmed safety violations",
       icon: ShieldAlert,
-      href: "/incidents?status=PENDING_REVIEW",
+      href: pendingHref || "/incidents?status=PENDING_REVIEW",
       variant: "primary" as const,
       enabled: canReviewIncidents,
     },
     {
-      code: "02",
       title: t("dashboard.quickActions.openVideoWall"),
       description: isVietnamese
         ? "Giám sát trực tiếp đa luồng camera RTSP thời gian thực"
@@ -55,7 +57,6 @@ export function DashboardQuickActions({
       enabled: canViewCameras,
     },
     {
-      code: "03",
       title: t("dashboard.quickActions.generateReport"),
       description: isVietnamese
         ? "Kết xuất dữ liệu vi phạm định dạng PDF/Excel tức thời"
@@ -67,7 +68,6 @@ export function DashboardQuickActions({
       enabled: canExportReports,
     },
     {
-      code: "04",
       title: t("dashboard.quickActions.safetyConfig"),
       description: isVietnamese
         ? "Tùy chỉnh ngưỡng tin cậy AI và vùng cấm camera"
@@ -75,9 +75,14 @@ export function DashboardQuickActions({
       icon: SlidersHorizontal,
       href: "/sites",
       variant: "accent" as const,
-      enabled: canViewSites,
+      enabled: canManageSafety,
     },
-  ].filter((a) => a.enabled);
+  ]
+    .filter((a) => a.enabled)
+    .map((action, idx) => ({
+      ...action,
+      code: String(idx + 1).padStart(2, "0"),
+    }));
 
   return (
     <section
@@ -119,9 +124,9 @@ export function DashboardQuickActions({
             <Sparkles className="size-3.5" strokeWidth={2.4} />
           </div>
 
-          <h3 className="text-xs font-black uppercase tracking-[0.16em] text-foreground sm:text-sm">
+          <h2 className="text-xs font-black uppercase tracking-[0.16em] text-foreground sm:text-sm">
             {t("dashboard.quickActions.title")}
-          </h3>
+          </h2>
         </div>
 
         {/* Badge đếm số lượng phím chức năng khắc chìm */}
@@ -135,7 +140,7 @@ export function DashboardQuickActions({
             "dark:shadow-[inset_1.5px_1.5px_4px_rgba(0,0,0,0.45)]",
           ].join(" ")}
         >
-          {actions.length} ACTIONS
+          {isVietnamese ? `${actions.length} TÁC VỤ` : `${actions.length} ACTIONS`}
         </span>
       </div>
 
@@ -211,12 +216,12 @@ export function DashboardQuickActions({
 
                     {/* Cụm số thứ tự + mũi tên tương tác */}
                     <div className="flex shrink-0 items-center gap-1">
-                      <span className="font-mono text-[9px] font-bold text-muted-foreground/50">
+                      <span className="font-mono text-[9px] font-bold text-muted-foreground">
                         {act.code}
                       </span>
                       <ArrowUpRight
                         className={[
-                          "size-3.5 text-muted-foreground/60 transition-all duration-200",
+                          "size-3.5 text-muted-foreground transition-all duration-200",
                           "group-hover:-translate-y-0.5 group-hover:translate-x-0.5",
                           isPrimary
                             ? "group-hover:text-primary"

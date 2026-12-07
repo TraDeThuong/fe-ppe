@@ -138,7 +138,7 @@ export function DashboardChartExplainButton({
             <div className="flex items-center gap-2">
               <BookOpen className="size-3.5 shrink-0 text-muted-foreground" />
               <p className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
-                {isVi ? "Card này đang phản chiếu gì?" : "What does this card reflect?"}
+                {isVi ? "Biểu đồ này cho biết điều gì?" : "What does this chart show?"}
               </p>
             </div>
             <p className="mt-1.5 break-words text-[13px] leading-relaxed text-muted-foreground">

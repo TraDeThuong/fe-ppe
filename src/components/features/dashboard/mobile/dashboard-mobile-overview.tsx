@@ -6,11 +6,13 @@ import { ChevronRight } from "lucide-react";
 import { IncidentMobileList } from "@/components/features/incidents/mobile";
 import { useLocale } from "@/providers/locale-provider";
 import type { IncidentItem } from "@/types";
+import type { DashboardPreset } from "@/types/dashboard.types";
 
 interface StatTile {
   key: string;
   label: string;
   value: string;
+  sublabel?: string;
   href: string;
   tone: "warning" | "primary" | "success" | "muted";
 }
@@ -22,14 +24,23 @@ const TONE_CLASS: Record<StatTile["tone"], string> = {
   muted: "text-foreground",
 };
 
+const MOBILE_PRESETS: DashboardPreset[] = ["today", "7d", "month"];
+
 export interface DashboardMobileOverviewProps {
   isOfficer: boolean;
   canViewIncidents: boolean;
   canViewCameras: boolean;
+  canViewReports?: boolean;
   pendingCount: number | null;
   confirmedCount: number | null;
   onlineCameras: number | null;
   totalCameras: number | null;
+  periodTotal?: number | null;
+  falseAlarmRate?: number | null;
+  resolutionRate?: number | null;
+  preset?: DashboardPreset;
+  onChangePreset?: (preset: DashboardPreset) => void;
+  periodHref?: string;
   pendingHref: string;
   confirmedHref: string;
   viewAllHref: string;
@@ -41,17 +52,24 @@ export interface DashboardMobileOverviewProps {
 }
 
 /**
- * Tổng quan trên mobile (< 768px): một hàng ô số liệu bấm được + danh sách sự cố chưa xử lý.
- * Bỏ trên mobile: mô hình 3D, đồng hồ, tab 01/02/03, biểu đồ, lối tắt (đã có tab đáy).
+ * Tổng quan trên mobile (< 768px): hàng ô số liệu hiện tại, bộ chọn Kỳ gọn + 2 ô KPI trong kỳ và danh sách sự cố chưa xử lý.
+ * Tắt trên mobile: mô hình 3D, đồng hồ, tab 01/02/03, biểu đồ desktop, lối tắt (đã có tab đáy).
  */
 export function DashboardMobileOverview({
   isOfficer,
   canViewIncidents,
   canViewCameras,
+  canViewReports = false,
   pendingCount,
   confirmedCount,
   onlineCameras,
   totalCameras,
+  periodTotal = null,
+  falseAlarmRate = null,
+  resolutionRate = null,
+  preset = "today",
+  onChangePreset,
+  periodHref,
   pendingHref,
   confirmedHref,
   viewAllHref,
@@ -61,9 +79,14 @@ export function DashboardMobileOverview({
   onRetry,
   highlightedId,
 }: DashboardMobileOverviewProps) {
-  const { t, locale } = useLocale();
+  const { t, number, locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
-  const show = (value: number | null) => (value === null ? "—" : String(value));
+  const show = (value: number | null) =>
+    value === null ? "—" : number.format(value);
+  const formatPct = (value: number | null) =>
+    typeof value === "number" && Number.isFinite(value)
+      ? `${number.format(Math.round(value * 10) / 10)}%`
+      : "—";
 
   const pendingTile: StatTile = {
     key: "pending",
@@ -83,7 +106,9 @@ export function DashboardMobileOverview({
     key: "cameras",
     label: isVietnamese ? "Camera bật" : "Cameras on",
     value:
-      onlineCameras === null || totalCameras === null ? "—" : `${onlineCameras}/${totalCameras}`,
+      onlineCameras === null || totalCameras === null
+        ? "—"
+        : `${number.format(onlineCameras)}/${number.format(totalCameras)}`,
     href: "/cameras",
     tone:
       !totalCameras || onlineCameras === null
@@ -98,8 +123,10 @@ export function DashboardMobileOverview({
     ...(canViewCameras ? [cameraTile] : []),
   ];
 
+  const showPeriodSection = canViewReports || canViewIncidents;
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <h1 className="sr-only">{t("nav.dashboard")}</h1>
 
       {tiles.length > 0 && (
@@ -123,6 +150,81 @@ export function DashboardMobileOverview({
             </li>
           ))}
         </ul>
+      )}
+
+      {showPeriodSection && (
+        <section aria-label={t("dashboard.period.title")} className="space-y-2.5">
+          {onChangePreset && (
+            <div
+              role="group"
+              aria-label={t("dashboard.period.title")}
+              className="grid grid-cols-3 gap-1.5 rounded-2xl border border-border/60 bg-background p-1 shadow-nm-inset"
+            >
+              {MOBILE_PRESETS.map((key) => {
+                const active = preset === key;
+                const shortLabel =
+                  key === "today"
+                    ? t("dashboard.period.today")
+                    : key === "7d"
+                      ? isVietnamese
+                        ? "7 ngày"
+                        : "7 days"
+                      : t("dashboard.period.month");
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onChangePreset(key)}
+                    className={`min-h-9 cursor-pointer rounded-xl px-2 text-xs font-bold transition-all ${
+                      active
+                        ? "bg-surface text-primary shadow-nm-sm"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {shortLabel}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <Link
+              href={periodHref || viewAllHref}
+              className="flex min-h-20 flex-col justify-between rounded-2xl border border-border/70 bg-background p-3 shadow-nm-sm transition-shadow active:shadow-nm-pressed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+            >
+              <span className="text-2xl font-bold tabular-nums leading-none text-primary">
+                {show(periodTotal)}
+              </span>
+              <span className="mt-2 line-clamp-2 text-xs font-semibold leading-tight text-muted-foreground">
+                {t("dashboard.kpi.periodTotal")}
+              </span>
+            </Link>
+
+            <div className="flex min-h-20 flex-col justify-between rounded-2xl border border-border/70 bg-background p-3 shadow-nm-sm">
+              <span
+                className={`text-2xl font-bold tabular-nums leading-none ${
+                  falseAlarmRate !== null && falseAlarmRate >= 30
+                    ? "text-warning"
+                    : "text-foreground"
+                }`}
+              >
+                {formatPct(falseAlarmRate)}
+              </span>
+              <div className="mt-2 space-y-0.5">
+                <span className="block line-clamp-1 text-xs font-semibold leading-tight text-muted-foreground">
+                  {t("dashboard.kpi.falseAlertRate")}
+                </span>
+                {canViewReports && (
+                  <span className="block truncate font-mono text-[11px] font-semibold text-primary">
+                    {t("dashboard.helmet.resolutionRate")}: {formatPct(resolutionRate)}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+        </section>
       )}
 
       {canViewIncidents && (

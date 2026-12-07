@@ -170,8 +170,8 @@ export function DashboardViolationTrendsChart({
           ? `Trong khoảng ${windowLabel ?? "đang chọn"}, hệ thống chưa ghi nhận sự cố vi phạm PPE nào theo mốc ${groupBy === "DAY" ? "ngày" : groupBy === "WEEK" ? "tuần" : "tháng"}.`
           : `During ${windowLabel ?? "the selected window"}, zero PPE incidents were recorded across ${groupBy.toLowerCase()} buckets.`
         : isVi
-          ? `Trong khoảng ${windowLabel ?? "đang chọn"}, hệ thống ghi nhận ${number.format(totals.totalDetected)} phát hiện (${number.format(totals.trueViolations)} vi phạm thực đã xác nhận, ${number.format(totals.resolved)} ca đã xử lý và ${number.format(totals.falseAlarms)} cảnh báo sai).`
-          : `Across ${windowLabel ?? "the selected window"}, ${number.format(totals.totalDetected)} detections were recorded (${number.format(totals.trueViolations)} confirmed true violations, ${number.format(totals.resolved)} resolved, and ${number.format(totals.falseAlarms)} false alarms).`,
+          ? `Trong khoảng ${windowLabel ?? "đang chọn"}, hệ thống ghi nhận ${number.format(totals.totalDetected)} phát hiện (${number.format(totals.trueViolations)} vi phạm thực, ${number.format(totals.resolved)} ca đã xử lý và ${number.format(totals.falseAlarms)} cảnh báo sai).`
+          : `Across ${windowLabel ?? "the selected window"}, ${number.format(totals.totalDetected)} detections were recorded (${number.format(totals.trueViolations)} true violations, ${number.format(totals.resolved)} resolved, and ${number.format(totals.falseAlarms)} false alarms).`,
     details:
       totals.totalDetected === 0
         ? []
@@ -189,8 +189,8 @@ export function DashboardViolationTrendsChart({
               "Toggle between Day, Week, and Month in the header to evaluate safety compliance trends over time.",
             ],
     meaning: isVi
-      ? "Biểu đồ này lấy dữ liệu trực tiếp từ API /api/v1/statistics/trends của dịch vụ Báo cáo & Thống kê (bám sát Mục 1 & 4.5 đề cương D08), giúp theo dõi xu hướng tăng/giảm vi phạm PPE theo Ngày, Tuần, Tháng."
-      : "Powered directly by GET /api/v1/statistics/trends, this chart tracks PPE violation volume and resolution trajectory across Day, Week, and Month intervals.",
+      ? "Biểu đồ này tổng hợp dữ liệu thống kê xu hướng vi phạm PPE theo Ngày, Tuần và Tháng, giúp theo dõi biến động phát hiện, vi phạm thực và tiến độ khắc phục theo thời gian."
+      : "This chart tracks PPE violation volume, true violations, and resolution progress across Day, Week, and Month intervals.",
   };
 
   const chartWidth = Math.max(620, sorted.length * 42);
@@ -358,9 +358,9 @@ export function DashboardViolationTrendsChart({
             </div>
           </div>
           <div className="max-w-md space-y-1.5">
-            <h4 className="text-sm font-black tracking-tight text-foreground">
+            <h3 className="text-sm font-black tracking-tight text-foreground">
               {t("dashboard.trends.emptyTitle")}
-            </h4>
+            </h3>
             <p className="text-xs leading-relaxed text-muted-foreground">
               {t("dashboard.trends.emptyDesc")}
             </p>
@@ -406,13 +406,13 @@ export function DashboardViolationTrendsChart({
               </p>
             </div>
 
-            {/* 3. Resolved (Accent Highlight + Mini Neumorphic Progress Bar) */}
+            {/* 3. Resolved (Warning/Accent Highlight + Mini Neumorphic Progress Bar) */}
             <div className="group relative overflow-hidden rounded-[22px] bg-background p-3.5 shadow-[5px_5px_12px_var(--shadow-dark),-5px_-5px_12px_var(--shadow-light),inset_1px_1px_1px_rgba(255,255,255,0.45)] transition-transform duration-200 hover:-translate-y-0.5 dark:bg-background/50 dark:shadow-[5px_5px_12px_rgba(0,0,0,0.55),-3px_-3px_8px_rgba(255,255,255,0.04)]">
               <div className="flex items-center justify-between gap-2">
-                <p className="truncate text-[11px] font-bold uppercase tracking-wider text-accent">
+                <p className="truncate text-[11px] font-bold uppercase tracking-wider text-warning dark:text-accent">
                   {t("dashboard.trends.resolved")}
                 </p>
-                <span className="flex size-7 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent shadow-[inset_2px_2px_4px_var(--shadow-dark),inset_-2px_-2px_4px_var(--shadow-light)] dark:shadow-[inset_2px_2px_5px_rgba(0,0,0,0.6)]">
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-xl bg-warning/15 text-warning shadow-[inset_2px_2px_4px_var(--shadow-dark),inset_-2px_-2px_4px_var(--shadow-light)] dark:bg-accent/10 dark:text-accent dark:shadow-[inset_2px_2px_5px_rgba(0,0,0,0.6)]">
                   <CheckCircle2 className="size-3.5" />
                 </span>
               </div>
@@ -424,7 +424,7 @@ export function DashboardViolationTrendsChart({
                   />
                 </p>
                 {totals.trueViolations > 0 && (
-                  <span className="font-mono text-[10px] font-extrabold text-accent">
+                  <span className="font-mono text-[10px] font-extrabold text-warning dark:text-accent">
                     {Math.min(
                       100,
                       Math.round((totals.resolved / totals.trueViolations) * 100)
@@ -503,7 +503,7 @@ export function DashboardViolationTrendsChart({
                     {number.format(activeRow.trueViolations)}
                   </span>
                   <span className="opacity-30">·</span>
-                  <span className="text-accent">
+                  <span className="text-warning dark:text-accent">
                     {t("dashboard.trends.resolved")}:{" "}
                     {number.format(activeRow.resolvedCount)}
                   </span>

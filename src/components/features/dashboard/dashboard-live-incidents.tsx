@@ -63,7 +63,7 @@ export interface DashboardLiveIncidentsProps {
 }
 
 const VIOLATION_LABELS: Record<string, { vi: string; en: string }> = {
-  NO_HELMET: { vi: "Không đội mũ", en: "No Helmet" },
+  NO_HELMET: { vi: "Không đội mũ", en: "No Hard Hat" },
   NO_VEST: { vi: "Không áo phản quang", en: "No Safety Vest" },
   RESTRICTED_AREA: { vi: "Xâm nhập vùng cấm", en: "Restricted Area" },
   MULTI_VIOLATION: { vi: "Vi phạm phức hợp", en: "Multi Violation" },
@@ -83,17 +83,26 @@ const VN_TIME_FORMATTER = new Intl.DateTimeFormat("vi-VN", {
   hourCycle: "h23",
 });
 
-const VN_DATE_FORMATTER = new Intl.DateTimeFormat("vi-VN", {
+const VN_DATE_VI_FORMATTER = new Intl.DateTimeFormat("vi-VN", {
   timeZone: "Asia/Ho_Chi_Minh",
   day: "2-digit",
   month: "2-digit",
 });
 
-function formatExactVnTimestamp(dateStr: string): string {
+const VN_DATE_EN_FORMATTER = new Intl.DateTimeFormat("en-US", {
+  timeZone: "Asia/Ho_Chi_Minh",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+function formatExactVnTimestamp(dateStr: string, isVietnamese = true): string {
   try {
     const d = new Date(dateStr);
     if (!Number.isFinite(d.getTime())) return dateStr;
-    return `${VN_TIME_FORMATTER.format(d)} - ${VN_DATE_FORMATTER.format(d)}`;
+    const dateFormatter = isVietnamese
+      ? VN_DATE_VI_FORMATTER
+      : VN_DATE_EN_FORMATTER;
+    return `${VN_TIME_FORMATTER.format(d)} - ${dateFormatter.format(d)}`;
   } catch {
     return dateStr;
   }
@@ -397,14 +406,14 @@ export function DashboardLiveIncidents({
         </div>
 
         <div className="min-w-0">
-          <h3 className="flex items-center gap-2 text-sm font-black tracking-tight text-foreground sm:text-base">
+          <h2 className="flex items-center gap-2 text-sm font-black tracking-tight text-foreground sm:text-base">
             <span className="truncate">{t("dashboard.liveIncidents.title")}</span>
             {totalUnresolvedDisplay > 0 && (
               <span className="inline-flex items-center rounded-full bg-background px-2.5 py-0.5 font-mono text-xs font-extrabold text-danger shadow-[inset_2px_2px_4px_var(--shadow-dark),inset_-2px_-2px_4px_var(--shadow-light)]">
                 {totalUnresolvedDisplay}
               </span>
             )}
-          </h3>
+          </h2>
           <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
             {t("dashboard.liveIncidents.subtitle")}
           </p>
@@ -506,6 +515,7 @@ export function DashboardLiveIncidents({
             >
               <button
                 type="button"
+                aria-pressed={groupingMode === "clustered"}
                 onClick={() => onChangeGroupingMode("clustered")}
                 className={`inline-flex cursor-pointer items-center gap-1 rounded-[9px] px-2.5 py-1 text-[10.5px] font-bold transition-all ${
                   groupingMode === "clustered"
@@ -518,6 +528,7 @@ export function DashboardLiveIncidents({
               </button>
               <button
                 type="button"
+                aria-pressed={groupingMode === "raw"}
                 onClick={() => onChangeGroupingMode("raw")}
                 className={`inline-flex cursor-pointer items-center rounded-[9px] px-2.5 py-1 text-[10.5px] font-bold transition-all ${
                   groupingMode === "raw"
@@ -753,7 +764,7 @@ export function DashboardLiveIncidents({
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
                             src={thumbSrc}
-                            alt="Violation Snapshot"
+                            alt={isVietnamese ? "Ảnh chụp vi phạm" : "Violation Snapshot"}
                             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                           />
                         ) : (
@@ -902,17 +913,17 @@ export function DashboardLiveIncidents({
                     </Button>
                   )}
 
-                  <Link href={`/incidents/${inc.id}`}>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="size-8 rounded-xl bg-background p-0 shadow-[2.5px_2.5px_5px_var(--shadow-dark),-2.5px_-2.5px_5px_var(--shadow-light)] transition-all hover:text-primary active:shadow-[inset_2px_2px_4px_var(--shadow-dark),inset_-2px_-2px_4px_var(--shadow-light)]"
-                      title={
-                        isVietnamese ? "Xem chi tiết sự cố" : "View Details"
-                      }
-                    >
-                      <Eye className="size-4 text-muted-foreground transition-colors group-hover:text-primary" />
-                    </Button>
+                  <Link
+                    href={`/incidents/${inc.id}`}
+                    className="inline-flex size-8 items-center justify-center rounded-xl bg-background p-0 text-muted-foreground shadow-[2.5px_2.5px_5px_var(--shadow-dark),-2.5px_-2.5px_5px_var(--shadow-light)] transition-all hover:text-primary active:shadow-[inset_2px_2px_4px_var(--shadow-dark),inset_-2px_-2px_4px_var(--shadow-light)]"
+                    title={
+                      isVietnamese ? "Xem chi tiết sự cố" : "View Details"
+                    }
+                    aria-label={
+                      isVietnamese ? "Xem chi tiết sự cố" : "View Details"
+                    }
+                  >
+                    <Eye className="size-4 transition-colors group-hover:text-primary" />
                   </Link>
                 </div>
                 </div>
@@ -939,7 +950,7 @@ export function DashboardLiveIncidents({
                             status={child.status as IncidentStatus}
                           />
                           <span className="font-mono text-[10px] text-muted-foreground">
-                            {formatExactVnTimestamp(child.detectedAt)}
+                            {formatExactVnTimestamp(child.detectedAt, isVietnamese)}
                           </span>
                         </div>
                         <Link
@@ -986,12 +997,18 @@ export function DashboardLiveIncidents({
               : "bg-muted-foreground/50"
           }`}
         />
-        {isRealtimeConnected ? "SSE Live" : "Polling"}
+        {isRealtimeConnected
+          ? isVietnamese
+            ? "Trực tiếp (SSE)"
+            : "SSE Live"
+          : isVietnamese
+            ? "Định kỳ"
+            : "Polling"}
       </span>
     </div>
 
     <span className="rounded-full bg-accent px-2.5 py-0.5 font-mono text-[11px] font-bold text-accent-foreground shadow-[inset_1.5px_1.5px_3px_var(--shadow-dark),inset_-1.5px_-1.5px_3px_var(--shadow-light)]">
-      {dateRangeLabel || (isVietnamese ? "Mọi ngày" : "All dates")}
+      {isVietnamese ? "Mọi ngày" : "All dates"}
     </span>
   </div>
 </div>

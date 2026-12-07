@@ -34,9 +34,9 @@ export function DashboardOperationalSuite({
             <BarChart3 className="size-5" />
           </div>
           <div className="min-w-0">
-            <h3 className="truncate text-base font-extrabold tracking-tight text-foreground sm:text-lg">
+            <h2 className="truncate text-base font-extrabold tracking-tight text-foreground sm:text-lg">
               {t("dashboard.charts.title")}
-            </h3>
+            </h2>
             <p className="mt-0.5 truncate text-xs text-muted-foreground">
               {t("dashboard.charts.periodScope")}
             </p>

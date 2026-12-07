@@ -22,6 +22,9 @@ import {
   DashboardViolationTrendsChart,
   DashboardNavTabs,
 } from "../index";
+import { DashboardMobileOverview } from "../mobile";
+import { GenerateReportModal } from "@/components/features/reports/generate-report-modal";
+import { ReviewIncidentModal } from "@/components/features/incidents/review-incident-modal";
 import { DashboardChartExplainButton } from "../charts/dashboard-chart-explain-modal";
 import {
   aggregateDashboard,
@@ -101,7 +104,9 @@ describe("Dashboard Components", () => {
 
       assert.ok(html.includes("Mất kết nối") || html.includes("Disconnected"));
       assert.ok(
-        html.includes("Toàn bộ công trường") || html.includes("All Sites"),
+        html.includes("Tất cả công trường") ||
+          html.includes("Toàn bộ công trường") ||
+          html.includes("All Sites"),
       );
     });
 
@@ -224,7 +229,7 @@ describe("Dashboard Components", () => {
       assert.ok(html.includes("102/125"));
       assert.ok(html.includes("180"));
       assert.ok(html.includes("33,3%"));
-      assert.ok(html.includes("2 / 6"));
+      assert.ok(html.includes("4 vi phạm thực · Tỷ lệ khắc phục: 25%"));
       assert.ok(html.includes("Hiện tại · mọi ngày"));
       assert.ok(!html.includes("Đạt chuẩn"));
     });
@@ -299,7 +304,7 @@ describe("Dashboard Components", () => {
       assert.ok(html.includes("Duyệt nhanh") || html.includes("Quick Review"));
       assert.ok(html.includes("bg-primary"));
       assert.ok(html.includes("role=\"checkbox\""));
-      assert.ok(html.includes("SSE Live"));
+      assert.ok(html.includes("Trực tiếp (SSE)") || html.includes("SSE Live"));
       assert.ok(!html.includes("ppe.violation.detected"));
     });
 
@@ -435,7 +440,7 @@ describe("Dashboard Components", () => {
           canExportReports={true}
           canReviewIncidents={true}
           canViewCameras
-          canViewSites
+          canManageSafety
         />,
       );
 
@@ -451,18 +456,32 @@ describe("Dashboard Components", () => {
       assert.ok(html.includes("Cấu hình an toàn") || html.includes("Safety"));
     });
 
-    it("checks Camera and Site read permissions independently", () => {
+    it("M1-07: gates Safety Config shortcut on manage permission and renumbers sequential indices", () => {
       const camerasOnly = renderWithProviders(
-        <DashboardQuickActions canViewCameras canViewSites={false} />,
+        <DashboardQuickActions
+          canReviewIncidents={false}
+          canExportReports={false}
+          canViewCameras
+          canManageSafety={false}
+          canViewSites={true}
+        />,
       );
       assert.match(camerasOnly, /href="\/cameras\?view=wall"/);
       assert.doesNotMatch(camerasOnly, /href="\/sites"/);
+      assert.ok(camerasOnly.includes("01"));
+      assert.ok(!camerasOnly.includes(">02<"));
 
-      const sitesOnly = renderWithProviders(
-        <DashboardQuickActions canViewCameras={false} canViewSites />,
+      const manageOnly = renderWithProviders(
+        <DashboardQuickActions
+          canReviewIncidents={false}
+          canExportReports={false}
+          canViewCameras={false}
+          canManageSafety
+        />,
       );
-      assert.doesNotMatch(sitesOnly, /href="\/cameras\?view=wall"/);
-      assert.match(sitesOnly, /href="\/sites"/);
+      assert.doesNotMatch(manageOnly, /href="\/cameras\?view=wall"/);
+      assert.match(manageOnly, /href="\/sites"/);
+      assert.ok(manageOnly.includes("01"));
     });
   });
 
@@ -475,7 +494,7 @@ describe("Dashboard Components", () => {
         />,
       );
 
-      assert.ok(html.includes("PPE 3D MODEL"));
+      assert.ok(html.includes("MÔ HÌNH PPE 3D"));
       assert.ok(html.includes("Mô Hình PPE 3D"));
       assert.ok(html.includes("Mũ bảo hộ tiêu chuẩn ANSI Z89.1"));
       assert.ok(html.includes("ANSI Z89.1 Type 1 / Class E"));
@@ -486,10 +505,10 @@ describe("Dashboard Components", () => {
         <HelmetShowcase title="Mô Hình PPE 3D" subtitle="Mũ bảo hộ" />,
       );
       assert.ok(!html.includes("Số liệu giám sát PPE"));
-      assert.ok(!html.includes("Tuân thủ PPE"));
+      assert.ok(!html.includes("Tỷ lệ khắc phục"));
     });
 
-    it("Step 4 (4B): keeps the 3D helmet and shows real No-Helmet, No-Vest and PPE compliance stats", () => {
+    it("Step 4 (4B): keeps the 3D helmet and shows real No-Helmet, No-Vest and Resolution Rate stats", () => {
       const html = renderWithProviders(
         <HelmetShowcase
           title="Mô Hình PPE 3D"
@@ -497,16 +516,16 @@ describe("Dashboard Components", () => {
           ppeStats={{
             noHelmetCount: 7,
             noVestCount: 3,
-            complianceRate: 93.4,
+            resolutionRate: 93.4,
             periodLabel: "Hôm nay",
           }}
         />,
       );
-      assert.ok(html.includes("PPE 3D MODEL"));
+      assert.ok(html.includes("MÔ HÌNH PPE 3D"));
       assert.ok(html.includes("Số liệu giám sát PPE"));
       assert.ok(html.includes("Không đội mũ"));
       assert.ok(html.includes("Không áo phản quang"));
-      assert.ok(html.includes("Tuân thủ PPE"));
+      assert.ok(html.includes("Tỷ lệ khắc phục"));
       assert.ok(html.includes("93,4%"));
       assert.ok(html.includes("Hôm nay"));
       assert.ok(html.includes("text-danger"));
@@ -514,7 +533,7 @@ describe("Dashboard Components", () => {
       const emptyHtml = renderWithProviders(
         <HelmetShowcase title="Mô Hình PPE 3D" ppeStats={null} />,
       );
-      assert.ok(emptyHtml.includes("Tuân thủ PPE"));
+      assert.ok(emptyHtml.includes("Tỷ lệ khắc phục"));
       assert.ok(emptyHtml.includes("—"));
       assert.ok(!/>0%</.test(emptyHtml));
     });
@@ -717,7 +736,7 @@ describe("Dashboard Components", () => {
       );
       assert.ok(html.includes("Tình hình hiện tại"));
       assert.ok(html.includes("Trong 10 sự cố của kỳ, hiện còn 3 sự cố tồn đọng."));
-      assert.ok(html.includes("Card này đang phản chiếu gì?"));
+      assert.ok(html.includes("Biểu đồ này cho biết điều gì?"));
       assert.ok(html.includes("max-w-[700px]"));
 
       const updated = renderWithProviders(
@@ -965,8 +984,8 @@ describe("Dashboard Components", () => {
         />,
       );
 
-      assert.ok(html.includes("14.8ms"));
-      assert.ok(html.includes("27.4 FPS"));
+      assert.ok(html.includes("14,8ms"));
+      assert.ok(html.includes("27,4 FPS"));
       assert.ok(!html.includes("mAP@50"));
       assert.ok(!html.includes("94.2%"));
       assert.ok(html.includes("grid-cols-2"));
@@ -998,7 +1017,7 @@ describe("Dashboard Components", () => {
           totalIncidents: 14,
           openIncidents: 3,
           resolvedIncidents: 8,
-          trueViolations: 2,
+          trueViolations: 10,
           falseAlarms: 1,
           falseAlarmRate: 9.09,
           complianceRate: 96.5,
@@ -1144,7 +1163,7 @@ describe("Dashboard Components", () => {
           totalIncidents: 20,
           openIncidents: 4,
           resolvedIncidents: 10,
-          trueViolations: 4,
+          trueViolations: 14,
           falseAlarms: 2,
           falseAlarmRate: 12.5,
           complianceRate: 93.4,
@@ -1173,7 +1192,7 @@ describe("Dashboard Components", () => {
       assert.ok(html.includes("2 ngoại tuyến · 80% hoạt động"));
       assert.ok(html.includes("Tỷ lệ cảnh báo sai"));
       assert.ok(html.includes("12,5%"));
-      assert.ok(html.includes("14 vi phạm thực · Tuân thủ 93,4%"));
+      assert.ok(html.includes("14 vi phạm thực · Tỷ lệ khắc phục: 71,4%"));
     });
 
     it("compares actual MTTR against target SLA thresholds (15p/30p/60p/120p) and flags overdue tiers on DashboardSeveritySlaChart", () => {
@@ -1182,7 +1201,7 @@ describe("Dashboard Components", () => {
           totalIncidents: 10,
           openIncidents: 2,
           resolvedIncidents: 6,
-          trueViolations: 1,
+          trueViolations: 7,
           falseAlarms: 1,
           falseAlarmRate: 12.5,
           complianceRate: 95,
@@ -1235,7 +1254,7 @@ describe("Dashboard Components", () => {
           totalIncidents: 8,
           openIncidents: 1,
           resolvedIncidents: 5,
-          trueViolations: 1,
+          trueViolations: 6,
           falseAlarms: 1,
           falseAlarmRate: 14.28,
           complianceRate: 96,
@@ -1274,10 +1293,230 @@ describe("Dashboard Components", () => {
           canExportReports={true}
           canReviewIncidents={true}
           canViewCameras
-          canViewSites
+          canManageSafety
         />,
       );
       assert.ok(actionsHtml.includes("xl:grid-cols-4"));
+    });
+  });
+
+  describe("M1 Audit Regressions (Mobile KPIs, RBAC, I18n, A11y)", () => {
+    it("M1-11: DashboardMobileOverview renders compact Period selector and 2 in-period KPI tiles with Resolution Rate for Manager", () => {
+      const html = renderWithProviders(
+        <DashboardMobileOverview
+          isOfficer={false}
+          canViewIncidents
+          canViewCameras
+          canViewReports
+          pendingCount={3}
+          confirmedCount={2}
+          onlineCameras={4}
+          totalCameras={5}
+          periodTotal={18}
+          falseAlarmRate={11.1}
+          resolutionRate={75}
+          preset="7d"
+          onChangePreset={() => {}}
+          periodHref="/incidents?fromDate=2026-11-19"
+          pendingHref="/incidents?status=PENDING_REVIEW"
+          confirmedHref="/incidents?status=CONFIRMED"
+          viewAllHref="/incidents"
+          incidents={[]}
+          incidentsLoading={false}
+          incidentsError={false}
+          onRetry={() => {}}
+        />,
+      );
+
+      assert.ok(html.includes("Hôm nay"));
+      assert.ok(html.includes("7 ngày"));
+      assert.ok(html.includes("Tháng này"));
+      assert.ok(html.includes("Tổng sự cố trong kỳ"));
+      assert.ok(html.includes("18"));
+      assert.ok(html.includes("Tỷ lệ cảnh báo sai"));
+      assert.ok(html.includes("11,1%"));
+      const normalizedHtml = html.replace(/<!-- -->/g, "");
+      assert.ok(normalizedHtml.includes("Tỷ lệ khắc phục: 75%"));
+
+      const officerHtml = renderWithProviders(
+        <DashboardMobileOverview
+          isOfficer={true}
+          canViewIncidents
+          canViewCameras
+          canViewReports={false}
+          pendingCount={3}
+          confirmedCount={2}
+          onlineCameras={4}
+          totalCameras={5}
+          periodTotal={18}
+          falseAlarmRate={11.1}
+          resolutionRate={75}
+          preset="today"
+          onChangePreset={() => {}}
+          pendingHref="/incidents?status=PENDING_REVIEW"
+          confirmedHref="/incidents?status=CONFIRMED"
+          viewAllHref="/incidents"
+          incidents={[]}
+          incidentsLoading={false}
+          incidentsError={false}
+          onRetry={() => {}}
+        />,
+      );
+      assert.ok(officerHtml.includes("Tổng sự cố trong kỳ"));
+      assert.ok(!officerHtml.includes("Tỷ lệ khắc phục:"));
+    });
+
+    it("M1-03 & M1-07: DashboardKpiRibbon renumbers sequentially when KPIs are hidden and omits global AI FPS when totalCamerasCount === 0", () => {
+      const html = renderWithProviders(
+        <DashboardKpiRibbon
+          total={null}
+          pendingCount={3}
+          onlineCamerasCount={0}
+          totalCamerasCount={0}
+          aiSummary={{
+            modelLabel: "YOLOv11-PPE v2.1.0",
+            avgFps: null,
+            avgLatencyMs: null,
+          }}
+          analytics={null}
+          canViewReports={false}
+          canViewIncidents
+          canViewCameras
+        />,
+      );
+      assert.ok(html.includes(">01<"));
+      assert.ok(html.includes(">02<"));
+      assert.ok(!html.includes(">03<"));
+      assert.ok(!html.includes("FPS"));
+    });
+
+    it("M1-06: DashboardZoneRiskChart hides Retry button on noAccess and DashboardAiStatusCard shows restricted notice without permissions", () => {
+      const zoneHtml = renderWithProviders(
+        <DashboardZoneRiskChart
+          cameras={[]}
+          cameraStats={[]}
+          incidentUnavailable="Bạn chưa có quyền xem các chỉ số này."
+          onRetry={() => {}}
+        />,
+      );
+      assert.ok(zoneHtml.includes("Bạn chưa có quyền xem các chỉ số này."));
+      assert.ok(!zoneHtml.includes("Thử lại"));
+
+      const aiHtml = renderWithProviders(
+        <DashboardAiStatusCard
+          canViewAiMetrics={false}
+          canViewAiModels={false}
+        />,
+      );
+      assert.ok(aiHtml.includes("Hạn chế quyền xem mô hình"));
+      assert.ok(aiHtml.includes("Giới hạn quyền"));
+      assert.ok(!aiHtml.includes("Chưa kích hoạt mô hình"));
+      assert.ok(!aiHtml.includes('href="/ai-metrics"'));
+    });
+
+    it("M1-12 & M1-16: GenerateReportModal uses project CSS tokens, binds htmlFor labels, and translates system template codes; ReviewIncidentModal translates violation type", () => {
+      const reportHtml = renderWithProviders(
+        <GenerateReportModal
+          open={true}
+          onOpenChange={() => {}}
+          templates={[
+            {
+              id: "tpl-1",
+              code: "PPE_DAILY_SHIFT",
+              name: "PPE Daily Shift",
+              reportType: "DAILY",
+              isSystem: true,
+              createdAt: "2026-01-01T00:00:00Z",
+              updatedAt: "2026-01-01T00:00:00Z",
+            } as never,
+          ]}
+          sites={[]}
+          onSubmit={async () => {}}
+        />,
+      );
+      assert.ok(!reportHtml.includes("--neu-"));
+      assert.ok(reportHtml.includes('for="generate-report-template"'));
+      assert.ok(reportHtml.includes('id="generate-report-template"'));
+      assert.ok(reportHtml.includes("Báo cáo An toàn PPE theo Ca / Ngày"));
+      assert.ok(!reportHtml.includes("(DAILY)"));
+
+      const reviewHtml = renderWithProviders(
+        <ReviewIncidentModal
+          open={true}
+          onOpenChange={() => {}}
+          incident={{
+            id: "inc-1",
+            cameraId: "cam-1",
+            violationType: "NO_HELMET",
+            severity: "HIGH",
+            status: "PENDING_REVIEW",
+            detectedAt: "2026-11-25T08:00:00Z",
+            confidenceScore: 0.91,
+          } as never}
+          onSubmit={async () => {}}
+        />,
+      );
+      assert.ok(reviewHtml.includes("Không đội mũ bảo hộ"));
+      assert.ok(!reviewHtml.includes(">NO_HELMET<"));
+      assert.ok(!reviewHtml.includes("(Notes)"));
+    });
+
+    it("M1-08, M1-13 & M1-15: DashboardScopeFilterBar only auto-pins single site for non-admin; DashboardZoneRiskChart uses WCAG-safe text-warning and Vietnamese labels", () => {
+      const periodState = {
+        today: "2026-11-25",
+        preset: "today" as const,
+        setPreset: () => {},
+        customStart: "2026-11-25",
+        setCustomEnd: () => {},
+        customEnd: "2026-11-25",
+        setCustomStart: () => {},
+        period: {
+          startDate: "2026-11-25",
+          endDate: "2026-11-25",
+          fromDate: "2026-11-25T00:00:00.000Z",
+          toDate: "2026-11-25T23:59:59.999Z",
+          endExclusive: "2026-11-26T00:00:00.000Z",
+        },
+      };
+
+      const adminFilterHtml = renderWithProviders(
+        <DashboardScopeFilterBar
+          isAdmin={true}
+          sites={[{ id: "site-1", name: "Công trường Số 1" }]}
+          siteId={null}
+          periodState={periodState}
+        />,
+      );
+      assert.ok(adminFilterHtml.includes("Tất cả công trường"));
+
+      const managerFilterHtml = renderWithProviders(
+        <DashboardScopeFilterBar
+          isAdmin={false}
+          sites={[{ id: "site-1", name: "Công trường Số 1" }]}
+          siteId={null}
+          periodState={periodState}
+        />,
+      );
+      assert.ok(managerFilterHtml.includes("Công trường Số 1"));
+
+      const zoneHtml = renderWithProviders(
+        <DashboardZoneRiskChart
+          cameras={[
+            { id: "cam-1", name: "Cam Cổng 1", status: "ONLINE", siteId: "site-1" } as never,
+          ]}
+          cameraStats={[
+            { cameraId: "cam-1", total: 3, pending: 2, resolved: 1, dismissed: 0 },
+          ]}
+          catalogComplete={true}
+        />,
+      );
+      assert.ok(zoneHtml.includes("trực tuyến"));
+      assert.ok(!zoneHtml.includes("online"));
+      assert.ok(
+        !/(^|[\s"])text-accent(?=[\s"]|$)/.test(zoneHtml),
+        "Must not use standalone Light-mode text-accent class",
+      );
+      assert.ok(zoneHtml.includes("text-warning dark:text-accent"));
     });
   });
 });

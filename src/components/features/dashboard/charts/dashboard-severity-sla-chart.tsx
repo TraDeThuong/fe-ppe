@@ -74,7 +74,12 @@ export function DashboardSeveritySlaChart({
   // Tổng toàn kỳ lấy từ bộ đếm chung (chính xác); phần theo mức độ chỉ có khi đã đếm thật.
   const hasSeveritySplit = analytics.severitySplitSource === "counts";
   const pendingTotal = analytics.openIncidents ?? 0;
-  const confirmedTotal = analytics.trueViolations ?? 0;
+  const confirmedTotal =
+    analytics.confirmedIncidents ??
+    Math.max(
+      0,
+      (analytics.trueViolations ?? 0) - (analytics.resolvedIncidents ?? 0),
+    );
   const backlogCount = pendingTotal + confirmedTotal;
   const resolvedCount = analytics.resolvedIncidents ?? 0;
   const dismissedCount = analytics.dismissed;
@@ -143,7 +148,7 @@ export function DashboardSeveritySlaChart({
                   : "Hiện không có sự cố Nguy cấp hoặc Nghiêm trọng nào đang bị tồn đọng.",
               analytics.mttrMinutes !== null
                 ? `Thời gian xử lý trung bình (MTTR) hiện đạt ${formatMttr(analytics.mttrMinutes)}, tính trên ${number.format(analytics.resolutionSamples)} mẫu hợp lệ từ lúc phát hiện đến lúc xử lý xong.`
-                : "Thời gian xử lý trung bình đang hiển thị '—' vì trong kỳ chưa có sự cố nào hoàn tất (RESOLVED/CLOSED) có đầy đủ mốc thời gian hợp lệ.",
+                : "Thời gian xử lý trung bình đang hiển thị '—' vì trong kỳ chưa có sự cố nào hoàn tất có đầy đủ mốc thời gian hợp lệ.",
               ...(anySlaTarget
                 ? [
                     breachedSlaRows.length > 0
@@ -164,8 +169,8 @@ export function DashboardSeveritySlaChart({
                   ? `High-priority backlog: ${number.format(criticalBacklog)} Critical and ${number.format(highBacklog)} High incidents still need resolution.`
                   : "No Critical or High severity incidents are currently in backlog.",
               analytics.mttrMinutes !== null
-                ? `Average resolution time (MTTR) is ${formatMttr(analytics.mttrMinutes)}, measured across ${number.format(analytics.resolutionSamples)} valid resolved/closed samples.`
-                : "MTTR shows '—' because no RESOLVED/CLOSED incidents in this period have valid detection-to-resolution timestamps yet.",
+                ? `Average resolution time (MTTR) is ${formatMttr(analytics.mttrMinutes)}, measured across ${number.format(analytics.resolutionSamples)} valid resolved samples.`
+                : "MTTR shows '—' because no completed incidents in this period have valid detection-to-resolution timestamps yet.",
               ...(anySlaTarget
                 ? [
                     breachedSlaRows.length > 0
@@ -181,8 +186,8 @@ export function DashboardSeveritySlaChart({
             ],
     meaning: isVi
       ? anySlaTarget
-        ? "Card này phân loại sự cố theo 4 mức độ nguy hiểm (Nguy cấp, Nghiêm trọng, Trung bình, Nhẹ), đối chiếu trực tiếp thời gian xử lý thực tế (MTTR) với mốc cam kết SLA của từng mức để nhận diện sớm các nhóm xử lý chậm."
-        : "Card này phân loại sự cố theo 4 mức độ nguy hiểm (Nguy cấp, Nghiêm trọng, Trung bình, Nhẹ), cho biết tình trạng xử lý của từng nhóm và thời gian xử lý trung bình (MTTR) từ lúc AI phát hiện đến khi khắc phục xong."
+        ? "Biểu đồ này phân loại sự cố theo 4 mức độ nguy hiểm (Nguy cấp, Nghiêm trọng, Trung bình, Nhẹ), đối chiếu trực tiếp thời gian xử lý thực tế (MTTR) với mốc cam kết SLA của từng mức để nhận diện sớm các nhóm xử lý chậm."
+        : "Biểu đồ này phân loại sự cố theo 4 mức độ nguy hiểm (Nguy cấp, Nghiêm trọng, Trung bình, Nhẹ), cho biết tình trạng xử lý của từng nhóm và thời gian xử lý trung bình (MTTR) từ lúc AI phát hiện đến khi khắc phục xong."
       : anySlaTarget
         ? "This card groups incidents by severity tier and compares actual Mean Time To Resolve (MTTR) directly against each tier's target SLA threshold."
         : "This card groups incidents by severity level (Critical, High, Medium, Low), shows how many are pending vs. resolved in each tier, and reports Mean Time To Resolve (MTTR) from detection to resolution.",
@@ -276,9 +281,9 @@ export function DashboardSeveritySlaChart({
           </div>
 
           <div className="max-w-md space-y-1.5">
-            <h4 className="text-sm font-black text-foreground">
+            <h3 className="text-sm font-black text-foreground">
               {t("dashboard.charts.severityEmptyTitle")}
-            </h4>
+            </h3>
             <p className="text-xs leading-relaxed text-muted-foreground">
               {t("dashboard.charts.severityEmptyDesc")}
             </p>

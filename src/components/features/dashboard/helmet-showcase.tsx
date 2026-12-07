@@ -32,6 +32,7 @@ import { useLocale } from "@/providers/locale-provider";
 
 function HardHatModel() {
   const groupRef = useRef<THREE.Group>(null);
+  const elapsedRef = useRef(0);
   const { scene } = useGLTF("/models/hard-hat.glb");
 
   const model = useMemo(() => {
@@ -52,14 +53,15 @@ function HardHatModel() {
     return cloned;
   }, [scene]);
 
-  useFrame((state, delta) => {
+  useFrame((_, delta) => {
     if (!groupRef.current) return;
 
+    elapsedRef.current += delta;
     groupRef.current.rotation.y += delta * 0.35;
 
     groupRef.current.position.y =
       -0.05 +
-      Math.sin(state.clock.elapsedTime * 1.1) * 0.035;
+      Math.sin(elapsedRef.current * 1.1) * 0.035;
   });
 
   return (
@@ -69,7 +71,13 @@ function HardHatModel() {
   );
 }
 
-useGLTF.preload("/models/hard-hat.glb");
+if (
+  typeof window !== "undefined" &&
+  typeof WebGLRenderingContext !== "undefined" &&
+  !/jsdom/i.test(window.navigator?.userAgent ?? "")
+) {
+  useGLTF.preload("/models/hard-hat.glb");
+}
 
 /* =========================================================
    LOADING FALLBACK
@@ -110,7 +118,8 @@ class HelmetCanvasBoundary extends Component<
 export interface HelmetShowcasePpeStats {
   noHelmetCount: number | null;
   noVestCount: number | null;
-  complianceRate: number | null;
+  resolutionRate?: number | null;
+  complianceRate?: number | null;
   periodLabel?: string | null;
 }
 
@@ -172,9 +181,13 @@ export function HelmetShowcase({
                 : "text-foreground",
           },
           {
-            key: "compliance",
-            label: t("dashboard.helmet.compliance"),
-            value: formatPercent(ppeStats?.complianceRate),
+            key: "resolution",
+            label: t("dashboard.helmet.resolutionRate"),
+            value: formatPercent(
+              ppeStats?.resolutionRate !== undefined
+                ? ppeStats.resolutionRate
+                : ppeStats?.complianceRate,
+            ),
             tone: "text-primary",
           },
         ];
@@ -246,13 +259,13 @@ export function HelmetShowcase({
               </span>
 
               <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">
-                PPE 3D MODEL
+                {isVietnamese ? "MÔ HÌNH PPE 3D" : "PPE 3D MODEL"}
               </span>
             </div>
 
-            <h3 className="text-xl font-black tracking-tight text-foreground sm:text-2xl">
+            <h2 className="text-xl font-black tracking-tight text-foreground sm:text-2xl">
               {title}
-            </h3>
+            </h2>
 
             <p className="mt-1 text-[11px] font-medium text-muted-foreground sm:text-xs">
               {subtitle}
@@ -283,7 +296,7 @@ export function HelmetShowcase({
             }
           >
             <Canvas
-              shadows
+              shadows="percentage"
               dpr={[1, 1.5]}
               camera={{
                 position: [0, 0.35, 4.2],
@@ -355,20 +368,20 @@ export function HelmetShowcase({
         ================================================= */}
 
         <div className="pointer-events-none absolute left-5 top-[48%] z-[3] hidden -translate-y-1/2 flex-col gap-1 sm:flex">
-          <span className="text-[8px] font-bold uppercase tracking-[0.18em] text-muted-foreground/50">
+          <span className="text-[8px] font-bold uppercase tracking-[0.18em] text-muted-foreground/80">
             {isVietnamese ? "ĐỐI TƯỢNG" : "OBJECT"}
           </span>
-          <span className="font-mono text-[10px] font-bold text-primary/70">
+          <span className="font-mono text-[10px] font-bold text-primary">
             PPE_001
           </span>
         </div>
 
         {!isStaticPreview && (
           <div className="pointer-events-none absolute right-5 top-[48%] z-[3] hidden -translate-y-1/2 flex-col items-end gap-1 sm:flex">
-            <span className="text-[8px] font-bold uppercase tracking-[0.18em] text-muted-foreground/50">
+            <span className="text-[8px] font-bold uppercase tracking-[0.18em] text-muted-foreground/80">
               {isVietnamese ? "GÓC NHÌN" : "VIEW"}
             </span>
-            <span className="font-mono text-[10px] font-bold text-primary/70">
+            <span className="font-mono text-[10px] font-bold text-primary">
               360°
             </span>
           </div>

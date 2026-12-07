@@ -171,6 +171,7 @@ export async function fetchFilteredStatusCounts(
     confirmed,
     critical,
     resolved: resolvedOnly + closed,
+    awaitingAcceptance: resolvedOnly,
     closed,
     dismissed,
   });

@@ -32,20 +32,31 @@ export function SiteSelector({ variant = "default" }: SiteSelectorProps = {}) {
   });
 
   const sites: SiteItem[] = useMemo(() => sitesData ?? [], [sitesData]);
+  const isAdmin = isAdminRole(user?.role);
+  const isSinglePinnedSite = !isAdmin && sitesLoaded && sites.length === 1;
 
   // Find currently selected site
   const currentSite = useMemo(() => {
+    if (isSinglePinnedSite) return sites[0] ?? null;
     if (!siteId) return null;
     return sites.find((s) => s.id === siteId) || null;
-  }, [sites, siteId]);
+  }, [sites, siteId, isSinglePinnedSite]);
+
+  // Nếu non-admin chỉ có đúng 1 công trường -> tự ghim công trường đó thay vì "Tất cả công trường"
+  useEffect(() => {
+    if (!isSinglePinnedSite || !sites[0]) return;
+    if (siteId !== sites[0].id) {
+      setSiteId(sites[0].id);
+    }
+  }, [isSinglePinnedSite, sites, siteId, setSiteId]);
 
   // Nếu siteId đã lưu trong localStorage không còn tồn tại hoặc không thuộc quyền user hiện tại -> reset về All sites
   useEffect(() => {
-    if (!sitesLoaded || !siteId) return;
+    if (!sitesLoaded || !siteId || isSinglePinnedSite) return;
     if (!sites.some((s) => s.id === siteId)) {
       setSiteId(null);
     }
-  }, [sitesLoaded, siteId, sites, setSiteId]);
+  }, [sitesLoaded, siteId, sites, setSiteId, isSinglePinnedSite]);
 
   useEffect(() => {
     // Bản mobile dùng BottomSheet (tự xử lý ESC và chạm ra ngoài).
@@ -72,10 +83,12 @@ export function SiteSelector({ variant = "default" }: SiteSelectorProps = {}) {
     const currentLabel = currentSite ? currentSite.name : allLabel;
     // Trên nút chỉ cần "Tất cả" — icon tòa nhà đã nói đây là công trường.
     const buttonLabel = currentSite ? currentSite.name : isVietnamese ? "Tất cả" : "All";
-    const options = [
-      { id: null as string | null, name: allLabel },
-      ...sites.map((s) => ({ id: s.id as string | null, name: s.name })),
-    ];
+    const options = isSinglePinnedSite
+      ? sites.map((s) => ({ id: s.id as string | null, name: s.name }))
+      : [
+          { id: null as string | null, name: allLabel },
+          ...sites.map((s) => ({ id: s.id as string | null, name: s.name })),
+        ];
 
     return (
       <>
@@ -152,22 +165,24 @@ export function SiteSelector({ variant = "default" }: SiteSelectorProps = {}) {
       {open && (
         <div className="fixed left-3 right-3 top-[64px] z-50 rounded-2xl border border-border/40 bg-background p-1.5 shadow-[8px_8px_24px_var(--shadow-dark),-6px_-6px_20px_var(--shadow-light)] dark:border-white/10 dark:bg-background sm:absolute sm:left-0 sm:right-auto sm:top-full sm:mt-1.5 sm:w-64">
           <div className="max-h-72 overflow-y-auto space-y-1 p-0.5">
-            {/* All sites option */}
-            <button
-              type="button"
-              onClick={() => {
-                setSiteId(null);
-                setOpen(false);
-              }}
-              className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-medium transition ${
-                !siteId
-                  ? "bg-primary/10 text-primary font-bold"
-                  : "text-foreground hover:bg-surface-elevated"
-              }`}
-            >
-              <span>{t("siteSelector.all")}</span>
-              {!siteId && <Check className="h-3.5 w-3.5 text-primary" />}
-            </button>
+            {/* All sites option (hidden when non-admin only has 1 pinned site) */}
+            {!isSinglePinnedSite && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSiteId(null);
+                  setOpen(false);
+                }}
+                className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-medium transition ${
+                  !siteId
+                    ? "bg-primary/10 text-primary font-bold"
+                    : "text-foreground hover:bg-surface-elevated"
+                }`}
+              >
+                <span>{t("siteSelector.all")}</span>
+                {!siteId && <Check className="h-3.5 w-3.5 text-primary" />}
+              </button>
+            )}
 
             {/* Sites list */}
             {sites.map((s) => {

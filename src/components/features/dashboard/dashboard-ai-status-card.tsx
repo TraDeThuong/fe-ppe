@@ -21,6 +21,8 @@ export interface DashboardAiStatusCardProps {
   activeVersion?: AiModelVersionDto | null;
   modelName?: string | null;
   telemetry?: DashboardAiTelemetrySummary | null;
+  canViewAiMetrics?: boolean;
+  canViewAiModels?: boolean;
   loading?: boolean;
   error?: boolean;
   className?: string;
@@ -30,6 +32,8 @@ export function DashboardAiStatusCard({
   activeVersion,
   modelName: modelNameProp,
   telemetry,
+  canViewAiMetrics = true,
+  canViewAiModels = true,
   loading = false,
   error = false,
   className = "",
@@ -38,7 +42,8 @@ export function DashboardAiStatusCard({
   const isVietnamese = locale === "vi-VN";
 
   const isModelActive = Boolean(
-    activeVersion &&
+    canViewAiModels &&
+      activeVersion &&
       activeVersion.version &&
       ["ACTIVE", "DEPLOYED"].includes(activeVersion.status),
   );
@@ -48,16 +53,20 @@ export function DashboardAiStatusCard({
       ? activeVersion.metrics.modelName
       : "";
 
-  const modelName = isModelActive
-    ? modelNameProp ||
-      activeVersion?.modelName ||
-      activeVersion?.model?.name ||
-      metricsModelName ||
-      activeVersion?.modelPath ||
-      "—"
-    : isVietnamese
-      ? "Chưa kích hoạt mô hình"
-      : "No active model deployed";
+  const modelName = !canViewAiModels
+    ? isVietnamese
+      ? "Hạn chế quyền xem mô hình"
+      : "Model view restricted"
+    : isModelActive
+      ? modelNameProp ||
+        activeVersion?.modelName ||
+        activeVersion?.model?.name ||
+        metricsModelName ||
+        activeVersion?.modelPath ||
+        "—"
+      : isVietnamese
+        ? "Chưa kích hoạt mô hình"
+        : "No active model deployed";
 
   const normalizedVersion = activeVersion?.version?.replace(/^v/i, "") ?? "";
   const versionTag =
@@ -67,22 +76,29 @@ export function DashboardAiStatusCard({
 
   const resolvedLatencyMs =
     telemetry?.avgLatencyMs ??
-    (typeof activeVersion?.metrics?.latencyMs === "number" &&
+    (canViewAiModels &&
+    typeof activeVersion?.metrics?.latencyMs === "number" &&
     Number.isFinite(activeVersion.metrics.latencyMs)
       ? activeVersion.metrics.latencyMs
       : null);
 
   const resolvedFps =
     telemetry?.avgFps ??
-    (typeof activeVersion?.metrics?.fps === "number" &&
+    (canViewAiModels &&
+    typeof activeVersion?.metrics?.fps === "number" &&
     Number.isFinite(activeVersion.metrics.fps)
       ? activeVersion.metrics.fps
       : null);
 
   const latencyValue =
-    resolvedLatencyMs !== null ? `${resolvedLatencyMs}ms` : "--";
+    resolvedLatencyMs !== null
+      ? `${number.format(Math.round(resolvedLatencyMs * 10) / 10)}ms`
+      : "--";
 
-  const fpsValue = resolvedFps !== null ? `${resolvedFps} FPS` : "--";
+  const fpsValue =
+    resolvedFps !== null
+      ? `${number.format(Math.round(resolvedFps * 10) / 10)} FPS`
+      : "--";
 
   const frameworkValue = isModelActive
     ? activeVersion?.framework || "—"
@@ -99,9 +115,9 @@ export function DashboardAiStatusCard({
           </div>
 
           <div className="min-w-0">
-            <h4 className="font-bold text-foreground">
+            <h3 className="font-bold text-foreground">
               {t("dashboard.aiStatus.title")}
-            </h4>
+            </h3>
             <p className="mt-1 text-xs text-muted-foreground">
               {t("dashboard.data.error")}
             </p>
@@ -151,9 +167,9 @@ export function DashboardAiStatusCard({
           </div>
 
           <div className="min-w-0">
-            <h4 className="flex items-center gap-1.5 truncate text-sm font-extrabold tracking-tight text-foreground">
+            <h3 className="flex items-center gap-1.5 truncate text-sm font-extrabold tracking-tight text-foreground">
               {t("dashboard.aiStatus.title")}
-            </h4>
+            </h3>
             <p className="mt-0.5 truncate text-[10px] font-medium tracking-wide text-muted-foreground">
               {isLiveTelemetry
                 ? t("dashboard.aiStatus.telemetrySubtitle")
@@ -162,13 +178,15 @@ export function DashboardAiStatusCard({
           </div>
         </div>
 
-        <Link
-          href="/ai-metrics"
-          className="group inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-primary/15 bg-primary/[0.07] px-3 py-2 text-[11px] font-bold text-primary shadow-[2px_2px_5px_rgba(0,0,0,0.04),-2px_-2px_5px_rgba(255,255,255,0.7)] transition-all hover:-translate-y-0.5 hover:bg-primary/10 hover:shadow-[3px_4px_8px_rgba(0,0,0,0.08)] active:translate-y-0 dark:border-primary/20 dark:bg-primary/10 dark:shadow-none"
-        >
-          {isVietnamese ? "Chi tiết" : "Metrics"}
-          <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-        </Link>
+        {(canViewAiMetrics || canViewAiModels) && (
+          <Link
+            href="/ai-metrics"
+            className="group inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-primary/15 bg-primary/15 px-3 py-2 text-[11px] font-bold text-primary shadow-[2px_2px_5px_rgba(0,0,0,0.04),-2px_-2px_5px_rgba(255,255,255,0.7)] transition-all hover:-translate-y-0.5 hover:bg-primary/20 hover:shadow-[3px_4px_8px_rgba(0,0,0,0.08)] active:translate-y-0 dark:border-primary/20 dark:bg-primary/15 dark:shadow-none"
+          >
+            {isVietnamese ? "Chi tiết" : "Metrics"}
+            <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+          </Link>
+        )}
       </div>
 
       {/* Active model */}
@@ -203,13 +221,17 @@ export function DashboardAiStatusCard({
                   : "bg-muted-foreground/50"
               }`}
             />
-            {isModelActive
+            {!canViewAiModels
               ? isVietnamese
-                ? "Hoạt động"
-                : "Active"
-              : isVietnamese
-                ? "Chưa kích hoạt"
-                : "Inactive"}
+                ? "Giới hạn quyền"
+                : "Restricted"
+              : isModelActive
+                ? isVietnamese
+                  ? "Hoạt động"
+                  : "Active"
+                : isVietnamese
+                  ? "Chưa kích hoạt"
+                  : "Inactive"}
           </Badge>
         </div>
 

@@ -105,7 +105,7 @@ describe("dashboard Vietnam calendar", () => {
       dashboardIncidentHref(null, null, "PENDING_REVIEW"),
       "http://localhost",
     ).searchParams;
-    assert.ok(pending.has("siteId"));
+    assert.ok(!pending.has("siteId"));
     assert.equal(pending.get("status"), "PENDING_REVIEW");
     assert.ok(!pending.has("fromDate"));
   });
@@ -549,7 +549,7 @@ describe("dashboard aggregate semantics", () => {
         totalIncidents: 20,
         openIncidents: 4,
         resolvedIncidents: 10,
-        trueViolations: 4,
+        trueViolations: 14,
         falseAlarms: 2,
         falseAlarmRate: 12.5,
         complianceRate: 94.2,
@@ -800,6 +800,39 @@ describe("dashboard aggregate semantics", () => {
     assert.deepEqual(
       [critical.count, critical.pending, critical.confirmed, critical.resolved, critical.dismissed, critical.other],
       [40, 30, 5, 5, 0, 0],
+    );
+  });
+
+  it("M1-18 & M1-01: uses severityBreakdown pending/confirmed/dismissed directly without severityMatrix and calculates resolutionRate", () => {
+    const analytics = buildDashboardAnalyticsFromReporting({
+      summary: {
+        totalIncidents: 20,
+        openIncidents: 5,
+        resolvedIncidents: 9,
+        trueViolations: 12,
+        falseAlarms: 3,
+        falseAlarmRate: 20,
+        complianceRate: 75,
+        meanTimeToResolveHours: 0.5,
+        periodStart: "2026-11-19",
+        periodEnd: "2026-11-25",
+        severityBreakdown: {
+          CRITICAL: { count: 6, pending: 1, confirmed: 1, resolved: 3, dismissed: 1, targetSlaMinutes: 15, actualMttrMinutes: 10 },
+          HIGH: { count: 8, pending: 2, confirmed: 1, resolved: 4, dismissed: 1, targetSlaMinutes: 30, actualMttrMinutes: 20 },
+          MEDIUM: { count: 4, pending: 1, confirmed: 1, resolved: 1, dismissed: 1, targetSlaMinutes: 60, actualMttrMinutes: 30 },
+          LOW: { count: 2, pending: 1, confirmed: 0, resolved: 1, dismissed: 0, targetSlaMinutes: 120, actualMttrMinutes: 40 },
+        },
+      },
+    });
+    assert.equal(analytics.severitySplitSource, "counts");
+    assert.equal(analytics.trueViolations, 12);
+    assert.equal(analytics.confirmedIncidents, 3);
+    assert.equal(analytics.resolvedIncidents, 9);
+    assert.equal(analytics.resolutionRate, 75);
+    const critical = analytics.severities.find((s) => s.key === "CRITICAL")!;
+    assert.deepEqual(
+      [critical.count, critical.pending, critical.confirmed, critical.resolved, critical.dismissed, critical.other],
+      [6, 1, 1, 3, 1, 0],
     );
   });
 });

@@ -107,10 +107,12 @@ export interface DashboardAnalytics {
   resolutionSamples: number;
   /** Các trường bổ sung trực tiếp từ GET /api/v1/statistics/summary phục vụ chuẩn D08 */
   openIncidents?: number;
+  confirmedIncidents?: number;
   resolvedIncidents?: number;
   trueViolations?: number;
   falseAlarms?: number;
   falseAlarmRate?: number | null;
+  resolutionRate?: number | null;
   complianceRate?: number | null;
   hourlyDate?: string | null;
   /**

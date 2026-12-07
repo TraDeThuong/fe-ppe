@@ -167,6 +167,20 @@ export default function IncidentAssignmentsContent() {
     if (isOfficerRole || !statusCounts) return bucketTotals;
     const closed = statusCounts.closed ?? 0;
     const dismissed = statusCounts.dismissed ?? 0;
+    const resolved = statusCounts.resolved ?? 0;
+    const awaitingAcceptance =
+      typeof statusCounts.awaitingAcceptance === "number"
+        ? Math.max(0, statusCounts.awaitingAcceptance)
+        : resolved;
+    const closedFromResolved =
+      typeof statusCounts.awaitingAcceptance === "number"
+        ? Math.max(0, resolved - awaitingAcceptance)
+        : 0;
+    const closedFromDismissed =
+      typeof statusCounts.awaitingAcceptance === "number"
+        ? Math.max(0, closed - closedFromResolved)
+        : 0;
+    const dismissedOnly = Math.max(0, dismissed - closedFromDismissed);
     return {
       pendingReview: statusCounts.pendingReview ?? 0,
       confirmed: statusCounts.confirmed ?? 0,
@@ -176,10 +190,10 @@ export default function IncidentAssignmentsContent() {
             confirmedAssigned: statusCounts.confirmedAssigned,
           }
         : {}),
-      resolved: statusCounts.resolved ?? 0,
+      resolved: awaitingAcceptance,
       closed,
       dismissed,
-      closedOrDismissed: closed + dismissed,
+      closedOrDismissed: closed + dismissedOnly,
       total: statusCounts.total ?? 0,
     };
   }, [isOfficerRole, statusCounts, bucketTotals, splitConfirmed]);

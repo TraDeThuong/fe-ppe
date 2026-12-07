@@ -31,8 +31,10 @@ import {
   falseAlarmRate,
   outcomeCountsFromStatusCounts,
   outcomeCountsFromSummary,
+  resolutionRate,
   reviewedCount,
   roundTo,
+  trueViolationCount,
 } from "@/lib/metrics/incident-metrics";
 import {
   clusterIncidentsByPerson,
@@ -448,13 +450,13 @@ export function dashboardIncidentHref(
 ): string {
   const params = new URLSearchParams();
   if (siteId) params.set("siteId", siteId);
-  else params.set("siteId", ""); // An explicit all-sites selection must not inherit an old global site.
   if (period) {
     params.set("fromDate", period.fromDate);
     params.set("toDate", period.toDate);
   }
   if (status) params.set("status", status);
-  return `/incidents?${params}`;
+  const qs = params.toString();
+  return qs ? `/incidents?${qs}` : "/incidents";
 }
 
 function isoWeekBucketKey(dateStr: string): string {
@@ -846,6 +848,15 @@ export function buildDashboardAnalyticsFromReporting(input: {
       Number(breakdown.MEDIUM?.count ?? 0) +
       Number(breakdown.LOW?.count ?? 0)
     : 0;
+  const hasBreakdownSplit = Boolean(
+    breakdown &&
+      (["CRITICAL", "HIGH", "MEDIUM", "LOW"] as const).every(
+        (k) =>
+          typeof breakdown[k]?.pending === "number" &&
+          typeof breakdown[k]?.confirmed === "number" &&
+          typeof breakdown[k]?.dismissed === "number",
+      ),
+  );
 
   const severities: DashboardSeverity[] = (
     ["CRITICAL", "HIGH", "MEDIUM", "LOW"] as const
@@ -871,6 +882,26 @@ export function buildDashboardAnalyticsFromReporting(input: {
         mttrMinutes,
         targetSlaMinutes,
         resolutionSamples: mttrMinutes !== null ? real.resolved : 0,
+      };
+    }
+
+    if (hasBreakdownSplit && rawItem) {
+      const count = Math.max(0, Number(rawItem.count ?? 0));
+      const pending = Math.max(0, Number(rawItem.pending ?? 0));
+      const confirmed = Math.max(0, Number(rawItem.confirmed ?? 0));
+      const resolved = Math.max(0, Number(rawItem.resolved ?? 0));
+      const dismissed = Math.max(0, Number(rawItem.dismissed ?? 0));
+      return {
+        key,
+        count,
+        pending,
+        confirmed,
+        resolved,
+        dismissed,
+        other: Math.max(0, count - pending - confirmed - resolved - dismissed),
+        mttrMinutes,
+        targetSlaMinutes,
+        resolutionSamples: mttrMinutes !== null ? resolved : 0,
       };
     }
 
@@ -929,6 +960,10 @@ export function buildDashboardAnalyticsFromReporting(input: {
   const reviewed = reviewedCount(outcome);
   const rate = falseAlarmRate(outcome);
   const dismissedRate = rate === null ? null : roundTo(rate, 2);
+  const periodTrueViolations = trueViolationCount(outcome);
+  const rawResolutionRate = resolutionRate(outcome);
+  const periodResolutionRate =
+    rawResolutionRate === null ? null : roundTo(rawResolutionRate, 2);
 
   const summaryMttrHours = Number(summary.meanTimeToResolveHours ?? 0);
   const weightedBreakdownSamples = severities.reduce(
@@ -972,16 +1007,18 @@ export function buildDashboardAnalyticsFromReporting(input: {
     mttrMinutes,
     resolutionSamples,
     openIncidents: openTotal,
+    confirmedIncidents: confirmedTotal,
     resolvedIncidents: resolvedTotal,
-    trueViolations: confirmedTotal,
+    trueViolations: periodTrueViolations,
     falseAlarms: dismissedTotal,
     falseAlarmRate: dismissedRate,
+    resolutionRate: periodResolutionRate,
     complianceRate:
       typeof summary.complianceRate === "number"
         ? summary.complianceRate
         : null,
     hourlyDate: hourlyRisk?.date ?? null,
     chartSampleTotal: Math.max(0, Number(summary.totalIncidents ?? 0)),
-    severitySplitSource: severityMatrix ? "counts" : "unavailable",
+    severitySplitSource: severityMatrix || hasBreakdownSplit ? "counts" : "unavailable",
   };
 }

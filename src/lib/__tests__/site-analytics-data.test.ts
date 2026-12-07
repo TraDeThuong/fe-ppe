@@ -292,7 +292,7 @@ describe("statistics API site analytics (no N+1 incident detail storm)", () => {
       totalIncidents: 500,
       openIncidents: 50,
       resolvedIncidents: 300,
-      trueViolations: 100,
+      trueViolations: 400,
       falseAlarms: 50,
       falseAlarmRate: 11.11,
       complianceRate: 80,

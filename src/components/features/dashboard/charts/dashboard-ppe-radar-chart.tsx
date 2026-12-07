@@ -13,6 +13,10 @@ import { useLocale } from "@/providers/locale-provider";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import type { DashboardGroup } from "@/types/dashboard.types";
 import { DashboardPanel } from "../dashboard-data-state";
+import {
+  DashboardChartExplainButton,
+  type ChartExplainContent,
+} from "./dashboard-chart-explain-modal";
 
 export interface DashboardPpeRadarChartProps {
   distribution: DashboardGroup[];
@@ -38,7 +42,7 @@ const VIOLATION_META: Record<
   },
   NO_VEST: {
     icon: Shirt,
-    dotClass: "bg-accent text-accent",
+    dotClass: "bg-warning text-warning dark:bg-accent dark:text-accent",
     barColor: "var(--accent)",
   },
   RESTRICTED_AREA: {
@@ -144,6 +148,54 @@ export function DashboardPpeRadarChart({
   const showRadar = !compact && total > 0 && distribution.length >= 3;
   const isSplit = variant === "full" && showRadar;
 
+  const sortedByCount = [...distribution].sort((a, b) => b.count - a.count);
+  const topViolation = sortedByCount[0];
+  const topShare =
+    total > 0 && topViolation
+      ? Math.round((topViolation.count / total) * 100)
+      : 0;
+
+  const explainContent: ChartExplainContent = {
+    title: t(compact ? "dashboard.charts.distribution" : "dashboard.charts.radar"),
+    subtitle: t("dashboard.charts.allStatuses"),
+    highlights: [
+      {
+        label: t("dashboard.charts.total"),
+        value: number.format(total),
+        tone: "primary",
+      },
+      ...(topViolation && topViolation.count > 0
+        ? [
+            {
+              label: t(`dashboard.type.${topViolation.key}`),
+              value: `${number.format(topViolation.count)} (${topShare}%)`,
+              tone: "warning" as const,
+            },
+          ]
+        : []),
+    ],
+    summary:
+      total === 0
+        ? isVietnamese
+          ? "Chưa ghi nhận sự cố vi phạm PPE nào trong kỳ đang chọn."
+          : "No PPE violation incidents were recorded in the selected period."
+        : isVietnamese
+          ? `Trong ${number.format(total)} sự cố trong kỳ, loại phổ biến nhất là ${t(`dashboard.type.${topViolation.key}`)} với ${number.format(topViolation.count)} ca (${topShare}%).`
+          : `Out of ${number.format(total)} incidents in this period, the most frequent type is ${t(`dashboard.type.${topViolation.key}`)} with ${number.format(topViolation.count)} cases (${topShare}%).`,
+    details:
+      total === 0
+        ? []
+        : distribution
+            .filter((row) => row.count > 0)
+            .map(
+              (row) =>
+                `${t(`dashboard.type.${row.key}`)}: ${number.format(row.count)} ${t("dashboard.charts.incidents")}`,
+            ),
+    meaning: isVietnamese
+      ? "Biểu đồ này thể hiện cơ cấu các nhóm vi phạm PPE (không đội mũ, không áo phản quang, xâm nhập vùng cấm, đa vi phạm) để ưu tiên biện pháp chấn chỉnh trọng tâm."
+      : "This chart breaks down PPE violations by category (no hard hat, no vest, restricted area, multiple violations) to prioritize corrective safety actions.",
+  };
+
   return (
     <DashboardPanel
       title={t(
@@ -152,14 +204,20 @@ export function DashboardPpeRadarChart({
       description={t("dashboard.charts.allStatuses")}
       icon={<Radar className="size-4" />}
       headerAction={
-        <div className="inline-flex items-center gap-1.5 rounded-xl border border-border/40 bg-background/70 px-3 py-1.5 shadow-[inset_2px_2px_4px_var(--shadow-dark),inset_-2px_-2px_4px_var(--shadow-light)] dark:border-white/[0.06] dark:bg-background/40 dark:shadow-none">
-          <span className="size-2 rounded-full bg-primary" />
-          <span className="text-xs font-extrabold tabular-nums text-foreground">
-            <AnimatedNumber value={total} format={(v) => number.format(v)} />
-          </span>
-          <span className="text-[11px] font-medium text-muted-foreground">
-            {t("dashboard.charts.incidents")}
-          </span>
+        <div className="flex items-center gap-2">
+          <div className="inline-flex items-center gap-1.5 rounded-xl border border-border/40 bg-background/70 px-3 py-1.5 shadow-[inset_2px_2px_4px_var(--shadow-dark),inset_-2px_-2px_4px_var(--shadow-light)] dark:border-white/[0.06] dark:bg-background/40 dark:shadow-none">
+            <span className="size-2 rounded-full bg-primary" />
+            <span className="text-xs font-extrabold tabular-nums text-foreground">
+              <AnimatedNumber value={total} format={(v) => number.format(v)} />
+            </span>
+            <span className="text-[11px] font-medium text-muted-foreground">
+              {t("dashboard.charts.incidents")}
+            </span>
+          </div>
+          <DashboardChartExplainButton
+            content={explainContent}
+            icon={<Radar className="size-5 text-primary" />}
+          />
         </div>
       }
       className={className}
@@ -375,7 +433,7 @@ export function DashboardPpeRadarChart({
                   dotClass:
                     index % 2 === 0
                       ? "bg-primary text-primary"
-                      : "bg-accent text-accent",
+                      : "bg-warning text-warning dark:bg-accent dark:text-accent",
                   barColor: index % 2 === 0 ? "var(--primary)" : "var(--accent)",
                 };
                 const RowIcon = meta.icon;

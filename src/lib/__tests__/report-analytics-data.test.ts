@@ -256,7 +256,7 @@ describe("report-analytics-data", () => {
     const summaryFunnel = computeResolutionFunnelFromSummary({
       totalIncidents: 10,
       openIncidents: 2,
-      trueViolations: 3,
+      trueViolations: 7,
       resolvedIncidents: 4,
       falseAlarms: 1,
       falseAlarmRate: 12.5,

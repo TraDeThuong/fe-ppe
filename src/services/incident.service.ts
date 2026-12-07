@@ -313,7 +313,9 @@ export const incidentService = {
     const requiredCounts = ["total", "pendingReview", "confirmed", "critical", "resolved", "closed", "dismissed"] as const;
     if (!data ||
         requiredCounts.some((key) => !Number.isSafeInteger(data[key]) || data[key] < 0) ||
-        data.resolved < data.closed) {
+        data.resolved > data.total ||
+        data.closed > data.total ||
+        data.dismissed > data.total) {
       throw new Error("Invalid incident status counts");
     }
     return data;

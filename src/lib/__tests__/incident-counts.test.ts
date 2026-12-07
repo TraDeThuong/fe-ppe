@@ -101,6 +101,7 @@ describe("incident-counts", () => {
       confirmed: 1,
       critical: 2,
       resolved: 2,
+      awaitingAcceptance: 1,
       closed: 1,
       dismissed: 0,
       remediated: 2,

@@ -63,7 +63,10 @@ export interface ReportingFilterParams {
 
 export interface SeverityBreakdownItemDto {
   count: number;
+  pending?: number;
+  confirmed?: number;
   resolved: number;
+  dismissed?: number;
   targetSlaMinutes: number;
   actualMttrMinutes: number;
 }
