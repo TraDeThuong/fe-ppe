@@ -44,11 +44,7 @@ import { IncidentCameraGroupsView } from "./table/incident-camera-groups-view";
 import { IncidentGroupedClustersView } from "./table/incident-grouped-clusters-view";
 import { IncidentListStatus } from "./table/incident-list-status";
 import { IncidentQuickSelectBar } from "./table/incident-quick-select-bar";
-import {
-  incidentHasVideoEvidence,
-  IncidentTelemetryChips,
-  IncidentThumbnail,
-} from "./table/incident-thumbnail";
+import { IncidentTelemetryChips } from "./table/incident-thumbnail";
 import { getIncidentEvidenceUrl } from "./viewer/evidence-media-utils";
 
 export type IncidentViewMode = "table" | "grouped" | "split" | "camera";
@@ -530,13 +526,8 @@ export function IncidentTable({
               enableSorting: false,
               cell: ({ row }) => {
                 const incident = row.original;
-                const evidenceUrl = getIncidentEvidenceUrl(incident);
                 return (
                   <div className="flex items-center gap-3">
-                    <IncidentThumbnail
-                      src={evidenceUrl}
-                      hasVideo={incidentHasVideoEvidence(incident)}
-                    />
                     <div className="space-y-0.5">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <Link

@@ -160,7 +160,8 @@ describe("D08 /incidents Standardization (RBAC, VIDEO_CLIP, Real AI Telemetry, C
     assert.match(html, /Track #12/);
     assert.match(html, /AI 89%/);
     assert.doesNotMatch(html, /camera-live-evidence\.jpg/);
-    assert.match(html, /aria-label="(Không có ảnh chụp|No snapshot)"/);
+    // Bảng không còn ô ảnh thu nhỏ (ảnh đen), kể cả khi chưa có ảnh
+    assert.doesNotMatch(html, /aria-label="(Không có ảnh chụp|No snapshot)"/);
 
     const realSnapshotHtml = renderWithAuth(
       <IncidentTable
@@ -168,7 +169,8 @@ describe("D08 /incidents Standardization (RBAC, VIDEO_CLIP, Real AI Telemetry, C
         viewMode="table"
       />,
     );
-    assert.match(realSnapshotHtml, /src="\/evidence\/real-incident\.jpg"/);
+    // Có ảnh thật cũng không render ảnh thu nhỏ trong bảng
+    assert.doesNotMatch(realSnapshotHtml, /real-incident\.jpg/);
   });
 
   it("renders <video controls preload='metadata'> for VIDEO_CLIP in IncidentEvidenceViewer & IncidentQuickDetailPanel and never shows fake 96% when confidence is missing", () => {

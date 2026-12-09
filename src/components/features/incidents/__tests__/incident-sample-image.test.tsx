@@ -85,7 +85,8 @@ describe("sample image /images/camera-live-evidence.jpg is never shown for an in
       for (const [screen, element] of Object.entries(rendered)) {
         const html = renderToStaticMarkup(withProviders(element));
         assert.doesNotMatch(html, SAMPLE_RE, screen);
-        if (item.evidences?.[0]?.id === "real") {
+        // Bảng không còn ảnh thu nhỏ; chỉ viewer và quick panel hiện ảnh thật
+        if (item.evidences?.[0]?.id === "real" && screen !== "table") {
           assert.match(html, /ppe-evidences\/evidences\/site-1\/cam-1\/real\.jpg/, screen);
         }
       }
