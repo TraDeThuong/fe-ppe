@@ -23,6 +23,7 @@ import { AnimatedNumber } from "@/components/ui/animated-number";
 import { useEntityLookup } from "@/hooks/use-entity-lookup";
 import { IncidentStatusBadge } from "./incident-status-badge";
 import { IncidentSeverityBadge } from "./incident-severity-badge";
+import { formatViolationLabel } from "./viewer/evidence-media-utils";
 import { getAwaitingAcceptanceCount } from "@/lib/incident-list-scope";
 import type { IncidentItem, IncidentStatusCounts } from "@/types";
 
@@ -97,20 +98,7 @@ export function IncidentStatsDetailPanel({
     ? t("incidents.stats.loadingRows")
     : listError ? t("incidents.stats.unavailableRows") : t("incidents.stats.noRows");
 
-  const formatViolation = (type: string) => {
-    switch (type) {
-      case "NO_HELMET":
-        return t("incidents.violation.noHelmet");
-      case "NO_VEST":
-        return t("incidents.violation.noVest");
-      case "RESTRICTED_AREA":
-        return t("incidents.violation.restrictedArea");
-      case "MULTI_VIOLATION":
-        return t("incidents.violation.multi");
-      default:
-        return type;
-    }
-  };
+  const formatViolation = (type: string) => formatViolationLabel(type, isVietnamese);
 
   return (
     <div className="relative overflow-hidden rounded-xl sm:rounded-2xl border border-white/60 bg-surface/95 p-3 sm:p-4.5 shadow-[6px_6px_14px_var(--shadow-dark),-6px_-6px_14px_var(--shadow-light)] transition-all duration-300 dark:border-white/10 dark:bg-card/95 animate-in fade-in slide-in-from-top-2">
@@ -422,16 +410,12 @@ export function IncidentStatsDetailPanel({
                   </div>
 
                   <div className="flex items-center gap-1 shrink-0">
-                    <Link href={`/incidents/${incident.id}`}>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-6 px-2 text-[10px] sm:text-xs text-primary hover:text-primary gap-0.5"
-                      >
-                        <Eye className="h-3 w-3" />
-                        <span className="hidden sm:inline">{t("incidents.actions.viewDetail")}</span>
-                      </Button>
+                    <Link
+                      href={`/incidents/${incident.id}`}
+                      className="inline-flex h-6 items-center gap-0.5 rounded-lg px-2 text-[10px] font-semibold text-primary transition hover:bg-primary/10 sm:text-xs"
+                    >
+                      <Eye className="h-3 w-3" />
+                      <span className="hidden sm:inline">{t("incidents.actions.viewDetail")}</span>
                     </Link>
                   </div>
                 </div>
@@ -533,16 +517,12 @@ export function IncidentStatsDetailPanel({
                       </Button>
                     )}
 
-                    <Link href={`/incidents/${incident.id}`}>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="h-7 text-[11px] px-2 text-muted-foreground hover:text-foreground"
-                      >
-                        <Eye className="h-3 w-3" />
-                        <span className="sr-only sm:not-sr-only sm:inline">{t("incidents.actions.viewDetail")}</span>
-                      </Button>
+                    <Link
+                      href={`/incidents/${incident.id}`}
+                      className="inline-flex h-7 items-center gap-1 rounded-lg border border-border/50 px-2 text-[11px] font-semibold text-muted-foreground transition hover:border-primary/40 hover:text-foreground"
+                    >
+                      <Eye className="h-3 w-3" />
+                      <span className="sr-only sm:not-sr-only sm:inline">{t("incidents.actions.viewDetail")}</span>
                     </Link>
                   </div>
                 </div>
@@ -692,15 +672,12 @@ export function IncidentStatsDetailPanel({
                         </Button>
                       )}
 
-                      <Link href={`/incidents/${incident.id}`}>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="h-6 sm:h-7 px-2 text-[10px] sm:text-xs text-muted-foreground hover:text-foreground"
-                        >
-                          <Eye className="h-3 w-3" />
-                        </Button>
+                      <Link
+                        href={`/incidents/${incident.id}`}
+                        aria-label={t("incidents.actions.viewDetail")}
+                        className="inline-flex h-6 items-center rounded-lg px-2 text-[10px] font-semibold text-muted-foreground transition hover:bg-muted/40 hover:text-foreground sm:h-7 sm:text-xs"
+                      >
+                        <Eye className="h-3 w-3" />
                       </Link>
                     </div>
                   </div>
@@ -820,16 +797,12 @@ export function IncidentStatsDetailPanel({
                     </div>
 
                     <div className="flex items-center gap-1 shrink-0">
-                      <Link href={`/incidents/${incident.id}`}>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="h-6 sm:h-7 px-2 text-[10px] sm:text-xs text-primary hover:text-primary gap-0.5"
-                        >
-                          <Eye className="h-3 w-3" />
-                          <span className="hidden sm:inline">{t("incidents.actions.viewDetail")}</span>
-                        </Button>
+                      <Link
+                        href={`/incidents/${incident.id}`}
+                        className="inline-flex h-6 items-center gap-0.5 rounded-lg px-2 text-[10px] font-semibold text-primary transition hover:bg-primary/10 sm:h-7 sm:text-xs"
+                      >
+                        <Eye className="h-3 w-3" />
+                        <span className="hidden sm:inline">{t("incidents.actions.viewDetail")}</span>
                       </Link>
                     </div>
                   </div>

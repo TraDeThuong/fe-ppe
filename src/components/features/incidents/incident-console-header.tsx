@@ -94,7 +94,7 @@ export function IncidentConsoleHeader({
                 <span
                   className={`h-1.5 w-1.5 sm:h-2 sm:w-2 rounded-full ${isConnected
                       ? "bg-primary shadow-[0_0_8px_hsl(var(--primary))]"
-                      : "bg-accent/60"
+                      : "bg-amber-500"
                     }`}
                 />
               </span>
@@ -130,10 +130,10 @@ export function IncidentConsoleHeader({
                         ? "Đang kết nối nhận diện vi phạm tự động thời gian thực"
                         : "Connected to realtime incident detection stream"
                       : isVietnamese
-                        ? "Đang duy trì kiểm tra định kỳ (15s)"
-                        : "Maintaining polling (15s)"
+                        ? "Đang duy trì kiểm tra định kỳ (30s)"
+                        : "Maintaining polling (30s)"
                   }
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1 font-mono text-[11px] font-semibold ${isConnected ? "text-primary" : "text-accent"
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1 font-mono text-[11px] font-semibold ${isConnected ? "text-primary" : "text-amber-700 dark:text-amber-300"
                     } ${NM.recessed}`}
                 >
                   <span className="relative flex h-2 w-2">
@@ -141,11 +141,17 @@ export function IncidentConsoleHeader({
                       <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-40" />
                     )}
                     <span
-                      className={`relative h-2 w-2 rounded-full ${isConnected ? "bg-primary" : "bg-accent"
+                      className={`relative h-2 w-2 rounded-full ${isConnected ? "bg-primary" : "bg-amber-500"
                         }`}
                     />
                   </span>
-                  {isConnected ? "Realtime Active" : "Polling (30s)"}
+                  {isConnected
+                    ? isVietnamese
+                      ? "Trực tuyến"
+                      : "Realtime Active"
+                    : isVietnamese
+                      ? "Định kỳ (30s)"
+                      : "Polling (30s)"}
                 </span>
 
                 <span
@@ -157,12 +163,12 @@ export function IncidentConsoleHeader({
                 </span>
 
                 {criticalCount !== undefined && <span
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1 font-mono text-[11px] font-semibold ${criticalCount > 0 ? "text-accent" : "text-muted-foreground"
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1 font-mono text-[11px] font-semibold ${criticalCount > 0 ? "text-danger" : "text-muted-foreground"
                     } ${NM.recessed}`}
                 >
                   <span
                     className={`h-1.5 w-1.5 rounded-full ${criticalCount > 0
-                        ? "animate-pulse bg-accent"
+                        ? "animate-pulse bg-danger"
                         : "bg-muted-foreground/40"
                       }`}
                   />

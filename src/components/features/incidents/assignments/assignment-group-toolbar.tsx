@@ -52,6 +52,9 @@ export interface AssignmentGroupToolbarProps<T extends string> {
   siteFilter?: string;
   onSiteChange?: (siteId: string) => void;
   sites?: SiteItem[];
+  fromDate?: string;
+  toDate?: string;
+  onDateRangeChange?: (fromDate: string, toDate: string) => void;
   summaryText?: string;
 }
 
@@ -64,13 +67,20 @@ export function AssignmentGroupToolbar<T extends string>({
   siteFilter,
   onSiteChange,
   sites,
+  fromDate = "",
+  toDate = "",
+  onDateRangeChange,
   summaryText,
 }: AssignmentGroupToolbarProps<T>) {
   const { locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
 
   const hasFilters = Boolean(
-    filter.violationType || filter.severity || filter.search.trim(),
+    filter.violationType ||
+      filter.severity ||
+      filter.search.trim() ||
+      fromDate ||
+      toDate,
   );
 
   return (
@@ -162,6 +172,8 @@ export function AssignmentGroupToolbar<T extends string>({
         )}
 
         <select
+          id="assignment-toolbar-violation"
+          name="violationType"
           value={filter.violationType}
           onChange={(e) =>
             onFilterChange({ ...filter, violationType: e.target.value })
@@ -189,6 +201,8 @@ export function AssignmentGroupToolbar<T extends string>({
         </select>
 
         <select
+          id="assignment-toolbar-severity"
+          name="severity"
           value={filter.severity}
           onChange={(e) =>
             onFilterChange({ ...filter, severity: e.target.value })
@@ -201,19 +215,26 @@ export function AssignmentGroupToolbar<T extends string>({
           <option value="">
             {isVietnamese ? "Mọi mức độ" : "All Severities"}
           </option>
-          <option value="CRITICAL">CRITICAL</option>
-          <option value="HIGH">HIGH</option>
-          <option value="MEDIUM">MEDIUM</option>
-          <option value="LOW">LOW</option>
+          <option value="CRITICAL">{isVietnamese ? "Khẩn cấp" : "Critical"}</option>
+          <option value="HIGH">{isVietnamese ? "Cao" : "High"}</option>
+          <option value="MEDIUM">{isVietnamese ? "Trung bình" : "Medium"}</option>
+          <option value="LOW">{isVietnamese ? "Thấp" : "Low"}</option>
         </select>
 
         <div className="relative min-w-[180px] flex-1 sm:max-w-[260px]">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <input
+            id="assignment-toolbar-search"
+            name="search"
             type="text"
             value={filter.search}
             onChange={(e) =>
               onFilterChange({ ...filter, search: e.target.value })
+            }
+            aria-label={
+              isVietnamese
+                ? "Tìm kiếm mã sự cố, camera hoặc cán bộ"
+                : "Search incident ID, camera, or officer"
             }
             placeholder={
               isVietnamese
@@ -234,12 +255,40 @@ export function AssignmentGroupToolbar<T extends string>({
           )}
         </div>
 
+        {onDateRangeChange && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <label htmlFor="assignment-from-date" className="text-[11px] font-medium text-muted-foreground">
+              {isVietnamese ? "Từ:" : "From:"}
+            </label>
+            <input
+              id="assignment-from-date"
+              name="fromDate"
+              type="date"
+              value={fromDate}
+              onChange={(e) => onDateRangeChange(e.target.value, toDate)}
+              className="rounded-xl border border-border/50 bg-background px-2 py-1 text-xs text-foreground focus:border-primary focus:outline-none"
+            />
+            <label htmlFor="assignment-to-date" className="text-[11px] font-medium text-muted-foreground">
+              {isVietnamese ? "Đến:" : "To:"}
+            </label>
+            <input
+              id="assignment-to-date"
+              name="toDate"
+              type="date"
+              value={toDate}
+              onChange={(e) => onDateRangeChange(fromDate, e.target.value)}
+              className="rounded-xl border border-border/50 bg-background px-2 py-1 text-xs text-foreground focus:border-primary focus:outline-none"
+            />
+          </div>
+        )}
+
         {hasFilters && (
           <button
             type="button"
-            onClick={() =>
-              onFilterChange({ violationType: "", severity: "", search: "" })
-            }
+            onClick={() => {
+              onFilterChange({ violationType: "", severity: "", search: "" });
+              onDateRangeChange?.("", "");
+            }}
             className="inline-flex items-center gap-1 rounded-lg border border-primary/30 bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-primary/15"
           >
             <X className="h-3 w-3" />

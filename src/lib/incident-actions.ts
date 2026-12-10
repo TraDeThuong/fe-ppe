@@ -40,6 +40,18 @@ export function getTrustedEvidenceDownloadPath(incident: IncidentItem): string |
   return snap?.id ? `/api/v1/incidents/evidences/${snap.id}/download` : undefined;
 }
 
+/** Tạo payload chuẩn để phát lại cảnh báo qua notification-service (dùng ảnh nội bộ M2M an toàn). */
+export function buildTriggerAlertPayload(incident: IncidentItem) {
+  return {
+    incidentId: incident.id,
+    siteId: incident.siteId,
+    cameraId: incident.cameraId,
+    violationType: incident.violationType,
+    severity: (incident.severity || "HIGH") as NotificationSeverity,
+    evidenceUrl: getTrustedEvidenceDownloadPath(incident),
+  };
+}
+
 function summarizeCameraLabels(incidents: readonly IncidentItem[]): string {
   const labels = new Set<string>();
   for (const inc of incidents) {

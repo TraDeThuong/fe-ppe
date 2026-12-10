@@ -47,9 +47,26 @@ export function resolveIncidentSnapshot(value?: string | null): string {
   return SAMPLE_SNAPSHOT_RE.test(url) || isVideoEvidence(null, url) ? "" : url;
 }
 
-/** URL ảnh hiển thị được của một tệp bằng chứng: ưu tiên `url`, sau đó đến `storageKey`. */
+/** URL ảnh hiển thị được của một tệp bằng chứng: ưu tiên `presignedUrl`, `url`, sau cùng mới tới `storageKey`. */
 export function resolveEvidenceImageUrl(evidence?: Partial<EvidenceItem> | null): string {
-  return resolveIncidentSnapshot(evidence?.url) || resolveIncidentSnapshot(evidence?.storageKey);
+  return (
+    resolveIncidentSnapshot(evidence?.presignedUrl) ||
+    resolveIncidentSnapshot(evidence?.url) ||
+    resolveIncidentSnapshot(evidence?.storageKey)
+  );
+}
+
+/** Chọn ID tệp bằng chứng ảnh chính để component ảnh thu nhỏ tự xin presigned URL khi danh sách chưa kèm sẵn. */
+export function getPrimaryImageEvidenceId(incident?: IncidentItem | null): string | undefined {
+  const evidences = incident?.evidences ?? [];
+  if (!evidences.length) return undefined;
+  const nonVideo = evidences.filter((ev) => !isVideoEvidence(ev));
+  if (!nonVideo.length) return undefined;
+  const primary =
+    nonVideo.find((ev) => ev.evidenceType === EVIDENCE_TYPE.SNAPSHOT && !isReferenceEvidenceItem(ev)) ||
+    nonVideo.find((ev) => ev.evidenceType === EVIDENCE_TYPE.SNAPSHOT) ||
+    nonVideo[0];
+  return primary?.id || undefined;
 }
 
 /** Tệp ảnh đối chứng (trạng thái trước vi phạm), nhận diện theo loại, đường dẫn hoặc tên tệp. */

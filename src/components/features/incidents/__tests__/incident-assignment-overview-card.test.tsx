@@ -245,7 +245,7 @@ describe("IncidentAssignmentOverviewCard (3 Role Views) & Sidebar Consolidation"
     assert.equal(html.includes("Tất cả Sự cố"), false);
     assert.equal(html.includes("Chờ Thẩm duyệt"), false);
     assert.equal(html.includes("Việc giao cho tôi"), false);
-    assert.ok(html.includes("Realtime Active"));
+    assert.ok(html.includes("Trực tuyến"), "shows Vietnamese realtime badge");
     assert.ok(html.includes("Công trường Cầu Thủ Thiêm"));
     assert.ok(html.includes('href="/evidences"'));
     assert.ok(html.includes("Kho minh chứng"));

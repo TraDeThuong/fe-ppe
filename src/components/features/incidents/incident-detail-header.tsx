@@ -20,6 +20,7 @@ import {
 import { NM } from "@/components/features/ai-test/nm-styles";
 import { IncidentSeverityBadge } from "./incident-severity-badge";
 import { IncidentStatusBadge } from "./incident-status-badge";
+import { formatViolationLabel } from "./viewer/evidence-media-utils";
 import { useEntityLookup } from "@/hooks/use-entity-lookup";
 import { useLocale } from "@/providers/locale-provider";
 import type { IncidentItem } from "@/types";
@@ -81,20 +82,7 @@ export function IncidentDetailHeader({
     minute: "2-digit",
   });
 
-  const formatViolation = (type: string) => {
-    switch (type) {
-      case "NO_HELMET":
-        return t("incidents.violation.noHelmet");
-      case "NO_VEST":
-        return t("incidents.violation.noVest");
-      case "RESTRICTED_AREA":
-        return t("incidents.violation.restrictedArea");
-      case "MULTI_VIOLATION":
-        return t("incidents.violation.multi");
-      default:
-        return type;
-    }
-  };
+  const formatViolation = (type: string) => formatViolationLabel(type, isVietnamese);
 
   const showEditBtn = canUpdate && incident.status !== "CLOSED";
   const showNotifyBtn = canTriggerAlert && incident.status !== "CLOSED";

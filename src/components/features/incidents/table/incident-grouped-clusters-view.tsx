@@ -17,6 +17,7 @@ import type { IncidentItem } from "@/types";
 import { IncidentSeverityBadge } from "../incident-severity-badge";
 import { IncidentStatusBadge } from "../incident-status-badge";
 import { getIncidentEvidenceUrl } from "../incident-table";
+import { getPrimaryImageEvidenceId } from "../viewer/evidence-media-utils";
 import {
   incidentHasVideoEvidence,
   IncidentTelemetryChips,
@@ -256,6 +257,7 @@ export function IncidentGroupedClustersView({
                           )}
                           <IncidentThumbnail
                             src={evidenceUrl}
+                            evidenceId={getPrimaryImageEvidenceId(incident)}
                             hasVideo={incidentHasVideoEvidence(incident)}
                             className="h-10 w-14"
                           />

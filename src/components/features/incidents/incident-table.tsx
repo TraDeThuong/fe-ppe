@@ -45,7 +45,10 @@ import { IncidentGroupedClustersView } from "./table/incident-grouped-clusters-v
 import { IncidentListStatus } from "./table/incident-list-status";
 import { IncidentQuickSelectBar } from "./table/incident-quick-select-bar";
 import { IncidentTelemetryChips } from "./table/incident-thumbnail";
-import { getIncidentEvidenceUrl } from "./viewer/evidence-media-utils";
+import {
+  formatViolationLabel,
+  getIncidentEvidenceUrl,
+} from "./viewer/evidence-media-utils";
 
 export type IncidentViewMode = "table" | "grouped" | "split" | "camera";
 
@@ -323,20 +326,7 @@ export function IncidentTable({
     anyBatchPending,
   ]);
 
-  const formatViolation = (type: string) => {
-    switch (type) {
-      case "NO_HELMET":
-        return t("incidents.violation.noHelmet");
-      case "NO_VEST":
-        return t("incidents.violation.noVest");
-      case "RESTRICTED_AREA":
-        return t("incidents.violation.restrictedArea");
-      case "MULTI_VIOLATION":
-        return t("incidents.violation.multi");
-      default:
-        return type;
-    }
-  };
+  const formatViolation = (type: string) => formatViolationLabel(type, isVietnamese);
 
   const currentPage = (tableState?.pagination?.pageIndex ?? 0) + 1;
   const currentLimit = tableState?.pagination?.pageSize ?? 10;
@@ -526,9 +516,14 @@ export function IncidentTable({
               enableSorting: false,
               cell: ({ row }) => {
                 const incident = row.original;
+                const cleanDesc = incident.description?.trim() || "";
+                const violationText = formatViolation(incident.violationType);
+                const showSubtitle =
+                  Boolean(cleanDesc) &&
+                  cleanDesc.toLowerCase() !== violationText.toLowerCase();
                 return (
                   <div className="flex items-center gap-3">
-                    <div className="space-y-0.5">
+                    <div className="min-w-0 space-y-0.5">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <Link
                           href={`/incidents/${incident.id}`}
@@ -538,9 +533,11 @@ export function IncidentTable({
                         </Link>
                         <IncidentTelemetryChips incident={incident} />
                       </div>
-                      <p className="line-clamp-1 max-w-xs text-[11px] text-muted-foreground">
-                        {incident.description || formatViolation(incident.violationType)}
-                      </p>
+                      {showSubtitle && (
+                        <p className="line-clamp-1 max-w-xs text-[11px] text-muted-foreground">
+                          {cleanDesc}
+                        </p>
+                      )}
                     </div>
                   </div>
                 );

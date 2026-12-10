@@ -24,9 +24,11 @@ import { useHideMobileTabBar } from "@/components/features/app-shell/mobile-chro
 import { useEntityLookup } from "@/hooks/use-entity-lookup";
 import { useLocale } from "@/providers/locale-provider";
 import type { EvidenceItem, IncidentItem } from "@/types";
+import { IncidentChecksumVerifier } from "../incident-checksum-verifier";
+import { IncidentTelemetryChips } from "../table/incident-thumbnail";
 import { useIncidentGalleryPhotos } from "../viewer/use-incident-gallery-photos";
 import type { GalleryMediaItem } from "../viewer/evidence-lightbox-modal";
-import { formatIncidentTime } from "./incident-mobile-list";
+import { EvidenceVideoPlayer } from "../viewer/evidence-video-player";
 
 /* ------------------------------------------------------------------ */
 /* Ảnh / video bằng chứng: vuốt ngang để xem ảnh đối chứng             */
@@ -58,12 +60,11 @@ function MediaSlide({ item, isVietnamese }: { item: GalleryMediaItem; isVietname
 
   return (
     <figure className="relative aspect-video w-full shrink-0 snap-center overflow-hidden rounded-2xl bg-slate-950">
-      {item.category === "video" && item.url ? (
-        <video
+      {item.category === "video" ? (
+        <EvidenceVideoPlayer
+          evidence={item.evidenceItem}
           src={item.url}
-          controls
-          preload="metadata"
-          playsInline
+          title={item.title}
           className="size-full object-contain"
         />
       ) : item.url && !failed ? (
@@ -252,6 +253,8 @@ export interface IncidentMobileDetailProps {
   commentCount: number;
   /** Mở sẵn mục "Trao đổi" (link ?focus=comments từ thông báo) */
   commentsDefaultOpen?: boolean;
+  /** Nhật ký tác động sự cố (dùng lại IncidentAuditTrailCard từ desktop) */
+  auditTrail?: ReactNode;
 }
 
 /**
@@ -270,6 +273,7 @@ export function IncidentMobileDetail({
   comments,
   commentCount,
   commentsDefaultOpen = false,
+  auditTrail,
 }: IncidentMobileDetailProps) {
   const { t, locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
@@ -294,13 +298,13 @@ export function IncidentMobileDetail({
   const detectedAt = new Date(incident.detectedAt);
   const detectedLabel = Number.isNaN(detectedAt.getTime())
     ? ""
-    : `${detectedAt.toLocaleString(isVietnamese ? "vi-VN" : "en-US", {
+    : detectedAt.toLocaleString(isVietnamese ? "vi-VN" : "en-US", {
         hour: "2-digit",
         minute: "2-digit",
         day: "2-digit",
         month: "2-digit",
         year: "numeric",
-      })} · ${formatIncidentTime(incident.detectedAt, isVietnamese)}`;
+      });
 
   const severityLabel: Record<string, string> = {
     CRITICAL: t("incidents.severity.critical"),
@@ -371,7 +375,7 @@ export function IncidentMobileDetail({
 
       <div className="space-y-2">
         <p className="text-xl font-bold leading-snug text-foreground">{violationLabel}</p>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {severityLabel[incident.severity] && (
             <span className={`rounded-full px-2.5 py-1 text-sm font-semibold ${SEVERITY_STYLE[incident.severity] ?? ""}`}>
               {severityLabel[incident.severity]}
@@ -382,6 +386,7 @@ export function IncidentMobileDetail({
               {statusLabel[status]}
             </span>
           )}
+          <IncidentTelemetryChips incident={incident} />
         </div>
       </div>
 
@@ -430,7 +435,7 @@ export function IncidentMobileDetail({
         {comments}
       </Disclosure>
 
-      {(note || files.length > 0) && (
+      {(note || files.length > 0 || primaryEvidence?.id || auditTrail) && (
         <Disclosure title={isVietnamese ? "Xem thêm" : "More details"}>
           <div className="space-y-4">
             {note && (
@@ -467,6 +472,13 @@ export function IncidentMobileDetail({
                 </ul>
               </div>
             )}
+            {primaryEvidence?.id && (
+              <IncidentChecksumVerifier
+                evidenceId={primaryEvidence.id}
+                expectedChecksum={primaryEvidence.metadata?.checksum}
+              />
+            )}
+            {auditTrail}
           </div>
         </Disclosure>
       )}

@@ -29,8 +29,8 @@ import { reportingKeys } from "@/hooks/reporting/reporting.query-keys";
 import { toast } from "@/lib/toast";
 import { resolveEvidenceDownloadTarget } from "@/lib/evidence-url";
 import {
+  buildTriggerAlertPayload,
   dispatchIncidentsWithSignal,
-  getTrustedEvidenceDownloadPath,
   resolveIncidentsWithReport,
 } from "@/lib/incident-actions";
 import { isIncidentAssignedToUser } from "@/lib/incident-workflow";
@@ -79,19 +79,7 @@ interface IncidentDetailContentProps {
   id: string;
 }
 
-export function buildTriggerAlertPayload(incident: IncidentItem) {
-  return {
-    incidentId: incident.id,
-    siteId: incident.siteId,
-    cameraId: incident.cameraId,
-    violationType: incident.violationType,
-    severity: (incident.severity || "HIGH") as NotificationSeverity,
-    // Ảnh vi phạm chính (ưu tiên SNAPSHOT, bỏ video và ảnh mẫu) gửi dưới dạng đường dẫn nội bộ
-    // `/api/v1/incidents/evidences/:id/download`: notification-service chỉ nhận dạng này hoặc URL MinIO
-    // tin cậy và tự tải ảnh qua kênh M2M, nên không lộ link thô localhost:9000 và không hết hạn.
-    evidenceUrl: getTrustedEvidenceDownloadPath(incident),
-  };
-}
+export { buildTriggerAlertPayload };
 
 export default function IncidentDetailContent({ id }: IncidentDetailContentProps) {
   const { user } = useAuth();
@@ -333,6 +321,14 @@ function IncidentDetailBody({ id }: IncidentDetailContentProps) {
 
   const isOfficerAssigned = incident ? isIncidentAssignedToUser(incident, user?.id) : false;
   const awaitingDispatch = isOfficerRole && !isOfficerAssigned;
+  const canEditIncident =
+    canUpdate &&
+    (!isOfficerRole ||
+      (isOfficerAssigned &&
+        incident?.status !== "RESOLVED" &&
+        incident?.status !== "DISMISSED" &&
+        incident?.status !== "CLOSED"));
+  const canAssignForIncident = canAssign && incident?.status === "CONFIRMED";
   const canSelfOrAssignedResolve = canResolve && (groupWorkspace
     ? groupWorkspace.canAct && !!incident && canResolveGroupIncident(incident, user?.id || "")
     : (!isOfficerRole || isOfficerAssigned));
@@ -652,7 +648,7 @@ function IncidentDetailBody({ id }: IncidentDetailContentProps) {
             canAssign,
             canSelfOrAssignedResolve,
             canClose,
-            canUpdate,
+            canUpdate: canEditIncident,
             canTriggerAlert,
             isNotifying,
             onReview: openReview,
@@ -667,6 +663,14 @@ function IncidentDetailBody({ id }: IncidentDetailContentProps) {
           comments={commentsTimeline}
           commentCount={hydratedComments.length}
           commentsDefaultOpen={searchParams.get("focus") === "comments"}
+          auditTrail={
+            <IncidentAuditTrailCard
+              statusHistory={incident.statusHistory}
+              usersById={usersById}
+              locale={locale}
+              isVietnamese={isVietnamese}
+            />
+          }
         />
       )}
 
@@ -680,7 +684,7 @@ function IncidentDetailBody({ id }: IncidentDetailContentProps) {
         isRefreshing={isRefetching || (commentsLive && commentsQuery.isFetching)}
         isNotifying={isNotifying}
         hasAssignments={hasAssignments}
-        canUpdate={canUpdate}
+        canUpdate={canEditIncident}
         canTriggerAlert={canTriggerAlert}
         canReview={canReview}
         canAssign={canAssign}
@@ -796,7 +800,7 @@ function IncidentDetailBody({ id }: IncidentDetailContentProps) {
                 : undefined
             }
             onAttach={
-              canUpdate && incident.status !== "CLOSED"
+              canEditIncident && incident.status !== "CLOSED"
                 ? () => setIsAttachOpen(true)
                 : undefined
             }
@@ -814,12 +818,8 @@ function IncidentDetailBody({ id }: IncidentDetailContentProps) {
 
           <IncidentAssignmentCard
             assignments={hydratedAssignments}
-            onAssign={canAssign ? () => setIsAssignOpen(true) : undefined}
-            canManage={
-              canAssign &&
-              incident.status !== "CLOSED" &&
-              incident.status !== "DISMISSED"
-            }
+            onAssign={canAssignForIncident ? () => setIsAssignOpen(true) : undefined}
+            canManage={canAssignForIncident}
             isNextAction={incident.status === "CONFIRMED" && !hasAssignments}
           />
 

@@ -17,15 +17,15 @@ export function IncidentSeverityBadge({ severity }: IncidentSeverityBadgeProps) 
     },
     HIGH: {
       label: t("incidents.severity.high"),
-      badgeClass: "bg-orange-500/15 text-orange-500 border border-orange-500/30",
+      badgeClass: "bg-orange-500/15 text-orange-700 dark:text-orange-400 border border-orange-500/30",
     },
     MEDIUM: {
       label: t("incidents.severity.medium"),
-      badgeClass: "bg-amber-500/15 text-amber-500 border border-amber-500/30",
+      badgeClass: "bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30",
     },
     LOW: {
       label: t("incidents.severity.low"),
-      badgeClass: "bg-blue-500/15 text-blue-500 border border-blue-500/30",
+      badgeClass: "bg-blue-500/15 text-blue-700 dark:text-blue-400 border border-blue-500/30",
     },
   };
 

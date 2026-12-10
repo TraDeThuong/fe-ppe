@@ -137,7 +137,7 @@ export function AssignmentConsoleHeader({
                   className={`h-2 w-2 rounded-full ${
                     isConnected
                       ? "bg-primary shadow-[0_0_8px_hsl(var(--primary))]"
-                      : "bg-accent/60"
+                      : "bg-amber-500"
                   }`}
                 />
               </span>
@@ -168,22 +168,30 @@ export function AssignmentConsoleHeader({
 
                 <span
                   className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1 font-mono text-xs font-semibold ${
-                    isConnected ? "text-primary" : "text-accent"
+                    isConnected ? "text-primary" : "text-amber-700 dark:text-amber-300"
                   } ${NM.recessed}`}
                 >
-                  <Radio className="size-3 text-accent" />
-                  {isConnected ? "Realtime" : "Polling (30s)"}
+                  <Radio
+                    className={`size-3 ${isConnected ? "text-primary" : "text-amber-500"}`}
+                  />
+                  {isConnected
+                    ? isVietnamese
+                      ? "Trực tuyến"
+                      : "Realtime"
+                    : isVietnamese
+                      ? "Định kỳ (30s)"
+                      : "Polling (30s)"}
                 </span>
 
                 <span
                   className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1 font-mono text-xs font-semibold ${
-                    urgentCount > 0 ? "text-accent" : "text-muted-foreground"
+                    urgentCount > 0 ? "text-danger" : "text-muted-foreground"
                   } ${NM.recessed}`}
                 >
                   <span
                     className={`h-1.5 w-1.5 rounded-full ${
                       urgentCount > 0
-                        ? "animate-pulse bg-accent"
+                        ? "animate-pulse bg-danger"
                         : "bg-muted-foreground/40"
                     }`}
                   />

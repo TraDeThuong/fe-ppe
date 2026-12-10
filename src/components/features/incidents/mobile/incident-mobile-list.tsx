@@ -7,7 +7,10 @@ import { useEntityLookup } from "@/hooks/use-entity-lookup";
 import { useLocale } from "@/providers/locale-provider";
 import type { IncidentItem } from "@/types";
 import { IncidentThumbnail, incidentHasVideoEvidence } from "../table/incident-thumbnail";
-import { getIncidentEvidenceUrl } from "../viewer/evidence-media-utils";
+import {
+  getIncidentEvidenceUrl,
+  getPrimaryImageEvidenceId,
+} from "../viewer/evidence-media-utils";
 
 const VIOLATION_KEYS: Record<string, string> = {
   NO_HELMET: "incidents.violation.noHelmet",
@@ -181,6 +184,7 @@ export function IncidentMobileList({
               >
                 <IncidentThumbnail
                   src={getIncidentEvidenceUrl(incident)}
+                  evidenceId={getPrimaryImageEvidenceId(incident)}
                   hasVideo={incidentHasVideoEvidence(incident)}
                   alt=""
                   className="h-16 w-20"

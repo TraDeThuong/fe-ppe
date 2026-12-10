@@ -76,9 +76,8 @@ function AiSandboxStudio() {
   const refreshMetadata = useCallback(async () => {
     setIsRefreshing(true);
     try {
-      const [modelsRes, jobsRes, runtimeRes] = await Promise.allSettled([
+      const [modelsRes, runtimeRes] = await Promise.allSettled([
         aiSandboxService.getModels(),
-        aiSandboxService.listJobs(),
         aiSandboxService.getLiveRuntimeConfig(),
       ]);
 
@@ -103,32 +102,40 @@ function AiSandboxStudio() {
         setDispatchEnabled(false);
       }
 
-      if (jobsRes.status === "fulfilled") {
-        setJobs(jobsRes.value);
-        setOfflineJobsSupported(true);
-      } else {
-        setJobs([]);
-        setOfflineJobsSupported(!isAiEndpointNotFoundError(jobsRes.reason));
+      if (activeTab === "player" && offlineJobsSupported) {
+        try {
+          const fetchedJobs = await aiSandboxService.listJobs();
+          setJobs(fetchedJobs);
+          setOfflineJobsSupported(true);
+        } catch (err) {
+          setJobs([]);
+          if (isAiEndpointNotFoundError(err)) {
+            setOfflineJobsSupported(false);
+          }
+        }
       }
     } finally {
       setIsRefreshing(false);
     }
-  }, [t]);
+  }, [activeTab, offlineJobsSupported, t]);
 
   useEffect(() => {
     void refreshMetadata();
   }, [refreshMetadata]);
 
   const refreshJobsOnly = useCallback(async () => {
+    if (!offlineJobsSupported) return;
     try {
       const fetchedJobs = await aiSandboxService.listJobs();
       setJobs(fetchedJobs);
       setBackendOnline(true);
       setBackendError(null);
-    } catch {
-      // Keep previous list if transient
+    } catch (err) {
+      if (isAiEndpointNotFoundError(err)) {
+        setOfflineJobsSupported(false);
+      }
     }
-  }, []);
+  }, [offlineJobsSupported]);
 
   const combinedEvidences = useMemo<EvidenceItem[]>(
     () => [...liveEvidences, ...jobEvidences],

@@ -247,7 +247,12 @@ export function IncidentActionModals({
               {batchRejectError}
             </p>
           )}
+          <label htmlFor="batch-reject-note" className="sr-only">
+            {isVietnamese ? "Lý do bác bỏ" : "Dismissal reason"}
+          </label>
           <textarea
+            id="batch-reject-note"
+            name="batchRejectNote"
             rows={3}
             value={batchRejectNote}
             onChange={(e) => onBatchRejectNoteChange(e.target.value)}
@@ -291,7 +296,12 @@ export function IncidentActionModals({
         }
       >
         <form onSubmit={onConfirmBatchClose} className="space-y-4 pt-2">
+          <label htmlFor="batch-close-note" className="sr-only">
+            {isVietnamese ? "Ghi chú nghiệm thu" : "Acceptance note"}
+          </label>
           <textarea
+            id="batch-close-note"
+            name="batchCloseNote"
             rows={3}
             value={batchCloseNote}
             onChange={(e) => onBatchCloseNoteChange(e.target.value)}
@@ -357,13 +367,15 @@ export function IncidentActionModals({
         </div>
       </Dialog>
 
-      <CreateIncidentModal
-        open={isCreateOpen}
-        onOpenChange={onCreateOpenChange}
-        defaultSiteId={defaultSiteId}
-        loading={createPending}
-        onSubmit={onSubmitCreate}
-      />
+      {isCreateOpen && (
+        <CreateIncidentModal
+          open={isCreateOpen}
+          onOpenChange={onCreateOpenChange}
+          defaultSiteId={defaultSiteId}
+          loading={createPending}
+          onSubmit={onSubmitCreate}
+        />
+      )}
 
       <EditIncidentModal
         open={isEditOpen}

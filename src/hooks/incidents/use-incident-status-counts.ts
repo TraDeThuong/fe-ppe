@@ -97,6 +97,13 @@ export function useIncidentStatusCounts(
   useEffect(() => {
     if (!lastAlert) return;
     if (options?.enabled === false) return;
+    if (
+      lastAlert.type !== "notification:ppe_violation" &&
+      lastAlert.type !== "notification:new" &&
+      !lastAlert.type?.startsWith("incident:")
+    ) {
+      return;
+    }
 
     const timer = setTimeout(() => {
       void queryClient.invalidateQueries({

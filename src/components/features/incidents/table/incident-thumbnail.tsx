@@ -2,15 +2,19 @@
 
 import { useEffect, useState } from "react";
 import { Camera, Video } from "lucide-react";
+import { isDockerInternalMinioUrl } from "@/lib/evidence-url";
 import { useLocale } from "@/providers/locale-provider";
+import { incidentService } from "@/services/incident.service";
 import type { IncidentItem } from "@/types";
 import {
   isVideoEvidence,
+  resolveIncidentSnapshot,
   resolveIncidentTelemetry,
 } from "../viewer/evidence-media-utils";
 
 export interface IncidentThumbnailProps {
   src?: string | null;
+  evidenceId?: string;
   alt?: string;
   hasVideo?: boolean;
   className?: string;
@@ -18,10 +22,11 @@ export interface IncidentThumbnailProps {
 
 /**
  * Thumbnail bằng chứng an toàn: hiển thị icon placeholder chuẩn khi thiếu ảnh hoặc lỗi tải,
- * tuyệt đối không trỏ sang ảnh mẫu tĩnh giả (/images/camera-live-evidence.jpg).
+ * tuyệt đối không trỏ sang ảnh mẫu tĩnh giả (/images/camera-live-evidence.jpg) hay đường dẫn MinIO chưa ký.
  */
 export function IncidentThumbnail({
   src,
+  evidenceId,
   alt = "Evidence",
   hasVideo = false,
   className = "h-11 w-16",
@@ -29,19 +34,52 @@ export function IncidentThumbnail({
   const { locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
   const [hasError, setHasError] = useState(false);
+  const [lazySignedUrl, setLazySignedUrl] = useState("");
+  const [fetchAttempted, setFetchAttempted] = useState(false);
+
+  const safeDirectSrc = resolveIncidentSnapshot(src);
 
   useEffect(() => {
     setHasError(false);
-  }, [src]);
+    setLazySignedUrl("");
+    setFetchAttempted(false);
+  }, [src, evidenceId]);
+
+  useEffect(() => {
+    if (!evidenceId || fetchAttempted) return;
+    if (safeDirectSrc && !hasError) return;
+
+    const controller = new AbortController();
+    setFetchAttempted(true);
+
+    incidentService
+      .getEvidenceDownloadUrl(evidenceId, { action: "VIEW" }, {
+        signal: controller.signal,
+        suppressToast: true,
+      })
+      .then(({ downloadUrl }) => {
+        if (!controller.signal.aborted && downloadUrl && !isDockerInternalMinioUrl(downloadUrl)) {
+          setLazySignedUrl(downloadUrl);
+          setHasError(false);
+        }
+      })
+      .catch(() => {
+        // Bỏ qua lỗi tải ảnh thu nhỏ, giữ placeholder gọn gàng
+      });
+
+    return () => controller.abort();
+  }, [evidenceId, fetchAttempted, safeDirectSrc, hasError]);
+
+  const effectiveSrc = lazySignedUrl || (hasError ? "" : safeDirectSrc);
 
   return (
     <div
       className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border/40 bg-slate-950/80 ${className}`}
     >
-      {src && !hasError ? (
+      {effectiveSrc && !hasError ? (
         /* eslint-disable-next-line @next/next/no-img-element */
         <img
-          src={src}
+          src={effectiveSrc}
           alt={alt}
           className="h-full w-full object-cover"
           onError={() => setHasError(true)}

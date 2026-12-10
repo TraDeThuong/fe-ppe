@@ -18,13 +18,13 @@ export function IncidentStatusBadge({ status, size = "sm" }: IncidentStatusBadge
     PENDING_REVIEW: {
       label: t("incidents.status.pendingReview"),
       bg: "bg-amber-500/10 border-amber-500/30",
-      text: "text-amber-500",
+      text: "text-amber-700 dark:text-amber-400",
       dot: "bg-amber-500 animate-pulse",
     },
     CONFIRMED: {
       label: t("incidents.status.confirmed"),
       bg: "bg-rose-500/10 border-rose-500/30",
-      text: "text-rose-500",
+      text: "text-rose-700 dark:text-rose-400",
       dot: "bg-rose-500",
     },
     DISMISSED: {
@@ -36,14 +36,14 @@ export function IncidentStatusBadge({ status, size = "sm" }: IncidentStatusBadge
     RESOLVED: {
       label: t("incidents.status.resolved"),
       bg: "bg-emerald-500/10 border-emerald-500/30",
-      text: "text-emerald-500",
+      text: "text-emerald-700 dark:text-emerald-400",
       dot: "bg-emerald-500",
     },
     CLOSED: {
       label: t("incidents.status.closed"),
       bg: "bg-slate-500/10 border-slate-500/30",
-      text: "text-slate-400",
-      dot: "bg-slate-400",
+      text: "text-slate-600 dark:text-slate-300",
+      dot: "bg-slate-500 dark:bg-slate-400",
     },
   };
 

@@ -77,9 +77,10 @@ function SustainDecimalInput({
 
   useEffect(() => {
     if (!isFocusedRef.current) {
-      setDraft(String(value));
+      const clean = Number.isFinite(value) ? Number(value.toFixed(decimals)) : fallback;
+      setDraft(String(clean));
     }
-  }, [value]);
+  }, [value, decimals, fallback]);
 
   const clampValue = (num: number) =>
     Math.min(max, Math.max(min, Number(num.toFixed(decimals))));
@@ -263,6 +264,15 @@ export function LiveStreamPanel({
     (activeSessionStatus === "running" ||
       activeSessionStatus === "initializing" ||
       activeSessionStatus === "reconnecting");
+
+  const prevSessionStatusRef = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const prevStatus = prevSessionStatusRef.current;
+    prevSessionStatusRef.current = activeSessionStatus;
+    if (activeCameraId && !isStopping && activeSessionStatus === "running" && prevStatus !== "running") {
+      setStreamNonce(Date.now());
+    }
+  }, [activeCameraId, activeSessionStatus, isStopping]);
 
   // Poll live stats every 800ms ONLY while activeCameraId has an active session and is not stopping
   useEffect(() => {
@@ -1062,7 +1072,7 @@ export function LiveStreamPanel({
                     <SustainDecimalInput
                       min={1}
                       max={3600}
-                      step={5}
+                      step={1}
                       decimals={0}
                       value={cooldownSec}
                       fallback={30}
