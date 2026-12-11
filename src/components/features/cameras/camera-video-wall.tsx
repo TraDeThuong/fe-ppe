@@ -1,8 +1,8 @@
 "use client";
 
-import { memo } from "react";
+import { memo, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, MonitorOff, Radio } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, MonitorOff, Radio } from "lucide-react";
 import { NM } from "@/components/features/ai-test/nm-styles";
 import { useLocale } from "@/providers/locale-provider";
 import { CameraVideoPlayer } from "./camera-video-player";
@@ -30,8 +30,12 @@ export const CameraVideoWall = memo(function CameraVideoWall({
 }: CameraVideoWallProps) {
   const { locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
+  const [wallPage, setWallPage] = useState(1);
   const maxSlots = layout === "1x1" ? 1 : layout === "2x2" ? 4 : 9;
-  const visibleCameras = cameras.slice(0, maxSlots);
+  const totalPages = Math.max(1, Math.ceil(cameras.length / maxSlots));
+  const currentPage = Math.min(wallPage, totalPages);
+  const startIndex = (currentPage - 1) * maxSlots;
+  const visibleCameras = cameras.slice(startIndex, startIndex + maxSlots);
 
   const gridClass =
     layout === "1x1"
@@ -65,65 +69,102 @@ export const CameraVideoWall = memo(function CameraVideoWall({
   }
 
   return (
-    <div className={`grid gap-4 ${gridClass}`}>
-      {visibleCameras.map((camera) => {
-        const session = getSessionForCamera(camera);
-        const isLive = session?.status === "running";
+    <div className="space-y-4">
+      <div className={`grid gap-4 ${gridClass}`}>
+        {visibleCameras.map((camera) => {
+          const session = getSessionForCamera(camera);
+          const isLive = session?.status === "running";
 
-        return (
-          <div
-            key={camera.id}
-            className={`flex flex-col gap-3 rounded-[24px] p-3.5 sm:p-4 ${NM.chassis}`}
-          >
-            {/* Top Wall Bar */}
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex min-w-0 items-center gap-2">
-                <span
-                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
-                    isLive
-                      ? "bg-accent text-accent-foreground"
-                      : `${NM.recessed} text-primary`
-                  }`}
-                >
-                  <Radio className={`size-3.5 ${isLive ? "animate-pulse" : ""}`} />
-                </span>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-mono text-[10px] font-extrabold text-primary">
-                      {camera.code}
-                    </span>
-                    <span className="truncate text-xs font-bold text-foreground">
-                      {camera.name}
-                    </span>
+          return (
+            <div
+              key={camera.id}
+              className={`flex flex-col gap-3 rounded-[24px] p-3.5 sm:p-4 ${NM.chassis}`}
+            >
+              {/* Top Wall Bar */}
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
+                      isLive
+                        ? "bg-accent text-accent-foreground"
+                        : `${NM.recessed} text-primary`
+                    }`}
+                  >
+                    <Radio className={`size-3.5 ${isLive ? "animate-pulse" : ""}`} />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mono text-[10px] font-extrabold text-primary">
+                        {camera.code}
+                      </span>
+                      <span className="truncate text-xs font-bold text-foreground">
+                        {camera.name}
+                      </span>
+                    </div>
+                    <p className="truncate text-[10px] text-muted-foreground">
+                      {camera.siteName || "Site"} {camera.zoneName ? `· ${camera.zoneName}` : ""}
+                    </p>
                   </div>
-                  <p className="truncate text-[10px] text-muted-foreground">
-                    {camera.siteName || "Site"} {camera.zoneName ? `· ${camera.zoneName}` : ""}
-                  </p>
                 </div>
+
+                <Link
+                  href={`/cameras/${camera.id}`}
+                  title={isVietnamese ? "Mở Studio Chi Tiết" : "Open Camera Studio"}
+                  aria-label={isVietnamese ? "Mở Studio Chi Tiết" : "Open Camera Studio"}
+                  className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-primary ${NM.tactileBtn}`}
+                >
+                  <ArrowUpRight className="size-4" />
+                </Link>
               </div>
 
-              <Link
-                href={`/cameras/${camera.id}`}
-                title={isVietnamese ? "Mở Studio Chi Tiết" : "Open Camera Studio"}
-                aria-label={isVietnamese ? "Mở Studio Chi Tiết" : "Open Camera Studio"}
-                className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-primary ${NM.tactileBtn}`}
-              >
-                <ArrowUpRight className="size-4" />
-              </Link>
+              <CameraVideoPlayer
+                camera={camera}
+                liveSession={session}
+                productionMode={productionMode}
+                isBusy={startingCameraId === camera.id}
+                onStartLive={onStartLive}
+                onStopLive={onStopLive}
+                compact={layout === "3x3"}
+              />
             </div>
+          );
+        })}
+      </div>
 
-            <CameraVideoPlayer
-              camera={camera}
-              liveSession={session}
-              productionMode={productionMode}
-              isBusy={startingCameraId === camera.id}
-              onStartLive={onStartLive}
-              onStopLive={onStopLive}
-              compact={layout === "3x3"}
-            />
+      {totalPages > 1 && (
+        <div
+          className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-2.5 text-xs ${NM.chassis}`}
+        >
+          <span className="text-[11px] font-semibold text-muted-foreground">
+            {isVietnamese
+              ? `Hiển thị ${startIndex + 1}–${startIndex + visibleCameras.length} / ${cameras.length} camera (Trang ${currentPage}/${totalPages})`
+              : `Showing ${startIndex + 1}–${startIndex + visibleCameras.length} of ${cameras.length} cameras (Page ${currentPage}/${totalPages})`}
+          </span>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={currentPage <= 1}
+              onClick={() => setWallPage((p) => Math.max(1, p - 1))}
+              aria-label={isVietnamese ? "Trang Video Wall trước" : "Previous Video Wall page"}
+              className={`inline-flex h-8 items-center gap-1 rounded-xl px-3 text-xs font-bold text-foreground disabled:opacity-45 ${NM.tactileBtn}`}
+            >
+              <ChevronLeft className="size-3.5" />
+              <span>{isVietnamese ? "Trước" : "Prev"}</span>
+            </button>
+            <button
+              type="button"
+              disabled={currentPage >= totalPages}
+              onClick={() => setWallPage((p) => Math.min(totalPages, p + 1))}
+              aria-label={isVietnamese ? "Trang Video Wall sau" : "Next Video Wall page"}
+              className={`inline-flex h-8 items-center gap-1 rounded-xl px-3 text-xs font-bold text-foreground disabled:opacity-45 ${NM.tactileBtn}`}
+            >
+              <span>{isVietnamese ? "Sau" : "Next"}</span>
+              <ChevronRight className="size-3.5" />
+            </button>
           </div>
-        );
-      })}
+        </div>
+      )}
     </div>
   );
 });

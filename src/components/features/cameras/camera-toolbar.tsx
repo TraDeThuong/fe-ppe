@@ -60,10 +60,12 @@ export function CameraToolbar({
   const statusOptions = useMemo<SelectOption[]>(
     () => [
       { value: "", label: isVietnamese ? "Tất cả trạng thái DB" : "All DB Statuses" },
-      { value: "ONLINE", label: isVietnamese ? "ONLINE (Đang trực tuyến)" : "ONLINE (Connected)" },
-      { value: "OFFLINE", label: isVietnamese ? "OFFLINE (Mất tín hiệu)" : "OFFLINE (No signal)" },
-      { value: "MAINTENANCE", label: isVietnamese ? "MAINTENANCE (Bảo trì)" : "MAINTENANCE" },
-      { value: "ERROR", label: isVietnamese ? "ERROR (Lỗi tín hiệu)" : "ERROR (Signal fault)" },
+      { value: "ONLINE", label: isVietnamese ? "Trực tuyến" : "Online" },
+      { value: "OFFLINE", label: isVietnamese ? "Ngoại tuyến" : "Offline" },
+      { value: "CONNECTING", label: isVietnamese ? "Đang kết nối" : "Connecting" },
+      { value: "DEGRADED", label: isVietnamese ? "Suy giảm" : "Degraded" },
+      { value: "MAINTENANCE", label: isVietnamese ? "Bảo trì" : "Maintenance" },
+      { value: "ERROR", label: isVietnamese ? "Lỗi tín hiệu" : "Signal Error" },
     ],
     [isVietnamese],
   );
@@ -173,14 +175,14 @@ export function CameraToolbar({
             placeholder={isVietnamese ? "Công trường" : "Site"}
           />
 
-          <Select
-            size="sm"
-            options={zoneOptions}
-            value={zoneFilter}
-            disabled={!siteFilter || !canReadZones}
-            onValueChange={(val) => onZoneFilterChange?.(val)}
-            placeholder={isVietnamese ? "Khu vực (Zone)" : "Zone"}
-          />
+            <Select
+              size="sm"
+              options={zoneOptions}
+              value={zoneFilter}
+              disabled={!siteFilter || !canReadZones}
+              onValueChange={(val) => onZoneFilterChange?.(val)}
+              placeholder={isVietnamese ? "Phân khu" : "Zone"}
+            />
 
           <Select
             size="sm"

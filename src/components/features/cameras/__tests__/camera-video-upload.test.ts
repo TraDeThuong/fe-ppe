@@ -10,6 +10,8 @@ import {
   deleteCameraVideo,
   doesDeletedVideoMatchUrl,
   listCameraVideos,
+  parseCameraMediaFileId,
+  toCameraMediaUri,
   uploadCameraVideo,
   validateCameraVideoFile,
   type CameraVideoUploadDeps,
@@ -28,10 +30,10 @@ function makeDeps(overrides: Partial<CameraVideoUploadDeps> = {}) {
     requestUploadUrl: async (payload) => {
       calls.push(`request ${JSON.stringify(payload)}`);
       return {
-        fileId: "file-1",
+        fileId: "01950000-0000-7000-8000-000000000f01",
         uploadUrl: "https://storage.example/put?sig=1",
         bucketKey: "camera-videos/u/clip.mp4",
-        isPublic: true,
+        isPublic: false,
         expiresIn: 900,
       };
     },
@@ -41,11 +43,10 @@ function makeDeps(overrides: Partial<CameraVideoUploadDeps> = {}) {
     },
     confirmUpload: async (fileId, payload) => {
       calls.push(`confirm ${fileId} ${payload?.size}`);
-      return { url: "https://storage.example/bucket/camera-videos/u/clip.mp4" } as MediaFileItemDto;
-    },
-    probePublicVideo: async (url) => {
-      calls.push(`probe ${url}`);
-      return true;
+      return {
+        id: fileId,
+        presignedUrl: "https://storage.example/presigned/clip.mp4?X-Amz-Signature=1",
+      } as MediaFileItemDto;
     },
     ...overrides,
   };
@@ -70,7 +71,7 @@ describe("validateCameraVideoFile", () => {
 });
 
 describe("uploadCameraVideo", () => {
-  it("requests a public upload, PUTs as video/mp4, confirms and returns a readable link", async () => {
+  it("requests a private upload (isPublic=false), PUTs as video/mp4, confirms and returns media://<fileId>", async () => {
     const { deps, calls } = makeDeps();
     const progress: number[] = [];
     const result = await uploadCameraVideo(makeFile("clip.mp4", "", 2048), {
@@ -82,8 +83,9 @@ describe("uploadCameraVideo", () => {
 
     assert.deepEqual(result, {
       status: "ready",
-      url: "https://storage.example/bucket/camera-videos/u/clip.mp4",
-      fileId: "file-1",
+      url: "media://01950000-0000-7000-8000-000000000f01",
+      fileId: "01950000-0000-7000-8000-000000000f01",
+      presignedUrl: "https://storage.example/presigned/clip.mp4?X-Amz-Signature=1",
     });
     assert.deepEqual(progress, [100]);
     const request = JSON.parse(calls[0].slice("request ".length));
@@ -92,23 +94,13 @@ describe("uploadCameraVideo", () => {
       mimeType: "video/mp4",
       size: 2048,
       folder: CAMERA_VIDEO_FOLDER,
-      isPublic: true,
+      isPublic: false,
       siteId: "site-1",
     });
     assert.deepEqual(calls.slice(1), [
       "put https://storage.example/put?sig=1 video/mp4",
-      "confirm file-1 2048",
-      "probe https://storage.example/bucket/camera-videos/u/clip.mp4",
+      "confirm 01950000-0000-7000-8000-000000000f01 2048",
     ]);
-  });
-
-  it("reports not_public when the link cannot be opened anonymously", async () => {
-    const { deps } = makeDeps({ probePublicVideo: async () => false });
-    const result = await uploadCameraVideo(makeFile("clip.mp4", "video/mp4", 10), {
-      isVietnamese: true,
-      deps,
-    });
-    assert.equal(result.status, "not_public");
   });
 
   it("omits siteId when none is selected", async () => {
@@ -117,7 +109,7 @@ describe("uploadCameraVideo", () => {
     assert.equal("siteId" in JSON.parse(calls[0].slice("request ".length)), false);
   });
 
-  it("fails clearly when the file is invalid or no public URL comes back", async () => {
+  it("fails clearly when the file is invalid or media URI helpers parse/match correctly", async () => {
     const { deps, calls } = makeDeps();
     await assert.rejects(
       uploadCameraVideo(makeFile("clip.avi", "video/x-msvideo", 10), { isVietnamese: true, deps }),
@@ -125,12 +117,17 @@ describe("uploadCameraVideo", () => {
     );
     assert.equal(calls.length, 0);
 
-    const noUrl = makeDeps({ confirmUpload: async () => ({}) as MediaFileItemDto });
-    await assert.rejects(
-      uploadCameraVideo(makeFile("clip.mp4", "video/mp4", 10), { isVietnamese: true, deps: noUrl.deps }),
-      (error: unknown) => error instanceof CameraVideoUploadError && /link công khai/.test(error.message),
+    const fileId = "01950000-0000-7000-8000-000000000f01";
+    assert.equal(parseCameraMediaFileId(toCameraMediaUri(fileId)), fileId);
+    assert.equal(parseCameraMediaFileId(`media://camera-videos/${fileId}`), fileId);
+    assert.equal(
+      doesDeletedVideoMatchUrl(`media://${fileId}`, {
+        id: fileId,
+        url: "",
+        bucketKey: "camera-videos/site-1/clip.mp4",
+      }),
+      true,
     );
-    assert.equal(noUrl.calls.some((c) => c.startsWith("probe")), false);
   });
 });
 

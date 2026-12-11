@@ -13,6 +13,7 @@ import {
 import { NM } from "@/components/features/ai-test/nm-styles";
 import { useCan } from "@/hooks/use-can";
 import { useLocale } from "@/providers/locale-provider";
+import { CameraStatusBadge } from "./camera-status-badge";
 import { CameraVideoPlayer } from "./camera-video-player";
 import type { LiveSessionInfo } from "@/types/ai-test.types";
 import type { CameraItem } from "@/types";
@@ -45,72 +46,7 @@ export const CameraCard = memo(function CameraCard({
   const { locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
   const canManage = useCan()("PPE_CAMERA_MANAGE");
-  const isOnline = camera.status === "ONLINE";
-  const isError = camera.status === "ERROR";
-  const isMaintenance =
-    camera.status === "MAINTENANCE" || camera.status === "CONNECTING";
   const isLiveRunning = liveSession?.status === "running";
-  const isLiveStarting =
-    liveSession?.status === "initializing" ||
-    liveSession?.status === "reconnecting";
-
-  const statusBadge = isLiveRunning
-    ? {
-        label: "AI LIVE",
-        pillClass: "bg-accent/15 text-accent",
-        dotClass: "animate-pulse bg-accent",
-        title: isVietnamese
-          ? "Đang phân tích AI thời gian thực"
-          : "Real-time AI tracking active",
-      }
-    : isLiveStarting
-      ? {
-          label: isVietnamese ? "ĐANG KẾT NỐI AI" : "AI CONNECTING",
-          pillClass: "bg-warning/15 text-warning",
-          dotClass: "animate-pulse bg-warning",
-          title: isVietnamese
-            ? "Đang khởi tạo hoặc kết nối lại phiên AI"
-            : "Initializing or reconnecting AI session",
-        }
-      : isOnline
-        ? {
-            label: isVietnamese ? "SẴN SÀNG (ONLINE)" : "READY (ONLINE)",
-            pillClass: "bg-primary/15 text-primary",
-            dotClass: "bg-primary",
-            title: isVietnamese
-              ? "Thiết bị trực tuyến, chờ bật AI Live"
-              : "Device online, AI Live on standby",
-          }
-        : isError
-          ? {
-              label: isVietnamese ? "LỖI TÍN HIỆU" : "ERROR",
-              pillClass: "bg-danger/15 text-danger",
-              dotClass: "bg-danger",
-              title: isVietnamese
-                ? "Lỗi tín hiệu kết nối thiết bị"
-                : "Device connection fault",
-            }
-          : isMaintenance
-            ? {
-                label:
-                  camera.status === "MAINTENANCE"
-                    ? isVietnamese
-                      ? "BẢO TRÌ"
-                      : "MAINTENANCE"
-                    : isVietnamese
-                      ? "ĐANG KẾT NỐI"
-                      : "CONNECTING",
-                pillClass: "bg-warning/15 text-warning",
-                dotClass: "bg-warning",
-                title: camera.status,
-              }
-            : {
-                label: isVietnamese ? "NGOẠI TUYẾN (OFFLINE)" : "OFFLINE",
-                pillClass: "bg-foreground/10 text-muted-foreground",
-                dotClass: "bg-muted-foreground/50",
-                title: isVietnamese ? "Thiết bị ngoại tuyến" : "Device offline",
-              };
-
   const metrics = liveSession?.metrics;
   const fpsDisplay =
     isLiveRunning && typeof metrics?.fps === "number"
@@ -132,13 +68,10 @@ export const CameraCard = memo(function CameraCard({
             <span className="rounded-lg bg-primary/10 px-2 py-0.5 font-mono text-[10px] font-extrabold text-primary">
               {camera.code}
             </span>
-            <span
-              title={statusBadge.title}
-              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-mono text-[10px] font-extrabold ${statusBadge.pillClass}`}
-            >
-              <span className={`h-1.5 w-1.5 rounded-full ${statusBadge.dotClass}`} />
-              {statusBadge.label}
-            </span>
+            <CameraStatusBadge
+              status={camera.status}
+              liveStatus={liveSession?.status}
+            />
           </div>
 
           <Link

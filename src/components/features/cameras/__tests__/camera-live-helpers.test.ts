@@ -22,6 +22,8 @@ import {
   resolveInitialCameraSource,
   selectAutoStartCandidates,
   toLiveRoiPolygons,
+  toLiveRoiPolygonsFromConfig,
+  mergeSavedCameraRoiPolygons,
   toSafeLiveCameraId,
 } from "../camera-live-helpers";
 import type { EvidenceItem, LiveSessionInfo, LiveVideoItem } from "@/types/ai-test.types";
@@ -727,4 +729,64 @@ test("#83 & R4: thời gian xác nhận đồng bộ tối đa 60s giữa DB và
   const hotPayload = buildCameraHotConfigPayload(defaults);
   assert.equal(hotPayload.confirmation_duration_s, 45);
   assert.equal(hotPayload.confirmation_duration_vest_s, 60);
+});
+
+test("toLiveRoiPolygonsFromConfig & mergeSavedCameraRoiPolygons preserve multi-polygon restricted areas", () => {
+  const areaOnePts = [
+    { x: 0.1, y: 0.1 },
+    { x: 0.4, y: 0.1 },
+    { x: 0.4, y: 0.4 },
+  ];
+  const areaTwoPts = [
+    { x: 0.55, y: 0.55 },
+    { x: 0.9, y: 0.55 },
+    { x: 0.85, y: 0.9 },
+  ];
+
+  const afterFirst = mergeSavedCameraRoiPolygons([], areaOnePts, {
+    id: "area-1",
+    name: "Crane Zone",
+  });
+  const afterSecond = mergeSavedCameraRoiPolygons(afterFirst, areaTwoPts, {
+    id: "area-2",
+    name: "Scaffold Zone",
+  });
+
+  assert.equal(afterSecond.length, 2);
+  const updatedAreaOnePts = [
+    { x: 0.15, y: 0.15 },
+    { x: 0.45, y: 0.15 },
+    { x: 0.45, y: 0.45 },
+  ];
+  const afterUpdate = mergeSavedCameraRoiPolygons(afterSecond, updatedAreaOnePts, {
+    id: "area-1",
+    name: "Crane Zone Revised",
+  });
+  assert.equal(afterUpdate.length, 2);
+  assert.equal(afterUpdate[0]?.name, "Crane Zone Revised");
+
+  const startMulti = buildCameraStartPayload(sampleCamera, {
+    source: "sample.mp4",
+    targetFps: 25,
+    aiFps: 15,
+    confirmHelmetSec: 2,
+    confirmVestSec: 4,
+    enableNoHelmet: true,
+    enableNoVest: true,
+    enableRestrictedArea: true,
+    enableSceneCut: true,
+    roiPolygon: updatedAreaOnePts,
+    roiPolygons: afterUpdate,
+  });
+  assert.equal(startMulti.roi_polygons?.length, 2);
+  assert.deepEqual(
+    toLiveRoiPolygonsFromConfig([], areaOnePts),
+    [
+      [
+        [0.1, 0.1],
+        [0.4, 0.1],
+        [0.4, 0.4],
+      ],
+    ],
+  );
 });

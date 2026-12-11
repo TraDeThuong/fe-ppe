@@ -13,6 +13,8 @@ import {
 import { NM } from "@/components/features/ai-test/nm-styles";
 import { formatViolationLabel } from "@/components/features/ai-test/ai-test-utils";
 import { getIncidentEvidenceUrl } from "@/components/features/incidents/incident-table";
+import { IncidentSeverityBadge } from "@/components/features/incidents/incident-severity-badge";
+import { IncidentStatusBadge } from "@/components/features/incidents/incident-status-badge";
 import {
   isReferenceEvidenceItem,
   isVideoEvidence,
@@ -143,13 +145,9 @@ export const CameraEvidenceGridCard = memo(function CameraEvidenceGridCard({
             )}
           </div>
 
-          <div className="flex items-center gap-1">
-            <span className="rounded-md bg-foreground/[0.05] px-1.5 py-0.5 font-mono text-[10px] font-bold text-foreground">
-              {cluster.effectiveSeverity}
-            </span>
-            <span className="rounded-md bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-primary">
-              {cluster.effectiveStatus}
-            </span>
+          <div className="flex flex-wrap items-center gap-1">
+            <IncidentSeverityBadge severity={cluster.effectiveSeverity} />
+            <IncidentStatusBadge status={cluster.effectiveStatus} size="sm" />
           </div>
         </div>
 
@@ -182,7 +180,7 @@ export const CameraEvidenceGridCard = memo(function CameraEvidenceGridCard({
                 className="aspect-[4/3] w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
               />
               <span className="pointer-events-none absolute left-1.5 top-1.5 rounded-md bg-background/85 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-foreground backdrop-blur-sm">
-                {isVietnamese ? "Trước (Ref)" : "Before"}
+                {isVietnamese ? "Trước" : "Before"}
               </span>
             </div>
 
@@ -195,7 +193,7 @@ export const CameraEvidenceGridCard = memo(function CameraEvidenceGridCard({
                 className="aspect-[4/3] w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
               />
               <span className="pointer-events-none absolute left-1.5 top-1.5 rounded-md bg-accent px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-accent-foreground shadow-sm">
-                {isVietnamese ? "Vi phạm (After)" : "After"}
+                {isVietnamese ? "Vi phạm" : "After"}
               </span>
             </div>
           </div>

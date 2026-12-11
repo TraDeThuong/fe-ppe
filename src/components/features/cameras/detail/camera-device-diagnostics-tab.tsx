@@ -16,6 +16,7 @@ import {
   Zap,
 } from "lucide-react";
 import { NM } from "@/components/features/ai-test/nm-styles";
+import { useAuth } from "@/contexts/AuthContext";
 import { Input } from "@/components/ui/form";
 import {
   Select,
@@ -24,7 +25,10 @@ import {
 import { RefreshIconButton } from "@/components/ui/refresh-action";
 import { useCameraHealthLogs, usePingCamera } from "@/hooks/cameras";
 import { useCan } from "@/hooks/use-can";
+import { isAdminRole } from "@/lib/roles";
 import { useLocale } from "@/providers/locale-provider";
+import { CameraStatusBadge } from "../camera-status-badge";
+import { CameraAuditTrailCard } from "./camera-audit-trail-card";
 import { CameraDeviceAdvancedPanels } from "./camera-device-advanced-panels";
 import type { LiveVideoItem } from "@/types/ai-test.types";
 import type {
@@ -71,11 +75,14 @@ export const CameraDeviceDiagnosticsTab = memo(
   }: CameraDeviceDiagnosticsTabProps) {
     const { locale } = useLocale();
     const isVietnamese = locale === "vi-VN";
+    const { user } = useAuth();
+    const isAdmin = isAdminRole(user?.role);
     const can = useCan();
     const canReadCamera = can("PPE_CAMERA_READ");
     const canManageCamera = can("PPE_CAMERA_MANAGE");
 
     const [healthStatusFilter, setHealthStatusFilter] = useState<string>("");
+    const [demoTestMode, setDemoTestMode] = useState<boolean>(false);
     const [overrideExpanded, setOverrideExpanded] = useState<boolean>(
       Boolean(overrideSource),
     );
@@ -95,6 +102,9 @@ export const CameraDeviceDiagnosticsTab = memo(
 
     useEffect(() => {
       if (overrideHighlightTick <= 0) return;
+      if (isAdmin) {
+        setDemoTestMode(true);
+      }
       setOverrideExpanded(true);
       setHighlightOverride(true);
       const scrollTimer = window.setTimeout(() => {
@@ -110,7 +120,7 @@ export const CameraDeviceDiagnosticsTab = memo(
         window.clearTimeout(scrollTimer);
         window.clearTimeout(clearTimer);
       };
-    }, [overrideHighlightTick]);
+    }, [isAdmin, overrideHighlightTick]);
 
     useEffect(() => {
       if (diagnosticsHighlightTick <= 0) return;
@@ -147,7 +157,7 @@ export const CameraDeviceDiagnosticsTab = memo(
     );
 
     const pingResult = pingMutation.data;
-    const isDbOnline = camera.status === "ONLINE";
+    const showOverrideSection = isAdmin && (demoTestMode || Boolean(overrideSource));
 
     const videoOptions = useMemo<SelectOption[]>(
       () =>
@@ -195,20 +205,7 @@ export const CameraDeviceDiagnosticsTab = memo(
                   </div>
                 </div>
 
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold ${
-                    isDbOnline
-                      ? "bg-primary/15 text-primary"
-                      : "bg-accent/15 text-accent"
-                  }`}
-                >
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      isDbOnline ? "bg-primary" : "bg-accent"
-                    }`}
-                  />
-                  {camera.status}
-                </span>
+                <CameraStatusBadge status={camera.status} />
               </div>
 
               <div className={`space-y-3 rounded-2xl p-4 text-xs ${NM.recessed}`}>
@@ -278,13 +275,47 @@ export const CameraDeviceDiagnosticsTab = memo(
               </div>
             </section>
 
-            {/* Card 3: Collapsible Dev Source Override Accordion (requires PPE_CAMERA_MANAGE) */}
-            {canManageCamera && (
+            {/* Admin-only Demo / Test toggle */}
+            {isAdmin && (
+              <div
+                className={`flex items-center justify-between gap-3 rounded-2xl px-4 py-3 ${NM.chassis}`}
+              >
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-foreground">
+                    {isVietnamese ? "Chế độ Trình diễn / Kiểm thử" : "Demo / Test Mode"}
+                  </p>
+                  <p className="text-[11px] text-muted-foreground">
+                    {isVietnamese
+                      ? "Bật để mở bảng nguồn video thử nghiệm cho AI"
+                      : "Enable to reveal temporary AI test source controls"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={demoTestMode}
+                  aria-label={isVietnamese ? "Chế độ Trình diễn / Kiểm thử" : "Demo / Test Mode"}
+                  onClick={() => setDemoTestMode((prev) => !prev)}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
+                    demoTestMode ? "bg-primary" : "bg-foreground/20"
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-background shadow transition-transform ${
+                      demoTestMode ? "translate-x-6" : "translate-x-1"
+                    }`}
+                  />
+                </button>
+              </div>
+            )}
+
+            {/* Card 3: Collapsible Admin-only AI Test Source Override Accordion */}
+            {showOverrideSection && (
               <section
                 ref={overrideRef}
                 aria-label={
                   isVietnamese
-                    ? "Nguồn chạy thử AI Override"
+                    ? "Nguồn chạy thử AI"
                     : "AI Test Source Override"
                 }
                 className={`relative overflow-hidden rounded-[24px] p-4 transition-shadow duration-300 sm:rounded-[28px] sm:p-5 ${NM.chassis} ${
@@ -307,8 +338,8 @@ export const CameraDeviceDiagnosticsTab = memo(
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="text-sm font-extrabold text-foreground">
                           {isVietnamese
-                            ? "Nguồn chạy thử AI (Override cho Dev)"
-                            : "AI Test Source (Dev Override)"}
+                            ? "Nguồn chạy thử AI"
+                            : "AI Test Source Override"}
                         </h3>
                         {overrideSource && (
                           <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-bold text-accent">
@@ -318,8 +349,8 @@ export const CameraDeviceDiagnosticsTab = memo(
                       </div>
                       <p className="text-[11px] text-muted-foreground">
                         {isVietnamese
-                          ? "Dùng khi cần thử video khác nguồn DB (HTTPS .mp4, video tải lên AI Server) hoặc RTSP bị ẩn mật khẩu `:***@`"
-                          : "Use to test a source other than the DB one (HTTPS .mp4, uploaded server video) or masked RTSP credentials `:***@`"}
+                          ? "Dùng khi cần thử video khác nguồn DB (HTTPS MP4, video tải lên AI Server) hoặc RTSP bị ẩn mật khẩu"
+                          : "Use to test a source other than DB (HTTPS MP4, uploaded server video) or masked RTSP credentials"}
                       </p>
                     </div>
                   </div>
@@ -624,6 +655,11 @@ export const CameraDeviceDiagnosticsTab = memo(
           config={config}
           effectiveSafety={effectiveSafety}
           onOpenRestrictedAreaModal={onOpenRestrictedAreaModal}
+        />
+
+        <CameraAuditTrailCard
+          cameraId={camera.id}
+          isTabActive={isTabActive}
         />
       </div>
     );

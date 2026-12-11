@@ -19,13 +19,14 @@ import { AnimatedNumber } from "@/components/ui/animated-number";
 import { useLocale } from "@/providers/locale-provider";
 import { findSessionForCamera, toSafeLiveCameraId } from "./camera-live-helpers";
 import type { LiveSessionInfo } from "@/types/ai-test.types";
-import type { CameraItem } from "@/types";
+import type { CameraItem, CameraStatusCountsItem } from "@/types";
 
 export type CameraKpiFilterKey = "all" | "online" | "ai_live" | "violations";
 
 export interface CameraStatsDetailPanelProps {
   activeStat: CameraKpiFilterKey;
   cameras: CameraItem[];
+  statusCounts?: CameraStatusCountsItem | null;
   sessions: LiveSessionInfo[];
   isFleetFilteredByThisStat: boolean;
   onToggleFleetFilter: (key: CameraKpiFilterKey) => void;
@@ -35,6 +36,7 @@ export interface CameraStatsDetailPanelProps {
 export function CameraStatsDetailPanel({
   activeStat,
   cameras,
+  statusCounts,
   sessions,
   isFleetFilteredByThisStat,
   onToggleFleetFilter,
@@ -82,14 +84,24 @@ export function CameraStatsDetailPanel({
       bySource.set(src, (bySource.get(src) ?? 0) + 1);
     }
 
+    const hasServerBreakdown =
+      statusCounts != null &&
+      (statusCounts.offlineOnly !== undefined ||
+        statusCounts.error !== undefined ||
+        statusCounts.maintenance !== undefined);
+
     return {
-      online,
-      offline,
-      maintenance,
-      error,
+      online: statusCounts ? statusCounts.online : online,
+      offline: hasServerBreakdown
+        ? (statusCounts?.offlineOnly ?? 0) + (statusCounts?.connecting ?? 0)
+        : statusCounts
+          ? statusCounts.offline
+          : offline,
+      maintenance: hasServerBreakdown ? (statusCounts?.maintenance ?? 0) : maintenance,
+      error: hasServerBreakdown ? (statusCounts?.error ?? 0) : error,
       sources: Array.from(bySource.entries()).sort((a, b) => b[1] - a[1]),
     };
-  }, [cameras]);
+  }, [cameras, statusCounts]);
 
   const onlineStats = useMemo(() => {
     const onlineCams = cameras.filter((c) => c.status === "ONLINE");
@@ -142,6 +154,8 @@ export function CameraStatsDetailPanel({
     };
   }, [cameraByLiveId, runningSessions]);
 
+  const totalDevices = statusCounts?.total ?? cameras.length;
+
   const headerMeta = useMemo(() => {
     switch (activeStat) {
       case "all":
@@ -151,8 +165,8 @@ export function CameraStatsDetailPanel({
             ? "Chi tiết Tổng Thiết Bị Camera"
             : "Total Camera Devices Details",
           badge: isVietnamese
-            ? `${cameras.length} thiết bị`
-            : `${cameras.length} devices`,
+            ? `${totalDevices} thiết bị`
+            : `${totalDevices} devices`,
           subtitle: isVietnamese
             ? "Phân bổ theo trạng thái kết nối DB và giao thức nguồn truyền phát"
             : "Distribution by DB connection status and streaming source protocol",
@@ -164,7 +178,7 @@ export function CameraStatsDetailPanel({
           title: isVietnamese
             ? "Chi tiết Camera Sẵn Sàng Kết Nối DB"
             : "DB Connected Cameras Details",
-          badge: `${dbBreakdown.online}/${cameras.length} ONLINE`,
+          badge: `${dbBreakdown.online}/${totalDevices} ONLINE`,
           subtitle: isVietnamese
             ? "Danh sách thiết bị đạt trạng thái ONLINE và độ trễ ping gần nhất từ Camera Service"
             : "ONLINE devices and latest ping latency from Camera Service",
@@ -201,10 +215,10 @@ export function CameraStatsDetailPanel({
     }
   }, [
     activeStat,
-    cameras.length,
     dbBreakdown.online,
     isVietnamese,
     runningSessions.length,
+    totalDevices,
     violationSummary.activeTotal,
   ]);
 

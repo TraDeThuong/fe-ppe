@@ -5,12 +5,10 @@ import { Camera, Maximize2, Play, Radio, RefreshCw, Wrench } from "lucide-react"
 import { toast } from "@/lib/toast";
 import { NM } from "@/components/features/ai-test/nm-styles";
 import { Loader } from "@/components/ui/loader";
+import { useResolvedCameraMediaUrl } from "@/hooks/cameras";
 import { useLocale } from "@/providers/locale-provider";
 import { aiTestService } from "@/services/ai-test.service";
-import {
-  getYouTubeEmbedUrl,
-  isHtml5VideoUrl,
-} from "../camera-live-helpers";
+import { getYouTubeEmbedUrl } from "../camera-live-helpers";
 import type { LiveStatsResponse } from "@/types/ai-test.types";
 
 export interface CameraLiveViewportProps {
@@ -78,10 +76,15 @@ export function CameraLiveViewport({
       ? stats?.error
       : null;
   const metrics = stats?.metrics;
-  const html5PreviewUrl =
-    !isRunning && isHtml5VideoUrl(cameraStreamUrl) ? cameraStreamUrl!.trim() : null;
+  const {
+    playbackUrl: html5PreviewUrl,
+    isPrivateMedia,
+    refreshUrl: refreshPrivateMediaUrl,
+  } = useResolvedCameraMediaUrl(cameraStreamUrl, !isRunning);
   const youtubeEmbedUrl =
-    !isRunning && !html5PreviewUrl ? getYouTubeEmbedUrl(cameraStreamUrl) : null;
+    !isRunning && !html5PreviewUrl && !isPrivateMedia
+      ? getYouTubeEmbedUrl(cameraStreamUrl)
+      : null;
 
   const handleSnapshot = () => {
     const img = imgRef.current;
@@ -325,6 +328,11 @@ export function CameraLiveViewport({
                 autoPlay
                 loop
                 playsInline
+                onError={() => {
+                  if (isPrivateMedia) {
+                    void refreshPrivateMediaUrl();
+                  }
+                }}
                 className="h-full w-full rounded-xl object-contain"
               />
             ) : (

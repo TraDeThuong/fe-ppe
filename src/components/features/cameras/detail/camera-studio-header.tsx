@@ -15,10 +15,12 @@ import {
   Radio,
   Server,
   Terminal,
+  Trash2,
 } from "lucide-react";
 import { NM } from "@/components/features/ai-test/nm-styles";
 import { ConsoleRefreshButton } from "@/components/ui/refresh-action";
 import { useLocale } from "@/providers/locale-provider";
+import { CameraStatusBadge } from "../camera-status-badge";
 import type { ModelInfo } from "@/types/ai-test.types";
 import type { CameraItem } from "@/types";
 
@@ -38,9 +40,11 @@ export interface CameraStudioHeaderProps {
   incidentsCount: number;
   isRefreshing: boolean;
   canManage: boolean;
+  canDelete?: boolean;
   onRefreshAll: () => void;
   onOpenPing: () => void;
   onOpenEdit: () => void;
+  onOpenDelete?: () => void;
 }
 
 export function CameraStudioHeader({
@@ -57,9 +61,11 @@ export function CameraStudioHeader({
   incidentsCount,
   isRefreshing,
   canManage,
+  canDelete = false,
   onRefreshAll,
   onOpenPing,
   onOpenEdit,
+  onOpenDelete,
 }: CameraStudioHeaderProps) {
   const { locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
@@ -173,13 +179,7 @@ export function CameraStudioHeader({
                   </span>
                 )}
 
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-0.5 font-mono text-[11px] font-bold ${
-                    isDbOnline ? "text-primary" : "text-muted-foreground"
-                  } ${NM.recessed}`}
-                >
-                  DB: {camera.status}
-                </span>
+                <CameraStatusBadge status={camera.status} />
 
                 <span
                   className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-0.5 font-mono text-[11px] font-bold ${
@@ -272,6 +272,19 @@ export function CameraStudioHeader({
               >
                 <Edit2 className="size-4" />
                 <span className="hidden sm:inline">{isVietnamese ? "Sửa" : "Edit"}</span>
+              </button>
+            )}
+
+            {canDelete && onOpenDelete && (
+              <button
+                type="button"
+                onClick={onOpenDelete}
+                title={isVietnamese ? "Xóa Camera" : "Delete Camera"}
+                aria-label={isVietnamese ? "Xóa Camera" : "Delete Camera"}
+                className={`inline-flex h-11 sm:h-12 items-center gap-2 rounded-2xl px-3.5 text-xs font-bold text-danger hover:text-danger ${NM.tactileBtn}`}
+              >
+                <Trash2 className="size-4" />
+                <span className="hidden sm:inline">{isVietnamese ? "Xóa" : "Delete"}</span>
               </button>
             )}
 

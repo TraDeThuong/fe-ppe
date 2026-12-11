@@ -1,7 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "@/contexts/AuthContext";
+import { isAdminRole } from "@/lib/roles";
 import { toast } from "@/lib/toast";
 import { extractPlottedBoundaryPoints } from "@/components/features/sites/restricted-area-drawer";
 import {
@@ -10,8 +13,9 @@ import {
   buildCameraStartPayload,
   canAutoStartCameraSource,
   deriveLiveDefaultsFromConfig,
+  mergeSavedCameraRoiPolygons,
   resolveCameraSourceIssue,
-  toLiveRoiPolygons,
+  toLiveRoiPolygonsFromConfig,
   toSafeLiveCameraId,
 } from "@/components/features/cameras/camera-live-helpers";
 import {
@@ -19,6 +23,7 @@ import {
   useCameraConfig,
   useCameraDetail,
   useCameraLiveSessions,
+  useDeleteCamera,
   useUpdateCamera,
   useUpdateCameraConfig,
 } from "@/hooks/cameras";
@@ -39,15 +44,23 @@ import { incidentService } from "@/services/incident.service";
 import { useCameraLivePolling } from "./use-camera-live-polling";
 import type { CameraStudioTab } from "./camera-studio-header";
 import type { EvidenceItem } from "@/types/ai-test.types";
-import type { RestrictedAreaPoint, UpdateCameraPayload } from "@/types";
+import type {
+  RestrictedAreaItem,
+  RestrictedAreaPoint,
+  UpdateCameraPayload,
+} from "@/types";
 
 export function useCameraStudioController(cameraId: string) {
   const { locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
+  const router = useRouter();
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const isAdmin = isAdminRole(user?.role);
   const can = useCan();
   const canReadCamera = can("PPE_CAMERA_READ");
   const canManage = can("PPE_CAMERA_MANAGE");
+  const canDelete = can("PPE_CAMERA_DELETE");
   const canReadSites = can("PPE_SITE_READ");
   const canReadSafety = can("PPE_SAFETY_CONFIG_READ");
   const canManageSafety = can("PPE_SAFETY_CONFIG_MANAGE");
@@ -90,6 +103,7 @@ export function useCameraStudioController(cameraId: string) {
 
   const updateCameraMutation = useUpdateCamera();
   const updateConfigMutation = useUpdateCameraConfig();
+  const deleteCameraMutation = useDeleteCamera();
 
   const {
     data: effectiveSafety,
@@ -159,13 +173,14 @@ export function useCameraStudioController(cameraId: string) {
   const [enableSceneCut, setEnableSceneCut] = useState<boolean>(true);
   const [configHydrated, setConfigHydrated] = useState<boolean>(false);
 
-  const [streamNonce, setStreamNonce] = useState<number>(() => Date.now());
+  const [streamNonce, setStreamNonce] = useState<number>(0);
   const [isStarting, setIsStarting] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [isStopping, setIsStopping] = useState(false);
   const [isManualRefreshing, setIsManualRefreshing] = useState(false);
 
   const [editOpen, setEditOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [restrictedModalOpen, setRestrictedModalOpen] = useState(false);
   const [lightbox, setLightbox] = useState<{
     open: boolean;
@@ -360,6 +375,7 @@ export function useCameraStudioController(cameraId: string) {
             enableRestrictedArea,
             enableSceneCut,
             roiPolygon: cameraConfig?.roiPolygon,
+            roiPolygons: cameraConfig?.roiPolygons,
           },
           {
             productionMode,
@@ -400,6 +416,7 @@ export function useCameraStudioController(cameraId: string) {
       camera,
       cameraConfig?.processingEnabled,
       cameraConfig?.roiPolygon,
+      cameraConfig?.roiPolygons,
       canManage,
       confirmHelmetSec,
       confirmVestSec,
@@ -577,6 +594,7 @@ export function useCameraStudioController(cameraId: string) {
             enableRestrictedArea,
             enableSceneCut,
             roiPolygon: cameraConfig?.roiPolygon,
+            roiPolygons: cameraConfig?.roiPolygons,
           }),
         )
         .catch(() => undefined);
@@ -585,6 +603,7 @@ export function useCameraStudioController(cameraId: string) {
     aiFps,
     camera,
     cameraConfig?.roiPolygon,
+    cameraConfig?.roiPolygons,
     canManage,
     canManageSafety,
     confidenceThreshold,
@@ -608,18 +627,34 @@ export function useCameraStudioController(cameraId: string) {
   }, [camera, canManageSafety, deleteCameraSafetyMutation]);
 
   const handleSaveCameraPolygon = useCallback(
-    async (points: RestrictedAreaPoint[]) => {
+    async (
+      points: RestrictedAreaPoint[],
+      savedArea?: RestrictedAreaItem | null,
+    ) => {
       if (!camera || !canPlotRoi) return;
+      const mergedPolygons = mergeSavedCameraRoiPolygons(
+        cameraConfig?.roiPolygons,
+        points,
+        savedArea,
+      );
+      const nextPrimaryPolygon =
+        points.length >= 3
+          ? points
+          : mergedPolygons[0]?.points ?? null;
       await updateConfigMutation.mutateAsync({
         cameraId: camera.id,
         silent: true,
         payload: {
-          roiPolygon: points.length >= 3 ? points : null,
+          roiPolygon: nextPrimaryPolygon,
+          roiPolygons: mergedPolygons,
         },
       });
       setEnableRestrictedArea(true);
       if (stats?.status === "running") {
-        const roiPolygons = toLiveRoiPolygons(points);
+        const roiPolygons = toLiveRoiPolygonsFromConfig(
+          mergedPolygons,
+          nextPrimaryPolygon,
+        );
         await aiTestService
           .updateLiveConfig(liveCameraId, {
             roi_polygons: roiPolygons ?? undefined,
@@ -635,6 +670,7 @@ export function useCameraStudioController(cameraId: string) {
     },
     [
       camera,
+      cameraConfig?.roiPolygons,
       canPlotRoi,
       isVietnamese,
       liveCameraId,
@@ -643,10 +679,14 @@ export function useCameraStudioController(cameraId: string) {
     ],
   );
 
-  const cameraRoiPointsCount = useMemo(
-    () => extractPlottedBoundaryPoints(cameraConfig?.roiPolygon).length,
-    [cameraConfig?.roiPolygon],
-  );
+  const cameraRoiPointsCount = useMemo(() => {
+    const multiCount = (cameraConfig?.roiPolygons ?? []).reduce(
+      (sum, poly) => sum + extractPlottedBoundaryPoints(poly?.points).length,
+      0,
+    );
+    if (multiCount > 0) return multiCount;
+    return extractPlottedBoundaryPoints(cameraConfig?.roiPolygon).length;
+  }, [cameraConfig?.roiPolygon, cameraConfig?.roiPolygons]);
 
   const handleOpenLightbox = useCallback(
     (items: EvidenceItem[], index: number) => {
@@ -662,6 +702,14 @@ export function useCameraStudioController(cameraId: string) {
   const handleEditCamera = async (id: string, payload: UpdateCameraPayload) => {
     await updateCameraMutation.mutateAsync({ id, payload });
   };
+
+  const handleDeleteCamera = useCallback(
+    async (id: string, name?: string, code?: string) => {
+      await deleteCameraMutation.mutateAsync({ id, name, code });
+      router.push("/cameras");
+    },
+    [deleteCameraMutation, router],
+  );
 
   const handleJumpToOverrideTab = useCallback(() => {
     setOverrideHighlightTick((n) => n + 1);
@@ -720,8 +768,10 @@ export function useCameraStudioController(cameraId: string) {
 
   return {
     isVietnamese,
+    isAdmin,
     getSiteName,
     canManage,
+    canDelete,
     canManageSafety,
     canPlotRoi,
     camera,
@@ -784,11 +834,14 @@ export function useCameraStudioController(cameraId: string) {
       safetyFetching ||
       incidentsFetching,
     isUpdatingCamera: updateCameraMutation.isPending,
+    isDeletingCamera: deleteCameraMutation.isPending,
     liveEvidences,
     totalIncidentsCount,
     cameraRoiPointsCount,
     editOpen,
     setEditOpen,
+    deleteOpen,
+    setDeleteOpen,
     restrictedModalOpen,
     setRestrictedModalOpen,
     lightbox,
@@ -801,6 +854,7 @@ export function useCameraStudioController(cameraId: string) {
     handleSaveCameraPolygon,
     handleOpenLightbox,
     handleEditCamera,
+    handleDeleteCamera,
     handleJumpToOverrideTab,
     handleJumpToDiagnosticsTab,
     handleApplyOverrideClick: (next: string) =>

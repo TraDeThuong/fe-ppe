@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 import { PageSkeleton } from "@/components/features/app-shell/page-skeleton";
 import { cameraKeys } from "@/hooks/cameras/camera.query-keys";
@@ -16,6 +17,7 @@ async function CamerasServerWrapper({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await connection();
   const resolved = await searchParams;
   const queryClient = createServerQueryClient();
 

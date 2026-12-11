@@ -33,6 +33,7 @@ import { cameraService } from "@/services/camera.service";
 import { settleInBatches } from "@/lib/table-utils";
 import { toast } from "@/lib/toast";
 import { RefreshIconButton } from "@/components/ui/refresh-action";
+import { CameraStatusBadge } from "./camera-status-badge";
 import { useCan } from "@/hooks/use-can";
 import { useLocale } from "@/providers/locale-provider";
 import type { LiveSessionInfo } from "@/types/ai-test.types";
@@ -234,25 +235,9 @@ export function CameraTable({
         id: "status",
         accessorKey: "status",
         header: isVietnamese ? "Kết nối DB" : "DB Status",
-        cell: ({ row }) => {
-          const isOnline = row.original.status === "ONLINE";
-          return (
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-mono text-[10px] font-extrabold ${
-                isOnline
-                  ? "bg-primary/15 text-primary"
-                  : "bg-foreground/10 text-muted-foreground"
-              }`}
-            >
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  isOnline ? "bg-primary" : "bg-muted-foreground/50"
-                }`}
-              />
-              {row.original.status}
-            </span>
-          );
-        },
+        cell: ({ row }) => (
+          <CameraStatusBadge status={row.original.status} />
+        ),
       },
       {
         id: "ai_live",

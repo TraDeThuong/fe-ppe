@@ -5,5 +5,6 @@ export * from "./use-camera-counts-by-site";
 export * from "./use-camera-detail";
 export * from "./use-camera-config";
 export * from "./use-camera-health";
+export * from "./use-camera-media-url";
 export * from "./use-camera-live-sessions";
 export * from "./use-camera-mutations";

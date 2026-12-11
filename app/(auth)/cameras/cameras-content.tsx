@@ -151,6 +151,7 @@ export default function CamerasContent() {
     refetch: refetchStatusCounts,
   } = useCameraStatusCounts(siteFilter || undefined, {
     enabled: canReadCameras,
+    includeBreakdown: true,
   });
 
   const {
@@ -191,7 +192,7 @@ export default function CamerasContent() {
     startingCameraId,
     refreshAll: refreshAiEngine,
   } = useCameraLiveSessions({
-    enabled: true,
+    enabled: canReadCameras,
     pollIntervalMs: 5000,
     includeVideos: false,
   });

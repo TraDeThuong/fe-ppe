@@ -12,6 +12,7 @@ import {
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSite } from "@/contexts/SiteContext";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { hasAssignedSiteScope } from "@/lib/roles";
 import { useLocale } from "@/providers/locale-provider";
 import { useIncidentStatusCounts } from "@/hooks/incidents";
@@ -37,6 +38,7 @@ function useComputeSidebarBadges(): SidebarBadgesMap {
   const { siteId } = useSite();
   const { t } = useLocale();
   const pathname = usePathname();
+  const isDesktopSidebar = useMediaQuery("(min-width: 1024px)", false);
 
   const isAuthenticated = status === "authenticated" && Boolean(user);
   const permissions = useMemo(
@@ -95,13 +97,13 @@ function useComputeSidebarBadges(): SidebarBadgesMap {
   });
 
   const cameraCountsQuery = useCameraStatusCounts(siteId, {
-    enabled: canCameras,
+    enabled: canCameras && isDesktopSidebar,
   });
 
   const reportHistoryQuery = useReportHistory(
     { page: 1, limit: 15 },
     {
-      enabled: canReports,
+      enabled: canReports && isDesktopSidebar,
       staleTime: 60 * 1000,
     },
   );
@@ -109,7 +111,7 @@ function useComputeSidebarBadges(): SidebarBadgesMap {
   const auditFailedQuery = useAuditLogs(
     { page: 1, limit: 20 },
     {
-      enabled: canAudit,
+      enabled: canAudit && isDesktopSidebar,
       staleTime: 60 * 1000,
       refetchInterval: 2 * 60 * 1000,
       refetchIntervalInBackground: false,
@@ -117,10 +119,10 @@ function useComputeSidebarBadges(): SidebarBadgesMap {
   );
 
   const maintenanceQuery = useMaintenanceStatus({
-    enabled: canMaintenance,
+    enabled: canMaintenance && isDesktopSidebar,
   });
 
-  const cronJobsQuery = useCronJobs(canCron);
+  const cronJobsQuery = useCronJobs(canCron && isDesktopSidebar);
 
   return useMemo(() => {
     void seenTick;

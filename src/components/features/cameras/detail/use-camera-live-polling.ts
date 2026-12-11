@@ -2,9 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { normalizeLiveEvidences } from "@/components/features/ai-test/ai-test-utils";
-import { computeSyncedLiveFps } from "@/components/features/cameras/camera-live-helpers";
 import { useRealtime } from "@/contexts/RealtimeContext";
-import { useCan } from "@/hooks/use-can";
 import {
   aiTestService,
   isAiEndpointNotFoundError,
@@ -89,11 +87,10 @@ export function useCameraLivePolling({
   onInvalidateIncidents,
 }: UseCameraLivePollingOptions) {
   const { lastAlert } = useRealtime();
-  const canManageCamera = useCan()("PPE_CAMERA_MANAGE");
   const [stats, setStats] = useState<LiveStatsResponse | null>(null);
   const prevViolationsCountRef = useRef<number | null>(null);
-  const lastAutoSyncAtRef = useRef<number>(0);
   const pollGenRef = useRef<number>(0);
+  const inFlightRef = useRef<boolean>(false);
   const stoppingRef = useRef<boolean>(isStopping);
   const prevRunningStatusRef = useRef<string | undefined>(runningSession?.status);
 
@@ -158,24 +155,14 @@ export function useCameraLivePolling({
 
     const poll = async () => {
       if (typeof document !== "undefined" && document.hidden) return;
+      if (inFlightRef.current) return;
       if (stoppingRef.current || effectGen !== pollGenRef.current) return;
       const requestGen = pollGenRef.current;
+      inFlightRef.current = true;
       try {
         const data = await aiTestService.getLiveStats(liveCameraId);
         if (!cancelled && !stoppingRef.current && requestGen === pollGenRef.current) {
           setStats((prev) => mergePolledStats(prev, data));
-          if (canManageCamera && data.status === "running") {
-            const now = Date.now();
-            const syncedFps = computeSyncedLiveFps(data.metrics, {
-              managed: data.managed ?? runningSession?.managed,
-            });
-            if (syncedFps && now - lastAutoSyncAtRef.current >= 2500) {
-              lastAutoSyncAtRef.current = now;
-              void aiTestService
-                .updateLiveConfig(liveCameraId, syncedFps)
-                .catch(() => undefined);
-            }
-          }
         }
       } catch (err) {
         if (
@@ -187,6 +174,8 @@ export function useCameraLivePolling({
           setStats((prev) => (prev ? { ...prev, status: "stopped" } : null));
           void onRefreshAiEngine();
         }
+      } finally {
+        inFlightRef.current = false;
       }
     };
 
@@ -196,7 +185,7 @@ export function useCameraLivePolling({
       runningSession?.status === "initializing";
     const timer = window.setInterval(() => {
       void poll();
-    }, isBootstrapping ? 600 : 1200);
+    }, isBootstrapping ? 1000 : 2500);
 
     const handleVisibility = () => {
       if (!document.hidden) {
@@ -214,7 +203,7 @@ export function useCameraLivePolling({
         document.removeEventListener("visibilitychange", handleVisibility);
       }
     };
-  }, [activeTab, canManageCamera, isSessionActive, isStopping, liveCameraId, onRefreshAiEngine, runningSession?.managed, runningSession?.status, stats?.status]);
+  }, [activeTab, isSessionActive, isStopping, liveCameraId, onRefreshAiEngine, runningSession?.status, stats?.status]);
 
   // Refresh DB Incidents on SSE violation alerts or sandbox live violation confirmation
   useEffect(() => {

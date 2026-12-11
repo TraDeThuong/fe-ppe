@@ -22,6 +22,7 @@ import {
   deleteCameraVideo,
   doesDeletedVideoMatchUrl,
   listCameraVideos,
+  toCameraMediaUri,
   uploadCameraVideo,
 } from "./camera-video-upload";
 
@@ -30,7 +31,6 @@ type UploadState =
   | { kind: "uploading"; percent: number; fileName: string }
   | { kind: "verifying"; fileName: string }
   | { kind: "ready"; fileName: string }
-  | { kind: "not_public"; fileName: string }
   | { kind: "error"; message: string };
 
 interface CameraVideoUploadFieldProps {
@@ -119,8 +119,6 @@ export function CameraVideoUploadField({
       if (result.status === "ready") {
         onUploaded(result.url);
         setState({ kind: "ready", fileName: file.name });
-      } else {
-        setState({ kind: "not_public", fileName: file.name });
       }
       if (canListVideos && listOpen) {
         void fetchVideos();
@@ -227,24 +225,16 @@ export function CameraVideoUploadField({
       {state.kind === "verifying" && (
         <p className="text-[11px] text-muted-foreground" aria-live="polite">
           {isVietnamese
-            ? "Đang xác nhận và kiểm tra link video…"
-            : "Confirming and checking the video link…"}
+            ? "Đang xác nhận tệp video riêng tư…"
+            : "Confirming private video file…"}
         </p>
       )}
       {state.kind === "ready" && (
         <p className="flex items-center gap-1 text-[11px] text-success" aria-live="polite">
           <CheckCircle2 className="size-3.5 shrink-0" />
           {isVietnamese
-            ? `Đã tải ${state.fileName} và điền link vào ô URL. Lưu camera để AI bắt đầu chạy.`
-            : `Uploaded ${state.fileName} and filled the URL. Save the camera to start AI.`}
-        </p>
-      )}
-      {state.kind === "not_public" && (
-        <p className="flex items-start gap-1 text-[11px] text-warning" aria-live="polite">
-          <AlertTriangle className="mt-px size-3.5 shrink-0" />
-          {isVietnamese
-            ? `Đã tải ${state.fileName} lên nhưng link chưa mở công khai được nên AI không đọc được. Cần BE bật quyền đọc công khai cho thư mục camera-videos.`
-            : `Uploaded ${state.fileName}, but the link is not publicly readable, so AI cannot open it. The backend must allow public read for the camera-videos folder.`}
+            ? `Đã tải ${state.fileName} an toàn (chỉ phát qua presigned URL) và điền mã media:// vào URL.`
+            : `Uploaded ${state.fileName} privately and populated its media:// source URI.`}
         </p>
       )}
       {state.kind === "error" && (
@@ -320,28 +310,27 @@ export function CameraVideoUploadField({
                     </div>
 
                     <div className="flex shrink-0 items-center gap-1">
-                      {file.url && (
-                        <button
-                          type="button"
-                          disabled={disabled}
-                          onClick={() => {
-                            if (onSelectExistingUrl) {
-                              onSelectExistingUrl(file.url!);
-                            } else {
-                              onUploaded(file.url!);
-                            }
-                          }}
-                          className="rounded-md border border-primary/35 bg-primary/10 px-2 py-0.5 text-[10.5px] font-semibold text-primary hover:bg-primary/20 disabled:opacity-50"
-                        >
-                          {isSelected
-                            ? isVietnamese
-                              ? "Đang chọn"
-                              : "Selected"
-                            : isVietnamese
-                              ? "Dùng link"
-                              : "Use"}
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => {
+                          const mediaUri = toCameraMediaUri(file.id);
+                          if (onSelectExistingUrl) {
+                            onSelectExistingUrl(mediaUri);
+                          } else {
+                            onUploaded(mediaUri);
+                          }
+                        }}
+                        className="rounded-md border border-primary/35 bg-primary/10 px-2 py-0.5 text-[10.5px] font-semibold text-primary hover:bg-primary/20 disabled:opacity-50"
+                      >
+                        {isSelected
+                          ? isVietnamese
+                            ? "Đang chọn"
+                            : "Selected"
+                          : isVietnamese
+                            ? "Dùng video"
+                            : "Use"}
+                      </button>
 
                       {canDeleteVideos && (
                         <button
