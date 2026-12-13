@@ -4,8 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { FileCode2, FileSpreadsheet, FileText, Loader2, Send } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
-import { useLocale } from "@/providers/locale-provider";
 import { addCalendarDays, vietnamToday } from "@/lib/dashboard-data";
+import { formatTemplateDisplayName } from "@/lib/report-archive";
+import { useLocale } from "@/providers/locale-provider";
 import type { GenerateReportDto, ReportTemplateDto, SiteItem } from "@/types";
 
 export interface GenerateReportModalProps {
@@ -13,40 +14,15 @@ export interface GenerateReportModalProps {
   onOpenChange: (open: boolean) => void;
   templates: ReportTemplateDto[];
   sites: SiteItem[];
+  isAdmin?: boolean;
   selectedTemplate?: ReportTemplateDto | null;
+  defaultReportType?: string;
   defaultSiteId?: string;
   defaultStartDate?: string;
   defaultEndDate?: string;
   onSubmit: (dto: GenerateReportDto) => Promise<void>;
   loading?: boolean;
   validatePeriod?: (start: string, end: string) => boolean;
-}
-
-const SYSTEM_TEMPLATE_LABELS: Record<string, { vi: string; en: string }> = {
-  PPE_DAILY_SHIFT: {
-    vi: "Báo cáo An toàn PPE theo Ca / Ngày",
-    en: "Daily Shift PPE Safety Report",
-  },
-  HSE_WEEKLY_AUDIT: {
-    vi: "Kiểm toán An toàn HSE Hàng tuần",
-    en: "Weekly HSE Safety Audit",
-  },
-  COMPLIANCE_MONTHLY: {
-    vi: "Tổng kết Tuân thủ PPE Hàng tháng",
-    en: "Monthly PPE Compliance Summary",
-  },
-  VIOLATION_SUMMARY_REPORT: {
-    vi: "Báo cáo Tổng hợp Vi phạm PPE",
-    en: "PPE Violation Summary Report",
-  },
-};
-
-function formatTemplateDisplayName(tpl: ReportTemplateDto, isVietnamese: boolean): string {
-  const code = String(tpl.code || "").trim().toUpperCase();
-  if (code && SYSTEM_TEMPLATE_LABELS[code]) {
-    return isVietnamese ? SYSTEM_TEMPLATE_LABELS[code].vi : SYSTEM_TEMPLATE_LABELS[code].en;
-  }
-  return tpl.name;
 }
 
 function inferReportTypeFromCode(code?: string): string {
@@ -64,7 +40,9 @@ export function GenerateReportModal({
   onOpenChange,
   templates,
   sites,
+  isAdmin = false,
   selectedTemplate,
+  defaultReportType,
   defaultSiteId = "",
   defaultStartDate = "",
   defaultEndDate = "",
@@ -74,6 +52,7 @@ export function GenerateReportModal({
 }: GenerateReportModalProps) {
   const { t, locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
+  const maxDateToday = vietnamToday();
 
   const activeTemplates = useMemo(
     () => templates.filter((tpl) => !tpl.status || tpl.status.toUpperCase() === "ACTIVE"),
@@ -106,12 +85,15 @@ export function GenerateReportModal({
           : activeTemplates[0]) || null;
       if (targetTpl) {
         setTemplateId(targetTpl.id);
-        setReportType(inferReportTypeFromCode(targetTpl.code));
+        setReportType(defaultReportType || inferReportTypeFromCode(targetTpl.code));
       } else {
         setTemplateId("");
+        if (defaultReportType) setReportType(defaultReportType);
       }
       if (defaultSiteId) {
         setSiteId(defaultSiteId);
+      } else if (isAdmin) {
+        setSiteId("");
       } else if (sites[0]?.id) {
         setSiteId((prev) => prev || sites[0].id);
       }
@@ -122,7 +104,7 @@ export function GenerateReportModal({
         setEndDate(defaultEndDate);
       }
     }
-  }, [open, selectedTemplate, activeTemplates, defaultSiteId, sites, defaultStartDate, defaultEndDate]);
+  }, [open, selectedTemplate, defaultReportType, activeTemplates, isAdmin, defaultSiteId, sites, defaultStartDate, defaultEndDate]);
 
   const handleTemplateChange = (id: string) => {
     setTemplateId(id);
@@ -132,16 +114,18 @@ export function GenerateReportModal({
     }
   };
 
+  const canSubmitSite = isAdmin || Boolean(siteId || sites[0]?.id);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const resolvedSiteId = siteId || sites[0]?.id;
-    if (!templateId || !resolvedSiteId || !validPeriod) return;
+    const resolvedSiteId = siteId ? siteId : isAdmin ? null : sites[0]?.id;
+    if (!templateId || (!isAdmin && !resolvedSiteId) || !validPeriod) return;
 
     try {
       setSubmitError(null);
       await onSubmit({
         templateId,
-        siteId: resolvedSiteId,
+        siteId: resolvedSiteId ?? null,
         reportType,
         periodStart: startDate,
         periodEnd: endDate,
@@ -178,7 +162,7 @@ export function GenerateReportModal({
             form="generate-report-form"
             type="submit"
             variant="primary"
-            disabled={loading || !validPeriod || !templateId || (!siteId && sites.length === 0)}
+            disabled={loading || !validPeriod || !templateId || !canSubmitSite}
             className="gap-2 bg-primary hover:bg-primary/90 text-primary-foreground"
           >
             {loading ? (
@@ -220,7 +204,7 @@ export function GenerateReportModal({
                 Boolean(tpl.status) && tpl.status.toUpperCase() !== "ACTIVE";
               return (
                 <option key={tpl.id} value={tpl.id} disabled={isInactive}>
-                  {formatTemplateDisplayName(tpl, isVietnamese)} ({tpl.fileType}){isInactive ? ` — ${t("reports.templates.inactiveBadge")}` : ""}
+                  {formatTemplateDisplayName(tpl, locale)} ({tpl.fileType}){isInactive ? ` — ${t("reports.templates.inactiveBadge")}` : ""}
                 </option>
               );
             })}
@@ -283,11 +267,15 @@ export function GenerateReportModal({
           </label>
           <select
             id="generate-report-site"
+            name="siteId"
             value={siteId}
             onChange={(e) => setSiteId(e.target.value)}
-            required
+            required={!isAdmin}
             className="w-full rounded-xl border border-border/50 bg-background/70 px-3.5 py-2.5 text-sm text-foreground shadow-nm-inset focus:outline-none focus:ring-2 focus:ring-primary/30"
           >
+            {isAdmin && (
+              <option value="">{t("reports.toolbar.allSites")}</option>
+            )}
             {sites.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
@@ -307,8 +295,10 @@ export function GenerateReportModal({
             </label>
             <input
               id="generate-report-start"
+              name="periodStart"
               type="date"
               value={startDate}
+              max={endDate || maxDateToday}
               onChange={(e) => setStartDate(e.target.value)}
               className="w-full rounded-xl border border-border/50 bg-background/70 px-3 py-2 text-sm text-foreground shadow-nm-inset focus:outline-none focus:ring-2 focus:ring-primary/30"
               required
@@ -324,8 +314,11 @@ export function GenerateReportModal({
             </label>
             <input
               id="generate-report-end"
+              name="periodEnd"
               type="date"
               value={endDate}
+              min={startDate || undefined}
+              max={maxDateToday}
               onChange={(e) => setEndDate(e.target.value)}
               className="w-full rounded-xl border border-border/50 bg-background/70 px-3 py-2 text-sm text-foreground shadow-nm-inset focus:outline-none focus:ring-2 focus:ring-primary/30"
               required

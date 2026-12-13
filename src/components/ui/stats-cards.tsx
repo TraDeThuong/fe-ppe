@@ -436,56 +436,54 @@ export function SoftExtrudedStatsCard({
     enabled: safeProgress !== undefined && !loading && animate,
   });
 
-  return (
-    <div
-      onClick={onClick}
-      className={cn(
-        "group relative overflow-hidden rounded-[18px] sm:rounded-[24px] border border-white/60 bg-background p-3 sm:p-5",
-        animate && "animate-stat-enter",
-        "shadow-[5px_5px_12px_var(--shadow-dark),-5px_-5px_12px_var(--shadow-light)] sm:shadow-[6px_6px_14px_var(--shadow-dark),-6px_-6px_14px_var(--shadow-light)]",
-        "transition-all duration-300 hover:-translate-y-0.5 sm:hover:-translate-y-1 hover:shadow-[8px_12px_20px_var(--shadow-dark),-8px_-8px_20px_var(--shadow-light)]",
-        "dark:border-white/10",
-        onClick && "cursor-pointer",
-        className,
-      )}
-    >
-      {/* Specular top highlight */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-4 sm:inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-white/80 to-transparent dark:via-white/20"
-      />
-      {/* Ambient glow */}
-      {showGlow && (
+  const sharedClassName = cn(
+    "group relative overflow-hidden rounded-[18px] sm:rounded-[24px] border border-border/50 bg-background p-3 sm:p-5 text-left",
+    animate && "animate-stat-enter",
+    "shadow-[5px_5px_12px_var(--shadow-dark),-5px_-5px_12px_var(--shadow-light)] sm:shadow-[6px_6px_14px_var(--shadow-dark),-6px_-6px_14px_var(--shadow-light)]",
+    "transition-all duration-300 hover:-translate-y-0.5 sm:hover:-translate-y-1 hover:shadow-[8px_12px_20px_var(--shadow-dark),-8px_-8px_20px_var(--shadow-light)]",
+    onClick && "block w-full cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
+    className,
+  );
+
+  const innerContent = (
+    <>
+        {/* Specular top highlight */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-6 -top-6 h-20 w-20 sm:h-24 sm:w-24 rounded-full blur-2xl transition-colors opacity-60"
-          style={{ backgroundColor: accent }}
+          className="pointer-events-none absolute inset-x-4 sm:inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-white/80 to-transparent dark:via-white/20"
         />
-      )}
+        {/* Ambient glow */}
+        {showGlow && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-6 -top-6 h-20 w-20 sm:h-24 sm:w-24 rounded-full blur-2xl transition-colors opacity-60"
+            style={{ backgroundColor: accent }}
+          />
+        )}
 
-      <div className="relative flex items-center justify-between gap-1.5">
-        <div className="min-w-0">
-          <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-muted-foreground truncate block">
-            {title}
-          </span>
-          {loading ? (
-            <Skeleton className="my-1 h-7 sm:h-8 w-16 sm:w-24 rounded-lg" />
-          ) : (
-            <p className="mt-0.5 sm:mt-1 text-xl sm:text-3xl font-extrabold tracking-tight text-foreground font-mono tabular-nums">
-              {animate ? <AnimatedMetricValue value={value} /> : value}
-            </p>
+        <div className="relative flex items-center justify-between gap-1.5">
+          <div className="min-w-0">
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-muted-foreground truncate block">
+              {title}
+            </span>
+            {loading ? (
+              <Skeleton className="my-1 h-7 sm:h-8 w-16 sm:w-24 rounded-lg" />
+            ) : (
+              <p className="mt-0.5 sm:mt-1 text-xl sm:text-3xl font-extrabold tracking-tight text-foreground font-mono tabular-nums">
+                {animate ? <AnimatedMetricValue value={value} /> : value}
+              </p>
+            )}
+          </div>
+
+          {Icon && (
+            <div
+              className="flex h-8 w-8 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-xl sm:rounded-2xl border border-border/50 bg-background shadow-[2px_2px_5px_var(--shadow-dark),-2px_-2px_5px_var(--shadow-light)] sm:shadow-[4px_4px_8px_var(--shadow-dark),-4px_-4px_8px_var(--shadow-light)] transition-transform duration-300 group-hover:scale-105"
+              style={{ color: accent }}
+            >
+              <Icon className="h-4 w-4 sm:h-5 sm:w-5" strokeWidth={2} />
+            </div>
           )}
         </div>
-
-        {Icon && (
-          <div
-            className="flex h-8 w-8 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-xl sm:rounded-2xl border border-white/50 bg-background shadow-[2px_2px_5px_var(--shadow-dark),-2px_-2px_5px_var(--shadow-light)] sm:shadow-[4px_4px_8px_var(--shadow-dark),-4px_-4px_8px_var(--shadow-light)] transition-transform duration-300 group-hover:scale-105 dark:border-white/10"
-            style={{ color: accent }}
-          >
-            <Icon className="h-4 w-4 sm:h-5 sm:w-5" strokeWidth={2} />
-          </div>
-        )}
-      </div>
 
       {/* Inset Tray bottom */}
       {safeProgress !== undefined ? (
@@ -537,7 +535,15 @@ export function SoftExtrudedStatsCard({
           )}
         </div>
       ) : null}
-    </div>
+    </>
+  );
+
+  return onClick ? (
+    <button type="button" onClick={onClick} className={sharedClassName}>
+      {innerContent}
+    </button>
+  ) : (
+    <div className={sharedClassName}>{innerContent}</div>
   );
 }
 

@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  buildSiteComparisonFromSummaries,
   canAccessGeneratedReport,
   computePersonnelPerformanceStats,
   computeResolutionFunnel,
@@ -648,5 +649,61 @@ describe("report-analytics-data", () => {
     // Admin: 1 admin in directory with 0 interventions
     assert.equal(result.admin.staffCount, 1);
     assert.equal(result.admin.items[0].totalActions, 0);
+  });
+
+  it("enforces fail-closed access on global (null siteId) reports and avoids double-counting in site summary breakdown", () => {
+    const globalReport: ReportGenerationDto = {
+      id: "r-global",
+      templateId: "t1",
+      siteId: null,
+      reportType: "DAILY",
+      periodStart: "2026-11-01",
+      periodEnd: "2026-11-07",
+      generatedBy: "admin-1",
+      status: "COMPLETED",
+      generatedAt: "2026-11-07T08:00:00Z",
+      createdAt: "2026-11-07T08:00:00Z",
+    };
+
+    assert.equal(canAccessGeneratedReport(globalReport, "admin-1", true), true);
+    assert.equal(
+      canAccessGeneratedReport(globalReport, "mgr-1", false, {
+        canReadReports: true,
+        siteIds: ["site-1"],
+      }),
+      false,
+    );
+    assert.equal(
+      canAccessGeneratedReport(
+        { ...globalReport, siteId: "site-1" },
+        "mgr-empty",
+        false,
+        { canReadReports: true, siteIds: [] },
+      ),
+      false,
+    );
+
+    const compared = buildSiteComparisonFromSummaries(
+      [
+        {
+          siteId: "site-1",
+          summary: {
+            totalIncidents: 10,
+            openIncidents: 2,
+            trueViolations: 6, // BE includes resolvedIncidents=4 inside trueViolations=6
+            resolvedIncidents: 4,
+            falseAlarms: 2,
+            falseAlarmRate: 25,
+            complianceRate: 40,
+            meanTimeToResolveHours: 0.5,
+          },
+        },
+      ],
+      [{ id: "site-1", name: "Công trường A", code: "CT-A" } as SiteItem],
+    );
+    assert.equal(compared.length, 1);
+    assert.equal(compared[0].confirmedActive, 2); // 6 - 4 = 2, NOT 6!
+    assert.equal(compared[0].resolvedCount, 4);
+    assert.equal(compared[0].resolutionRate, 67);
   });
 });

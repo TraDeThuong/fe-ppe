@@ -94,7 +94,7 @@ export function ReportTrendChart({
     [trends]
   );
 
-  const totalViolations = filteredTrends.reduce(
+  const totalConfirmed = filteredTrends.reduce(
     (sum, item) => sum + item.trueViolations,
     0
   );
@@ -104,30 +104,30 @@ export function ReportTrendChart({
     0
   );
 
-  const resolutionRate =
-    totalViolations > 0
-      ? Math.min(100, Math.round((totalResolved / totalViolations) * 100))
-      : 0;
+  const totalTrueViolations = totalConfirmed + totalResolved;
+  const hasTrueViolations = totalTrueViolations > 0;
+  const resolutionRate = hasTrueViolations
+    ? Math.min(100, Math.round((totalResolved / totalTrueViolations) * 100))
+    : 0;
   const animatedResolutionRate = useAnimatedProgress(resolutionRate, {
-    enabled: !loading,
+    enabled: !loading && hasTrueViolations,
   });
 
-  const maxVal = Math.max(
+  const rawMax = Math.max(
     ...filteredTrends.map((item) =>
-      Math.max(
-        item.totalIncidents,
-        item.trueViolations,
-        item.resolvedCount
-      )
+      Math.max(item.trueViolations, item.resolvedCount)
     ),
-    5
+    1
   );
+  const yTickCount = Math.min(4, Math.max(1, rawMax));
+  const yStep = Math.max(1, Math.ceil(rawMax / yTickCount));
+  const maxVal = yStep * yTickCount;
 
-  const chartWidth = Math.max(680, filteredTrends.length * 36);
-  const chartHeight = 260;
-  const paddingX = 48;
-  const paddingTop = 30;
-  const paddingBottom = 35;
+  const chartWidth = 680;
+  const chartHeight = 250;
+  const paddingX = 44;
+  const paddingTop = 24;
+  const paddingBottom = 34;
 
   const plotWidth = chartWidth - paddingX * 2;
   const plotHeight = chartHeight - paddingTop - paddingBottom;
@@ -172,8 +172,9 @@ export function ReportTrendChart({
 
   const labelInterval = getLabelInterval(filteredTrends.length);
 
-  const yAxisLabels = Array.from({ length: 5 }, (_, index) =>
-    Math.round((maxVal * (4 - index)) / 4)
+  const yAxisLabels = Array.from(
+    { length: yTickCount + 1 },
+    (_, index) => (yTickCount - index) * yStep
   );
 
   const activeData =
@@ -264,11 +265,11 @@ export function ReportTrendChart({
       "
     >
       {/* INNER MACHINED BEZEL SHELL */}
-      <div className="relative flex flex-1 flex-col justify-between gap-4 overflow-hidden rounded-[20px] sm:rounded-[25px] border border-[var(--shadow-dark)]/15 bg-background/95 p-4 sm:p-5">
+      <div className="relative flex flex-1 flex-col justify-between gap-4 overflow-hidden rounded-[20px] sm:rounded-[25px] border border-border/50 bg-background/95 p-4 sm:p-5">
         {/* 1. Tactical Micro-Grid Background */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-[0.035] dark:opacity-[0.055] [background-image:radial-gradient(hsl(var(--primary))_1px,transparent_1px)] [background-size:16px_16px] [mask-image:radial-gradient(ellipse_at_top_right,black_30%,transparent_80%)]"
+          className="pointer-events-none absolute inset-0 opacity-[0.035] dark:opacity-[0.055] [background-image:radial-gradient(var(--primary)_1px,transparent_1px)] [background-size:16px_16px] [mask-image:radial-gradient(ellipse_at_top_right,black_30%,transparent_80%)]"
         />
 
         {/* 2. Top Specular Laser Rim (Primary -> Accent) */}
@@ -291,7 +292,7 @@ export function ReportTrendChart({
         <div className="relative flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between shrink-0 border-b border-[var(--shadow-dark)]/20 pb-3.5">
           <div className="flex items-center gap-3.5">
             {/* Dual-tier Neumorphic Icon Pod */}
-            <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/80 bg-background shadow-[5px_5px_10px_var(--shadow-dark),-5px_-5px_10px_var(--shadow-light)] dark:border-white/10">
+            <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-border/50 bg-background shadow-[5px_5px_10px_var(--shadow-dark),-5px_-5px_10px_var(--shadow-light)]">
               <div className="flex h-8.5 w-8.5 items-center justify-center rounded-xl bg-gradient-to-br from-primary/20 via-primary/5 to-accent/20 text-primary shadow-[inset_1.5px_1.5px_3px_var(--shadow-dark),inset_-1.5px_-1.5px_3px_var(--shadow-light)]">
                 <LineChart size={18} strokeWidth={2.3} />
               </div>
@@ -303,14 +304,9 @@ export function ReportTrendChart({
             </div>
 
             <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-sm sm:text-base font-black tracking-tight text-foreground">
-                  {t("reports.charts.trendsTitle")}
-                </h3>
-                <span className="hidden md:inline-flex items-center gap-1 rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-[9px] font-black uppercase tracking-widest text-primary">
-                  TELEMETRY
-                </span>
-              </div>
+              <h3 className="text-sm sm:text-base font-black tracking-tight text-foreground">
+                {t("reports.charts.trendsTitle")}
+              </h3>
               <p className="mt-0.5 text-[11px] font-medium text-muted-foreground">
                 {t("reports.charts.trendsDesc")}
               </p>
@@ -319,7 +315,7 @@ export function ReportTrendChart({
 
           <div className="flex flex-wrap items-center gap-2">
             {onGroupByChange && (
-              <div className="flex items-center gap-1 rounded-full border border-white/50 bg-background/80 p-1 shadow-[inset_2.5px_2.5px_5px_var(--shadow-dark),inset_-2.5px_-2.5px_5px_var(--shadow-light)] dark:border-white/5">
+              <div className="flex items-center gap-1 rounded-full border border-border/40 bg-background/80 p-1 shadow-[inset_2.5px_2.5px_5px_var(--shadow-dark),inset_-2.5px_-2.5px_5px_var(--shadow-light)]">
                 {groupOptions.map((opt) => (
                   <button
                     key={opt.value}
@@ -329,7 +325,7 @@ export function ReportTrendChart({
                       setActivePoint(null);
                     }}
                     className={`rounded-full px-3 py-1 text-[10px] font-black uppercase tracking-wider transition-all duration-200 cursor-pointer ${groupBy === opt.value
-                      ? "bg-gradient-to-r from-primary to-accent text-primary-foreground shadow-[0_2px_8px_hsl(var(--primary)/0.35)]"
+                      ? "bg-gradient-to-r from-primary to-accent text-primary-foreground shadow-[0_2px_8px_color-mix(in_srgb,var(--primary)_35%,transparent)]"
                       : "text-muted-foreground hover:text-foreground"
                       }`}
                   >
@@ -340,7 +336,7 @@ export function ReportTrendChart({
             )}
 
             {dateRangeLabel && (
-              <div className="inline-flex w-fit items-center gap-1.5 rounded-full border border-white/70 bg-background px-3 py-1.5 text-[10px] font-bold text-foreground shadow-[3px_3px_6px_var(--shadow-dark),-3px_-3px_6px_var(--shadow-light)] dark:border-white/10">
+              <div className="inline-flex w-fit items-center gap-1.5 rounded-full border border-border/50 bg-background px-3 py-1.5 text-[10px] font-bold text-foreground shadow-[3px_3px_6px_var(--shadow-dark),-3px_-3px_6px_var(--shadow-light)]">
                 <CalendarDays className="h-3.5 w-3.5 text-primary" />
                 <span className="font-mono tabular-nums">{dateRangeLabel}</span>
               </div>
@@ -350,12 +346,12 @@ export function ReportTrendChart({
 
         {/* ================= KPI TELEMETRY CAPSULES ================= */}
         <div className="relative grid grid-cols-2 gap-3 lg:grid-cols-3 shrink-0">
-          {/* 1. Violations */}
-          <div className="relative overflow-hidden rounded-2xl border border-white/50 bg-background/80 p-3.5 shadow-[inset_3px_3px_6px_var(--shadow-dark),inset_-3px_-3px_6px_var(--shadow-light)] dark:border-white/5">
+          {/* 1. Active confirmed violations */}
+          <div className="relative overflow-hidden rounded-2xl border border-border/40 bg-background/80 p-3.5 shadow-[inset_3px_3px_6px_var(--shadow-dark),inset_-3px_-3px_6px_var(--shadow-light)]">
             <div className="absolute bottom-3 left-0 top-3 w-1 rounded-r-full bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.45)]" />
             <div className="flex items-center justify-between pl-1.5">
               <span className="text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground">
-                {isVietnamese ? "Tổng vi phạm" : "Total violations"}
+                {isVietnamese ? "Đang chờ xử lý" : "Active confirmed"}
               </span>
               <div className="flex h-7 w-7 items-center justify-center rounded-xl bg-background text-rose-500 shadow-[2px_2px_5px_var(--shadow-dark),-2px_-2px_5px_var(--shadow-light)]">
                 <AlertTriangle size={14} strokeWidth={2.3} />
@@ -363,7 +359,7 @@ export function ReportTrendChart({
             </div>
             <div className="mt-2 flex items-baseline gap-1.5 pl-1.5">
               <span className="font-mono text-2xl font-black tabular-nums text-rose-500">
-                <AnimatedNumber value={totalViolations} />
+                <AnimatedNumber value={totalConfirmed} />
               </span>
               <span className="text-[10px] font-bold text-muted-foreground">
                 {isVietnamese ? "vi phạm" : "incidents"}
@@ -372,11 +368,11 @@ export function ReportTrendChart({
           </div>
 
           {/* 2. Resolved */}
-          <div className="relative overflow-hidden rounded-2xl border border-white/50 bg-background/80 p-3.5 shadow-[inset_3px_3px_6px_var(--shadow-dark),inset_-3px_-3px_6px_var(--shadow-light)] dark:border-white/5">
+          <div className="relative overflow-hidden rounded-2xl border border-border/40 bg-background/80 p-3.5 shadow-[inset_3px_3px_6px_var(--shadow-dark),inset_-3px_-3px_6px_var(--shadow-light)]">
             <div className="absolute bottom-3 left-0 top-3 w-1 rounded-r-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.45)]" />
             <div className="flex items-center justify-between pl-1.5">
               <span className="text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground">
-                {isVietnamese ? "Đã giải quyết" : "Resolved"}
+                {isVietnamese ? "Đã khắc phục" : "Resolved"}
               </span>
               <div className="flex h-7 w-7 items-center justify-center rounded-xl bg-background text-emerald-500 shadow-[2px_2px_5px_var(--shadow-dark),-2px_-2px_5px_var(--shadow-light)]">
                 <CheckCircle2 size={14} strokeWidth={2.3} />
@@ -393,11 +389,11 @@ export function ReportTrendChart({
           </div>
 
           {/* 3. Resolution rate */}
-          <div className="relative col-span-2 overflow-hidden rounded-2xl border border-white/50 bg-background/80 p-3.5 shadow-[inset_3px_3px_6px_var(--shadow-dark),inset_-3px_-3px_6px_var(--shadow-light)] lg:col-span-1 dark:border-white/5">
-            <div className="absolute bottom-3 left-0 top-3 w-1 rounded-r-full bg-gradient-to-b from-primary to-accent shadow-[0_0_8px_hsl(var(--primary)/0.45)]" />
+          <div className="relative col-span-2 overflow-hidden rounded-2xl border border-border/40 bg-background/80 p-3.5 shadow-[inset_3px_3px_6px_var(--shadow-dark),inset_-3px_-3px_6px_var(--shadow-light)] lg:col-span-1">
+            <div className="absolute bottom-3 left-0 top-3 w-1 rounded-r-full bg-gradient-to-b from-primary to-accent shadow-[0_0_8px_color-mix(in_srgb,var(--primary)_45%,transparent)]" />
             <div className="flex items-center justify-between pl-1.5">
               <span className="text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground">
-                {isVietnamese ? "Tỷ lệ xử lý" : "Resolution rate"}
+                {isVietnamese ? "Tỷ lệ khắc phục" : "Resolution rate"}
               </span>
               <div className="flex h-7 w-7 items-center justify-center rounded-xl bg-background text-primary shadow-[2px_2px_5px_var(--shadow-dark),-2px_-2px_5px_var(--shadow-light)]">
                 <TrendingUp size={14} strokeWidth={2.3} />
@@ -405,7 +401,7 @@ export function ReportTrendChart({
             </div>
             <div className="mt-2 flex items-center justify-between gap-3 pl-1.5">
               <span className="font-mono text-2xl font-black tabular-nums text-primary">
-                {nullableResolutionRate && totalViolations === 0 ? (
+                {!hasTrueViolations || (nullableResolutionRate && totalTrueViolations === 0) ? (
                   "—"
                 ) : (
                   <>
@@ -415,7 +411,7 @@ export function ReportTrendChart({
               </span>
               <div className="h-2 flex-1 overflow-hidden rounded-full bg-background p-0.5 shadow-[inset_1.5px_1.5px_3px_var(--shadow-dark),inset_-1.5px_-1.5px_3px_var(--shadow-light)]">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-primary to-accent shadow-[0_0_8px_hsl(var(--primary)/0.45)] transition-all duration-700 animate-live-shimmer"
+                  className="h-full rounded-full bg-gradient-to-r from-primary to-accent shadow-[0_0_8px_color-mix(in_srgb,var(--primary)_45%,transparent)] transition-all duration-700 animate-live-shimmer"
                   style={{ width: `${animatedResolutionRate}%` }}
                 />
               </div>
@@ -498,15 +494,12 @@ export function ReportTrendChart({
               </div>
             </div>
           ) : (
-            <div className="relative flex-1 w-full overflow-x-auto flex items-center">
+            <div className="relative flex-1 w-full flex items-center">
               <svg
                 ref={svgRef}
                 viewBox={`0 0 ${chartWidth} ${chartHeight}`}
+                preserveAspectRatio="xMidYMid meet"
                 className="block h-[245px] w-full"
-                style={{
-                  minWidth: filteredTrends.length > 20 ? `${Math.min(chartWidth, 1400)}px` : "0",
-                }}
-                preserveAspectRatio="none"
                 onMouseMove={handleSvgMouseMove}
                 onMouseLeave={handleSvgMouseLeave}
               >
@@ -546,9 +539,9 @@ export function ReportTrendChart({
                         x2={chartWidth - paddingX}
                         y2={y}
                         stroke="currentColor"
-                        strokeWidth={index === 4 ? "1.2" : "1"}
-                        strokeDasharray={index === 4 ? "0" : "3 6"}
-                        className={index === 4 ? "text-border/80" : "text-border/45"}
+                        strokeWidth={value === 0 ? "1.2" : "1"}
+                        strokeDasharray={value === 0 ? "0" : "3 6"}
+                        className={value === 0 ? "text-border/80" : "text-border/45"}
                       />
                       <text
                         x={paddingX - 10}
@@ -657,7 +650,7 @@ export function ReportTrendChart({
                             y1={paddingTop}
                             x2={x}
                             y2={paddingTop + plotHeight}
-                            stroke="hsl(var(--primary))"
+                            stroke="var(--primary)"
                             strokeDasharray="3 4"
                             strokeWidth="1.5"
                             strokeOpacity="0.65"
@@ -686,7 +679,7 @@ export function ReportTrendChart({
                         cy={violationPoints[index].y}
                         r={isActive ? 6.5 : 3.8}
                         fill="#f43f5e"
-                        stroke="hsl(var(--background))"
+                        stroke="var(--background)"
                         strokeWidth="2.2"
                       />
 
@@ -695,7 +688,7 @@ export function ReportTrendChart({
                         cy={resolvedPoints[index].y}
                         r={isActive ? 6.5 : 3.8}
                         fill="#10b981"
-                        stroke="hsl(var(--background))"
+                        stroke="var(--background)"
                         strokeWidth="2.2"
                       />
                     </g>
@@ -756,7 +749,7 @@ export function ReportTrendChart({
                 <div className="flex items-center justify-between gap-6">
                   <span className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
                     <span className="h-2 w-2 rounded-full bg-rose-500 shadow-[0_0_6px_rgba(244,63,94,0.6)]" />
-                    {isVietnamese ? "Vi phạm" : "Violations"}
+                    {isVietnamese ? "Đang xử lý" : "Confirmed"}
                   </span>
                   <strong className="font-mono text-xs font-black tabular-nums text-rose-500">
                     {activeData.trueViolations}

@@ -5,6 +5,7 @@ import { collectCatalog } from "@/lib/table-utils";
 import { aiMetricsService } from "./ai-metrics.service";
 import type {
   AggregateDailyPayload,
+  AggregatedReportDataDto,
   AiPerformanceStatDto,
   CameraStatDto,
   CreateReportTemplateDto,
@@ -15,15 +16,36 @@ import type {
   RecordAiPerformancePayload,
   ReportDownloadResult,
   ReportGenerationDto,
+  ReportHistoryCountsDto,
+  ReportHistoryCountsQueryDto,
   ReportHistoryQueryDto,
   ReportTemplateDto,
   ReportTemplateListResponse,
   ReportTemplateQueryDto,
   ReportingFilterParams,
+  SiteSummaryItemDto,
   StatisticsSummaryDto,
   TrendItemDto,
+  UpdateReportTemplateDto,
   ViolationTypeStatDto,
+  ZoneStatDto,
 } from "@/types";
+
+const MAX_CACHED_REPORT_BLOBS = 12;
+const reportContentBlobCache = new Map<string, Blob>();
+
+function cacheReportBlob(id: string, blob: Blob): void {
+  if (reportContentBlobCache.has(id)) {
+    reportContentBlobCache.delete(id);
+  }
+  reportContentBlobCache.set(id, blob);
+  if (reportContentBlobCache.size > MAX_CACHED_REPORT_BLOBS) {
+    const oldestKey = reportContentBlobCache.keys().next().value;
+    if (oldestKey) {
+      reportContentBlobCache.delete(oldestKey);
+    }
+  }
+}
 
 const EMPTY_SUMMARY: StatisticsSummaryDto = {
   totalIncidents: 0,
@@ -232,6 +254,46 @@ export const reportingService = {
   },
 
   /**
+   * GET /api/v1/statistics/by-site
+   */
+  async getSiteBreakdown(
+    params?: Omit<ReportingFilterParams, "siteId">,
+    options?: { signal?: AbortSignal; suppressToast?: boolean; strict?: boolean },
+  ): Promise<SiteSummaryItemDto[]> {
+    try {
+      const res = await apiClient.get<unknown>("/statistics/by-site", {
+        params,
+        signal: options?.signal,
+        ...(options?.suppressToast ? { suppressToast: true } : {}),
+      } as Record<string, unknown>);
+      return unwrapArray<SiteSummaryItemDto>(res);
+    } catch (error) {
+      if (options?.strict) throw error;
+      return [];
+    }
+  },
+
+  /**
+   * GET /api/v1/statistics/by-zone
+   */
+  async getZoneBreakdown(
+    params?: ReportingFilterParams & { limit?: number },
+    options?: { signal?: AbortSignal; suppressToast?: boolean; strict?: boolean },
+  ): Promise<ZoneStatDto[]> {
+    try {
+      const res = await apiClient.get<unknown>("/statistics/by-zone", {
+        params,
+        signal: options?.signal,
+        ...(options?.suppressToast ? { suppressToast: true } : {}),
+      } as Record<string, unknown>);
+      return unwrapArray<ZoneStatDto>(res);
+    } catch (error) {
+      if (options?.strict) throw error;
+      return [];
+    }
+  },
+
+  /**
    * GET /api/v1/statistics/ai-performance
    * Lấy thống kê hiệu năng suy luận thực tế (FPS & Latency) của AI theo ngày/camera.
    */
@@ -309,12 +371,30 @@ export const reportingService = {
   },
 
   /**
+   * PATCH /api/v1/reports/templates/:id
+   */
+  async updateTemplate(
+    id: string,
+    dto: UpdateReportTemplateDto,
+  ): Promise<ReportTemplateDto> {
+    const res = await apiClient.patch<unknown>(
+      `/reports/templates/${id}`,
+      dto,
+    );
+    return unwrapData<ReportTemplateDto>(res);
+  },
+
+  /**
    * POST /api/v1/reports/generate
    */
   async generateReport(dto: GenerateReportDto): Promise<ReportGenerationDto> {
+    const payload = {
+      ...dto,
+      siteId: dto.siteId ?? null,
+    };
     const res = await apiClient.post<unknown>(
       "/reports/generate",
-      dto,
+      payload,
       { timeout: LONG_REQUEST_TIMEOUT_MS }
     );
     return unwrapData<ReportGenerationDto>(res);
@@ -332,6 +412,34 @@ export const reportingService = {
         { params, signal: options?.signal }
       );
       return unwrapPaginated<ReportGenerationDto>(res);
+  },
+
+  /**
+   * GET /api/v1/reports/history/counts
+   */
+  async getHistoryCounts(
+    params?: ReportHistoryCountsQueryDto,
+    options?: { signal?: AbortSignal },
+  ): Promise<ReportHistoryCountsDto> {
+    const res = await apiClient.get<unknown>("/reports/history/counts", {
+      params,
+      signal: options?.signal,
+    });
+    return unwrapData<ReportHistoryCountsDto>(res);
+  },
+
+  /**
+   * GET /api/v1/reports/:id/snapshot
+   */
+  async getReportSnapshot(
+    id: string,
+    options?: { signal?: AbortSignal; suppressToast?: boolean },
+  ): Promise<AggregatedReportDataDto> {
+    const res = await apiClient.get<unknown>(`/reports/${id}/snapshot`, {
+      signal: options?.signal,
+      ...(options?.suppressToast ? { suppressToast: true } : {}),
+    } as Record<string, unknown>);
+    return unwrapData<AggregatedReportDataDto>(res);
   },
 
   /**
@@ -358,12 +466,26 @@ export const reportingService = {
    * GET /api/v1/reports/:id/content (Binary Stream)
    * Tải về nội dung file báo cáo (PDF, Excel,...) dưới dạng Blob có kèm Authorization Bearer token.
    */
-  async getReportContentBlob(id: string): Promise<Blob> {
+  async getReportContentBlob(
+    id: string,
+    options?: { signal?: AbortSignal; forceRefresh?: boolean },
+  ): Promise<Blob> {
+    if (!options?.forceRefresh) {
+      const cached = reportContentBlobCache.get(id);
+      if (cached) {
+        return cached;
+      }
+    }
     const res = await apiClient.get<Blob>(`/reports/${id}/content`, {
       responseType: "blob",
       timeout: LONG_REQUEST_TIMEOUT_MS,
+      signal: options?.signal,
     });
-    return unwrapData<Blob>(res);
+    const blob = unwrapData<Blob>(res);
+    if (blob instanceof Blob && blob.size > 0) {
+      cacheReportBlob(id, blob);
+    }
+    return blob;
   },
 
   /**
@@ -379,7 +501,11 @@ export const reportingService = {
 
     // Xác định tên tệp và phần mở rộng chuẩn
     let filename = report.fileName?.trim();
-    const rawFileType = (report.template?.fileType || "").toUpperCase();
+    const rawFileType = (
+      ("fileType" in report ? report.fileType : undefined) ||
+      report.template?.fileType ||
+      ""
+    ).toUpperCase();
     const ext =
       rawFileType === "EXCEL"
         ? "xlsx"

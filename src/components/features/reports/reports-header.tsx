@@ -18,26 +18,28 @@ export interface ReportsHeaderProps {
   activeTab: ReportsPageTab;
   onTabChange: (tab: ReportsPageTab) => void;
   totalIncidents?: number;
-  complianceRate?: number;
+  resolutionRate?: number | null;
   /** undefined khi chưa tải số liệu kho → ẩn badge thay vì hiện 0 */
   totalReports?: number;
   activeTemplates?: number;
   isRefreshing: boolean;
   canExportReports: boolean;
+  canCreateTemplates?: boolean;
   onRefreshAll: () => void;
   onGenerateReport: () => void;
-  onCreateTemplate: () => void;
+  onCreateTemplate?: () => void;
 }
 
 export function ReportsHeader({
   activeTab,
   onTabChange,
   totalIncidents,
-  complianceRate,
+  resolutionRate,
   totalReports,
   activeTemplates,
   isRefreshing,
   canExportReports,
+  canCreateTemplates = false,
   onRefreshAll,
   onGenerateReport,
   onCreateTemplate,
@@ -96,7 +98,7 @@ export function ReportsHeader({
                 )}
               </div>
               <span className="absolute -right-1 -top-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-background shadow-sm">
-                <span className="h-2 w-2 rounded-full bg-primary shadow-[0_0_8px_hsl(var(--primary))]" />
+                <span className="h-2 w-2 rounded-full bg-primary shadow-[0_0_8px_var(--primary)]" />
               </span>
             </div>
 
@@ -105,18 +107,17 @@ export function ReportsHeader({
                 <h1 className="text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
                   {t("reports.title")}
                 </h1>
-                <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-primary">
-                  Analytics & Reports
-                </span>
               </div>
 
               <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                {complianceRate !== undefined ? (
+                {resolutionRate !== undefined ? (
                   <span
                     className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1 font-mono text-xs font-semibold text-primary ${NM.recessed}`}
                   >
                     <BarChart3 className="size-3 text-primary" />
-                    {complianceRate.toFixed(1)}% {isVietnamese ? "tuân thủ" : "compliance"}
+                    {resolutionRate === null
+                      ? `— ${isVietnamese ? "khắc phục" : "resolved"}`
+                      : `${resolutionRate.toFixed(1)}% ${isVietnamese ? "khắc phục" : "resolved"}`}
                   </span>
                 ) : null}
 
@@ -149,11 +150,11 @@ export function ReportsHeader({
               subtitle={isVietnamese ? "Dữ liệu" : "Metrics"}
             />
 
-            {canExportReports && activeTab === "reports" && (
+            {canCreateTemplates && activeTab === "reports" && onCreateTemplate && (
               <button
                 type="button"
                 onClick={onCreateTemplate}
-                className={`inline-flex h-11 sm:h-14 shrink-0 items-center gap-2 rounded-2xl px-4 text-xs font-bold uppercase tracking-wider text-primary ${NM.tactileBtn}`}
+                className={`inline-flex h-11 sm:h-12 shrink-0 items-center gap-2 rounded-2xl px-4 text-xs font-bold uppercase tracking-wider text-primary ${NM.tactileBtn}`}
               >
                 <Plus className="size-4" />
                 <span>{isVietnamese ? "Tạo mẫu mới" : "New Template"}</span>
@@ -164,7 +165,7 @@ export function ReportsHeader({
               <button
                 type="button"
                 onClick={onGenerateReport}
-                className="inline-flex h-11 sm:h-14 shrink-0 cursor-pointer items-center gap-2 rounded-2xl bg-primary px-4 sm:px-5 text-xs font-extrabold uppercase tracking-wider text-primary-foreground shadow-[6px_6px_14px_rgba(0,0,0,0.16),-4px_-4px_10px_rgba(255,255,255,0.7),inset_1px_1px_1px_rgba(255,255,255,0.35)] dark:shadow-[6px_6px_14px_rgba(0,0,0,0.5)] transition-all hover:brightness-105 active:scale-[0.98]"
+                className="inline-flex h-11 sm:h-12 shrink-0 cursor-pointer items-center gap-2 rounded-2xl bg-primary px-4 sm:px-5 text-xs font-extrabold uppercase tracking-wider text-primary-foreground shadow-[6px_6px_14px_rgba(0,0,0,0.16),-4px_-4px_10px_rgba(255,255,255,0.7),inset_1px_1px_1px_rgba(255,255,255,0.35)] dark:shadow-[6px_6px_14px_rgba(0,0,0,0.5)] transition-all hover:brightness-105 active:scale-[0.98]"
               >
                 <FilePlus2 className="size-4" />
                 <span>{t("reports.toolbar.generateBtn")}</span>

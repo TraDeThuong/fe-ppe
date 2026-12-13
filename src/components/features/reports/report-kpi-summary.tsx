@@ -14,6 +14,8 @@ import { useLocale } from "@/providers/locale-provider";
 import {
   falseAlarmRate as computeFalseAlarmRate,
   outcomeCountsFromSummary,
+  resolutionRate as computeResolutionRate,
+  trueViolationCount,
 } from "@/lib/metrics/incident-metrics";
 import type { StatisticsSummaryDto } from "@/types";
 import {
@@ -52,18 +54,31 @@ export function ReportKpiSummary({
     }
   };
 
-  const totalViolations = summary?.totalIncidents ?? 0;
-  const complianceRate = summary
-    ? `${summary.complianceRate.toFixed(1)}%`
-    : "100.0%";
-  const mttr = summary
-    ? `${summary.meanTimeToResolveHours.toFixed(1)} ${isVietnamese ? "giờ" : "hrs"}`
-    : `0.0 ${isVietnamese ? "giờ" : "hrs"}`;
+  const counts = summary
+    ? outcomeCountsFromSummary(summary)
+    : { total: 0, pending: 0, confirmed: 0, resolved: 0, dismissed: 0 };
+  const totalIncidents = counts.total;
+  const trueViolationsCount = trueViolationCount(counts);
+  const resolvedRateValue = summary ? computeResolutionRate(counts) : null;
+  const resolutionRateLabel =
+    resolvedRateValue === null ? "—" : `${resolvedRateValue.toFixed(1)}%`;
+  const hasMttr = Boolean(summary && summary.resolvedIncidents > 0 && summary.meanTimeToResolveHours > 0);
+  const mttr = hasMttr
+    ? `${summary!.meanTimeToResolveHours.toFixed(1)} ${isVietnamese ? "giờ" : "hrs"}`
+    : "—";
   const pendingReviewCount = summary?.openIncidents ?? 0;
   // Công thức chung (lib/metrics): bác bỏ / (vi phạm thật + bác bỏ) — khớp Dashboard và Công trường.
-  const falseAlarmRate = summary
-    ? (computeFalseAlarmRate(outcomeCountsFromSummary(summary)) ?? 0)
-    : 0;
+  const falseAlarmRate = summary ? computeFalseAlarmRate(counts) : null;
+  const totalDescription = summary
+    ? isVietnamese
+      ? `${trueViolationsCount} vi phạm thực · ${counts.dismissed} cảnh báo sai`
+      : `${trueViolationsCount} real breaches · ${counts.dismissed} false alarms`
+    : t("reports.kpi.totalViolationsDesc");
+  const resolutionDescription = summary
+    ? isVietnamese
+      ? `${counts.resolved}/${trueViolationsCount} vi phạm thực đã xử lý`
+      : `${counts.resolved}/${trueViolationsCount} real breaches resolved`
+    : t("reports.kpi.complianceRateDesc");
 
   // Hiệu ứng chìm sâu (neumorphic sunken) khi card được chọn:
   // - Chìm xuống dưới (translate-y-1.5)
@@ -77,15 +92,15 @@ export function ReportKpiSummary({
     <div className="space-y-4">
       {/* Bento Grid 4 Stats Cards - 2x2 trên Mobile, 4 cột trên Desktop */}
       <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
-        {/* 1. Tổng số vi phạm */}
+        {/* 1. Tổng sự cố */}
         <StatsCard
           title={t("reports.kpi.totalViolations")}
-          value={loading ? "..." : totalViolations}
+          value={loading ? "..." : totalIncidents}
           icon={AlertTriangle}
           variant="soft-extruded"
           tone="primary"
           showGlow={false}
-          description={t("reports.kpi.totalViolationsDesc")}
+          description={totalDescription}
           onClick={() => handleToggle("totalViolations")}
           className={`transition-all duration-200 cursor-pointer ${
             activeStat === "totalViolations"
@@ -107,15 +122,15 @@ export function ReportKpiSummary({
           }
         />
 
-        {/* 2. Tỷ lệ tuân thủ */}
+        {/* 2. Tỷ lệ khắc phục */}
         <StatsCard
           title={t("reports.kpi.complianceRate")}
-          value={loading ? "..." : complianceRate}
+          value={loading ? "..." : resolutionRateLabel}
           icon={CheckCircle2}
           variant="soft-extruded"
           tone="primary"
           showGlow={false}
-          description={t("reports.kpi.complianceRateDesc")}
+          description={resolutionDescription}
           onClick={() => handleToggle("complianceRate")}
           className={`transition-all duration-200 cursor-pointer ${
             activeStat === "complianceRate"
@@ -174,9 +189,11 @@ export function ReportKpiSummary({
           tone={pendingReviewCount > 0 ? "warning" : "primary"}
           showGlow={false}
           description={
-            isVietnamese
-              ? `${falseAlarmRate.toFixed(1)}% tỷ lệ cảnh báo sai`
-              : `${falseAlarmRate.toFixed(1)}% false alarm rate`
+            falseAlarmRate === null
+              ? t("reports.kpi.pendingReviewDesc")
+              : isVietnamese
+                ? `${falseAlarmRate.toFixed(1)}% tỷ lệ cảnh báo sai`
+                : `${falseAlarmRate.toFixed(1)}% false alarm rate`
           }
           onClick={() => handleToggle("pendingReview")}
           className={`transition-all duration-200 cursor-pointer ${

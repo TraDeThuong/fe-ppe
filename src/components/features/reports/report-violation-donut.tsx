@@ -181,11 +181,11 @@ export function ReportViolationDonut({
       "
     >
       {/* INNER MACHINED BEZEL SHELL */}
-      <div className="relative flex flex-1 flex-col justify-between overflow-hidden rounded-[20px] sm:rounded-[25px] border border-[var(--shadow-dark)]/15 bg-background/95 p-4 sm:p-5">
+      <div className="relative flex flex-1 flex-col justify-between overflow-hidden rounded-[20px] sm:rounded-[25px] border border-border/50 bg-background/95 p-4 sm:p-5">
         {/* 1. Tactical Micro-Grid Background */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-[0.035] dark:opacity-[0.055] [background-image:radial-gradient(hsl(var(--primary))_1px,transparent_1px)] [background-size:16px_16px] [mask-image:radial-gradient(ellipse_at_top_right,black_30%,transparent_80%)]"
+          className="pointer-events-none absolute inset-0 opacity-[0.035] dark:opacity-[0.055] [background-image:radial-gradient(var(--primary)_1px,transparent_1px)] [background-size:16px_16px] [mask-image:radial-gradient(ellipse_at_top_right,black_30%,transparent_80%)]"
         />
 
         {/* 2. Top Specular Laser Rim (Primary -> Accent) */}
@@ -383,7 +383,7 @@ export function ReportViolationDonut({
                 style={{
                   backgroundColor: activeItem
                     ? activeItem.color.color
-                    : "hsl(var(--accent))",
+                    : "var(--accent)",
                 }}
               />
               <span className="text-[10px] font-extrabold text-foreground/85">

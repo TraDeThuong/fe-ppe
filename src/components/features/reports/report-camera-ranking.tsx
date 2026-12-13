@@ -138,14 +138,13 @@ export function ReportCameraRanking({
       ) : (
         <>
           {/* Synchronized Ranking Grid */}
-          <div className="relative grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-3.5">
+          <div className="relative grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-2.5">
             {rankings.map((item, idx) => {
+              const trueViolations = item.confirmedCount + item.resolvedCount;
               const resolvePct =
-                item.totalViolations > 0
-                  ? Math.round(
-                      (item.resolvedCount / item.totalViolations) * 100,
-                    )
-                  : 0;
+                trueViolations > 0
+                  ? Math.round((item.resolvedCount / trueViolations) * 100)
+                  : null;
 
               const camEntity = lookupEnabled ? getCamera(item.cameraId) : undefined;
 
@@ -245,11 +244,11 @@ export function ReportCameraRanking({
                         className="text-emerald-500"
                       />
                       <span className="text-[10px] font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
-                        <AnimatedNumber value={resolvePct} delay={idx * 45} />%
+                        {resolvePct === null ? "—" : <><AnimatedNumber value={resolvePct} delay={idx * 45} />%</>}
                       </span>
                       <span className="text-[9px] text-muted-foreground tabular-nums">
                         (<AnimatedNumber value={item.resolvedCount} delay={idx * 45} />/
-                        <AnimatedNumber value={item.totalViolations} delay={idx * 45} />)
+                        <AnimatedNumber value={trueViolations} delay={idx * 45} />)
                       </span>
                     </div>
                   </div>

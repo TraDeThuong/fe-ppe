@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
+  Activity,
   AlertOctagon,
   AlertTriangle,
   Building2,
@@ -10,6 +11,7 @@ import {
   CheckCircle2,
   Clock,
   Clock3,
+  Cpu,
   Download,
   ExternalLink,
   Eye,
@@ -30,20 +32,21 @@ import {
   XCircle,
 } from "lucide-react";
 import { NM } from "@/components/features/ai-test/nm-styles";
-import { useLocale } from "@/providers/locale-provider";
-import { reportingService } from "@/services/reporting.service";
+import { useReportSnapshot } from "@/hooks/reporting/use-report-history";
 import { useEntityLookup } from "@/hooks/use-entity-lookup";
+import { outcomeCountsFromSummary, resolutionRate, trueViolationCount } from "@/lib/metrics/incident-metrics";
 import {
   canAccessGeneratedReport,
   detectReportFormat,
 } from "@/lib/report-analytics-data";
+import {
+  formatReportTypeLabel,
+  formatTemplateDisplayName,
+} from "@/lib/report-archive";
 import { toast } from "@/lib/toast";
-import type {
-  CameraStatDto,
-  ReportGenerationDto,
-  StatisticsSummaryDto,
-  ViolationTypeStatDto,
-} from "@/types";
+import { useLocale } from "@/providers/locale-provider";
+import { reportingService } from "@/services/reporting.service";
+import type { ReportGenerationDto } from "@/types";
 
 export interface ReportInlineViewerProps {
   report: ReportGenerationDto | null;
@@ -119,17 +122,11 @@ export function ReportInlineViewer({
 }: ReportInlineViewerProps) {
   const { t, locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
-  const { getSiteName, getCamera } = useEntityLookup();
 
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [docLoading, setDocLoading] = useState(false);
+  const [docError, setDocError] = useState<string | null>(null);
   const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
   const [textContent, setTextContent] = useState<string | null>(null);
-  const [periodData, setPeriodData] = useState<{
-    summary: StatisticsSummaryDto;
-    distribution: ViolationTypeStatDto[];
-    rankings: CameraStatDto[];
-  } | null>(null);
   const [viewerMode, setViewerMode] = useState<ViewerMode>("visual");
   const [visualTab, setVisualTab] = useState<VisualSectionTab>("summary");
   const [downloading, setDownloading] = useState(false);
@@ -142,10 +139,37 @@ export function ReportInlineViewer({
         siteIds: userSiteIds,
       })
     : false;
+  const usesVisualSnapshot = format === "PDF" || format === "EXCEL";
+
+  const snapshotQuery = useReportSnapshot(report?.id, {
+    enabled: Boolean(report && isCompleted && canAccess && usesVisualSnapshot),
+  });
+
+  const periodData = useMemo(() => {
+    if (!snapshotQuery.data) return null;
+    return {
+      ...snapshotQuery.data,
+      distribution: (snapshotQuery.data.violationsBreakdown || []).filter(
+        (item) => item.violationType !== "TOTAL_AGGREGATED",
+      ),
+      rankings: snapshotQuery.data.cameraRankings || [],
+      zoneRankings: snapshotQuery.data.zoneRankings || [],
+      aiPerformance: snapshotQuery.data.aiPerformance || [],
+    };
+  }, [snapshotQuery.data]);
+
+  const needsEntityLookup = Boolean(
+    report &&
+      ((!report.siteName && report.siteId && !periodData?.siteName) ||
+        periodData?.rankings.some((r) => !r.cameraName) ||
+        (periodData?.aiPerformance?.length ?? 0) > 0),
+  );
+  const { getSiteName, getCamera } = useEntityLookup({ enabled: needsEntityLookup });
 
   const resolvedSiteName = useMemo(() => {
     if (!report) return "";
     return (
+      periodData?.siteName ||
       report.siteName ||
       (report.siteId
         ? getSiteName(report.siteId, report.siteId.slice(0, 8))
@@ -153,126 +177,76 @@ export function ReportInlineViewer({
           ? "Tất cả công trường"
           : "All Sites")
     );
-  }, [report, getSiteName, isVietnamese]);
+  }, [report, periodData?.siteName, getSiteName, isVietnamese]);
 
+  // Reset modes when switching reports
   useEffect(() => {
-    let active = true;
-    let objectUrl: string | null = null;
-
-    setError(null);
-    setTextContent(null);
-    setPeriodData(null);
     setViewerMode("visual");
     setVisualTab("summary");
+    setDocError(null);
+    setTextContent(null);
     setPdfBlobUrl((prev) => {
       if (prev) URL.revokeObjectURL(prev);
       return null;
     });
+  }, [report?.id]);
 
-    if (!report || !isCompleted || !canAccess) {
-      setLoading(false);
+  // Lazy-fetch binary content ONLY when Document mode (PDF) or CSV/JSON is selected
+  const shouldFetchDocument = Boolean(
+    report &&
+      isCompleted &&
+      canAccess &&
+      ((format === "PDF" && viewerMode === "document") ||
+        format === "CSV" ||
+        format === "JSON"),
+  );
+
+  useEffect(() => {
+    if (!report || !shouldFetchDocument) {
+      setDocLoading(false);
       return;
     }
 
-    setLoading(true);
+    const controller = new AbortController();
+    let objectUrl: string | null = null;
+    setDocLoading(true);
+    setDocError(null);
 
-    const startDate = String(report.periodStart || "").slice(0, 10) || undefined;
-    const endDate = String(report.periodEnd || "").slice(0, 10) || undefined;
-    const filter = {
-      siteId: report.siteId || undefined,
-      startDate,
-      endDate,
-    };
-
-    // strict: lỗi thống kê (vd kỳ > 90 ngày bị BE từ chối) phải là lỗi, không hiển thị thành số 0.
-    const statsOptions = { strict: true, suppressToast: true };
-    const loadPeriodSnapshot = Promise.all([
-      reportingService.getSummary(filter, statsOptions),
-      reportingService.getViolationDistribution(filter, statsOptions),
-      reportingService.getCameraRankings({ ...filter, limit: 8 }, statsOptions),
-    ]);
-
-    if (format === "PDF") {
-      // Một phía lỗi vẫn hiện phía còn lại; chỉ báo lỗi khi cả hai cùng thất bại.
-      Promise.allSettled([
-        loadPeriodSnapshot,
-        reportingService.getReportContentBlob(report.id),
-      ])
-        .then(([snapshot, content]) => {
-          if (!active) return;
-          if (snapshot.status === "rejected" && content.status === "rejected") throw content.reason;
-          if (snapshot.status === "fulfilled") {
-            const [summary, distribution, rankings] = snapshot.value;
-            setPeriodData({ summary, distribution, rankings });
-          }
-          if (content.status === "fulfilled") {
-            const blob = content.value;
-            objectUrl = URL.createObjectURL(blob);
-            setPdfBlobUrl(objectUrl);
-          }
-        })
-        .catch((err: unknown) => {
-          if (!active) return;
-          setError(
-            err instanceof Error
-              ? err.message
-              : isVietnamese
-                ? "Không thể tải nội dung xem trước báo cáo."
-                : "Unable to load report preview.",
-          );
-        })
-        .finally(() => {
-          if (active) setLoading(false);
-        });
-    } else if (format === "CSV" || format === "JSON") {
-      reportingService
-        .getReportContentBlob(report.id)
-        .then(async (blob) => {
+    reportingService
+      .getReportContentBlob(report.id, { signal: controller.signal })
+      .then(async (blob) => {
+        if (controller.signal.aborted) return;
+        if (format === "PDF") {
+          objectUrl = URL.createObjectURL(blob);
+          setPdfBlobUrl(objectUrl);
+        } else {
           const text = await blob.text();
-          if (!active) return;
-          setTextContent(text);
-        })
-        .catch((err: unknown) => {
-          if (!active) return;
-          setError(
-            err instanceof Error
-              ? err.message
-              : isVietnamese
-                ? "Không thể đọc nội dung tệp báo cáo."
-                : "Unable to read report file content.",
-          );
-        })
-        .finally(() => {
-          if (active) setLoading(false);
-        });
-    } else {
-      loadPeriodSnapshot
-        .then(([summary, distribution, rankings]) => {
-          if (!active) return;
-          setPeriodData({ summary, distribution, rankings });
-        })
-        .catch((err: unknown) => {
-          if (!active) return;
-          setError(
-            err instanceof Error
-              ? err.message
-              : isVietnamese
-                ? "Không thể tải số liệu tổng hợp cho bảng tính Excel."
-                : "Unable to load summary metrics for Excel preview.",
-          );
-        })
-        .finally(() => {
-          if (active) setLoading(false);
-        });
-    }
+          if (!controller.signal.aborted) {
+            setTextContent(text);
+          }
+        }
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return;
+        setDocError(
+          err instanceof Error
+            ? err.message
+            : isVietnamese
+              ? "Không thể tải nội dung tệp báo cáo."
+              : "Unable to load report document content.",
+        );
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setDocLoading(false);
+      });
 
     return () => {
-      active = false;
+      controller.abort();
       if (objectUrl) {
         URL.revokeObjectURL(objectUrl);
       }
     };
-  }, [report?.id, isCompleted, canAccess, format]);
+  }, [report?.id, shouldFetchDocument, format, isVietnamese]);
 
   const handleDownload = async () => {
     if (!report) return;
@@ -330,18 +304,48 @@ export function ReportInlineViewer({
     minute: "2-digit",
   });
 
+  const loading = usesVisualSnapshot
+    ? viewerMode === "document"
+      ? docLoading
+      : snapshotQuery.isLoading
+    : docLoading;
+  const error =
+    viewerMode === "document" || !usesVisualSnapshot
+      ? docError
+      : snapshotQuery.isError
+        ? snapshotQuery.error?.message ||
+          (isVietnamese
+            ? "Không thể tải bản tóm tắt báo cáo."
+            : "Unable to load report snapshot.")
+        : null;
+
   const csvRows = format === "CSV" && textContent ? parseCsvRows(textContent) : [];
+  const formattedJson = (() => {
+    if (format !== "JSON" || !textContent) return textContent;
+    try {
+      return JSON.stringify(JSON.parse(textContent), null, 2);
+    } catch {
+      return textContent;
+    }
+  })();
   const totalDistCount =
     periodData?.distribution.reduce((sum, item) => sum + item.count, 0) ?? 0;
   const maxCameraViolations = Math.max(
     ...(periodData?.rankings.map((r) => r.totalViolations) ?? [0]),
     1,
   );
+  const summaryCounts = periodData?.summary
+    ? outcomeCountsFromSummary(periodData.summary)
+    : { total: 0, pending: 0, confirmed: 0, resolved: 0, dismissed: 0 };
+  const summaryTrueViolations = trueViolationCount(summaryCounts);
+  const summaryResolutionPct = periodData?.summary
+    ? resolutionRate(summaryCounts)
+    : null;
 
   return (
     <section
       aria-label={t("reports.viewer.ariaLabel")}
-      className={`relative flex min-h-[620px] flex-col overflow-hidden rounded-[26px] border border-white/50 dark:border-white/5 p-4 sm:p-5 lg:p-6 ${NM.chassis}`}
+      className={`relative flex min-h-[620px] flex-col overflow-hidden rounded-[26px] border border-border/50 p-4 sm:p-5 lg:p-6 ${NM.chassis}`}
     >
       {/* Top Specular Highlight Rim */}
       <div className="pointer-events-none absolute inset-x-10 top-0 h-[1px] bg-gradient-to-r from-transparent via-primary/50 to-transparent" />
@@ -352,7 +356,7 @@ export function ReportInlineViewer({
           {/* Left: Tactile File Emblem + Title */}
           <div className="flex min-w-0 items-start gap-3.5">
             <div
-              className={`relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/60 dark:border-white/10 ${NM.extruded}`}
+              className={`relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-border/50 ${NM.extruded}`}
             >
               <div
                 className={`flex h-9 w-9 items-center justify-center rounded-xl text-primary ${NM.recessed}`}
@@ -370,7 +374,7 @@ export function ReportInlineViewer({
                 className={`absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-background ${isCompleted
                     ? "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.75)]"
                     : report.status === "FAILED"
-                      ? "bg-destructive shadow-[0_0_8px_rgba(239,68,68,0.75)]"
+                      ? "bg-danger shadow-[0_0_8px_rgba(239,68,68,0.75)]"
                       : "bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.75)] animate-pulse"
                   }`}
               />
@@ -379,12 +383,12 @@ export function ReportInlineViewer({
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="truncate text-base font-extrabold tracking-tight text-foreground">
-                  {report.template?.name ||
-                    report.fileName ||
-                    `report_${report.id.slice(0, 8)}`}
+                  {report.template
+                    ? formatTemplateDisplayName(report.template, locale)
+                    : report.fileName || `report_${report.id.slice(0, 8)}`}
                 </h3>
-                <span className="rounded-md bg-primary/10 px-2 py-0.5 font-mono text-[10px] font-extrabold text-primary">
-                  {report.reportType}
+                <span className="rounded-md bg-primary/10 px-2 py-0.5 text-[10px] font-extrabold text-primary">
+                  {formatReportTypeLabel(report.reportType, locale)}
                 </span>
                 <span className="rounded-md bg-black/[0.04] dark:bg-white/[0.06] px-2 py-0.5 font-mono text-[10px] font-extrabold text-accent shadow-[inset_1px_1px_2px_rgba(0,0,0,0.06)]">
                   {format}
@@ -406,7 +410,7 @@ export function ReportInlineViewer({
                   onClick={() =>
                     window.open(pdfBlobUrl, "_blank", "noopener,noreferrer")
                   }
-                  className={`inline-flex h-8.5 items-center gap-1.5 rounded-xl border border-white/50 dark:border-white/10 px-3 text-[11px] font-bold text-foreground transition-all cursor-pointer ${NM.extruded} hover:text-primary active:scale-95`}
+                  className={`inline-flex h-8.5 items-center gap-1.5 rounded-xl border border-border/50 px-3 text-[11px] font-bold text-foreground transition-all cursor-pointer ${NM.extruded} hover:text-primary active:scale-95`}
                 >
                   <ExternalLink className="h-3.5 w-3.5 text-primary" />
                   <span>{t("reports.preview.openNewTab")}</span>
@@ -417,7 +421,7 @@ export function ReportInlineViewer({
                 <button
                   type="button"
                   onClick={() => onOpenModalPreview(report)}
-                  className={`inline-flex h-8.5 items-center gap-1.5 rounded-xl border border-white/50 dark:border-white/10 px-3 text-[11px] font-bold text-foreground transition-all cursor-pointer ${NM.extruded} hover:text-primary active:scale-95`}
+                  className={`inline-flex h-8.5 items-center gap-1.5 rounded-xl border border-border/50 px-3 text-[11px] font-bold text-foreground transition-all cursor-pointer ${NM.extruded} hover:text-primary active:scale-95`}
                 >
                   <Maximize2 className="h-3.5 w-3.5 text-primary" />
                   <span>{isVietnamese ? "Mở rộng" : "Expand"}</span>
@@ -428,7 +432,7 @@ export function ReportInlineViewer({
                 type="button"
                 disabled={downloading}
                 onClick={handleDownload}
-                className="inline-flex h-8.5 items-center gap-1.5 rounded-xl bg-primary px-3.5 text-[11px] font-bold text-primary-foreground shadow-[0_4px_14px_-2px_hsl(var(--primary)/0.5),inset_0_1px_1px_rgba(255,255,255,0.35)] transition-all cursor-pointer hover:brightness-105 active:scale-95 disabled:opacity-50"
+                className="inline-flex h-8.5 items-center gap-1.5 rounded-xl bg-primary px-3.5 text-[11px] font-bold text-primary-foreground shadow-[0_4px_14px_-2px_color-mix(in_srgb,var(--primary)_50%,transparent),inset_0_1px_1px_rgba(255,255,255,0.35)] transition-all cursor-pointer hover:brightness-105 active:scale-95 disabled:opacity-50"
               >
                 {downloading ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -442,7 +446,7 @@ export function ReportInlineViewer({
         </div>
 
         {/* Recessed 4-Pill Metadata Strip */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 lg:grid-cols-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 2xl:grid-cols-4">
           {[
             {
               icon: Building2,
@@ -469,7 +473,7 @@ export function ReportInlineViewer({
               icon: Sparkles,
               iconColor: "text-primary",
               label: isVietnamese ? "Mẫu / Phiên bản" : "Template",
-              value: `${report.template?.code || report.reportType}${report.template?.version
+              value: `${report.template?.code || formatReportTypeLabel(report.reportType, locale)}${report.template?.version
                   ? ` · v${report.template.version.replace(/^v/i, "")}`
                   : ""
                 }`,
@@ -483,7 +487,7 @@ export function ReportInlineViewer({
                 className={`flex items-center gap-2.5 rounded-2xl px-3 py-2 ${NM.recessed}`}
               >
                 <div
-                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/40 dark:border-white/5 ${NM.extruded}`}
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border/50 ${NM.extruded}`}
                 >
                   <MetaIcon className={`h-3.5 w-3.5 ${meta.iconColor}`} />
                 </div>
@@ -492,6 +496,7 @@ export function ReportInlineViewer({
                     {meta.label}
                   </p>
                   <p
+                    title={meta.value}
                     className={`truncate text-[11px] font-bold text-foreground ${meta.mono ? "font-mono" : ""
                       }`}
                   >
@@ -504,7 +509,7 @@ export function ReportInlineViewer({
         </div>
 
         {/* Mode Switcher Bar (for PDF or Excel/Data views) */}
-        {isCompleted && canAccess && !loading && !error && (format === "PDF" || format === "EXCEL") && (
+        {isCompleted && canAccess && (format === "PDF" || format === "EXCEL") && (
           <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
             {format === "PDF" ? (
               <div className={`inline-flex max-w-full flex-wrap items-center gap-1 rounded-xl p-1 ${NM.recessed}`}>
@@ -522,8 +527,7 @@ export function ReportInlineViewer({
                 <button
                   type="button"
                   onClick={() => setViewerMode("document")}
-                  disabled={!pdfBlobUrl}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-bold transition-all cursor-pointer disabled:opacity-45 ${viewerMode === "document"
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-bold transition-all cursor-pointer ${viewerMode === "document"
                       ? `${NM.extruded} bg-background/80 text-primary border border-primary/25`
                       : "text-muted-foreground hover:text-foreground"
                     }`}
@@ -542,7 +546,7 @@ export function ReportInlineViewer({
                   [
                     { id: "summary", label: isVietnamese ? "1. Tổng quan KPI" : "1. KPI Overview" },
                     { id: "violations", label: isVietnamese ? "2. Loại Vi phạm" : "2. Violations" },
-                    { id: "cameras", label: isVietnamese ? "3. Điểm nóng Camera" : "3. Camera Hotspots" },
+                    { id: "cameras", label: isVietnamese ? "3. Camera & Khu vực" : "3. Cameras & Zones" },
                     { id: "structure", label: isVietnamese ? "4. Hồ sơ Tệp" : "4. File Specs" },
                   ] as const
                 ).map((tab) => (
@@ -576,7 +580,7 @@ export function ReportInlineViewer({
             {report.status === "FAILED" ? (
               <>
                 <div className={`flex h-14 w-14 items-center justify-center rounded-2xl ${NM.extruded}`}>
-                  <XCircle className="h-7 w-7 text-destructive" />
+                  <XCircle className="h-7 w-7 text-danger" />
                 </div>
                 <p className="mt-3.5 text-sm font-extrabold text-foreground">
                   {isVietnamese ? "Tạo báo cáo thất bại" : "Report generation failed"}
@@ -636,13 +640,13 @@ export function ReportInlineViewer({
             className={`flex h-[440px] flex-col items-center justify-center rounded-2xl p-6 text-center ${NM.recessed}`}
           >
             <div className={`flex h-14 w-14 items-center justify-center rounded-2xl ${NM.extruded}`}>
-              <AlertTriangle className="h-7 w-7 text-destructive" />
+              <AlertTriangle className="h-7 w-7 text-danger" />
             </div>
-            <p className="mt-3.5 text-xs font-bold text-destructive">{error}</p>
+            <p className="mt-3.5 text-xs font-bold text-danger">{error}</p>
             <button
               type="button"
               onClick={handleDownload}
-              className={`mt-4 inline-flex h-8.5 items-center gap-1.5 rounded-xl border border-white/50 dark:border-white/10 px-3.5 text-xs font-bold text-foreground transition-all cursor-pointer ${NM.extruded} hover:text-primary active:scale-95`}
+              className={`mt-4 inline-flex h-8.5 items-center gap-1.5 rounded-xl border border-border/50 px-3.5 text-xs font-bold text-foreground transition-all cursor-pointer ${NM.extruded} hover:text-primary active:scale-95`}
             >
               <Download className="h-3.5 w-3.5 text-primary" />
               <span>{t("reports.preview.downloadFile")}</span>
@@ -676,9 +680,9 @@ export function ReportInlineViewer({
               </tbody>
             </table>
           </div>
-        ) : format === "JSON" && textContent ? (
+        ) : format === "JSON" && formattedJson ? (
           <pre className={`max-h-[520px] overflow-auto rounded-2xl p-4 font-mono text-xs text-foreground ${NM.recessed}`}>
-            {textContent}
+            {formattedJson}
           </pre>
         ) : format === "PDF" && viewerMode === "document" && pdfBlobUrl ? (
           <div className={`space-y-2.5 rounded-2xl p-3 ${NM.recessed}`}>
@@ -692,7 +696,7 @@ export function ReportInlineViewer({
             <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-muted-foreground">
               <span>
                 {isVietnamese
-                  ? "Đang xem bản in PDF gốc (đã ẩn thanh công cụ mặc định để gọn màn hình)"
+                  ? "Đang xem bản in PDF gốc"
                   : "Viewing embedded PDF document"}
               </span>
               {onOpenModalPreview && (
@@ -707,7 +711,7 @@ export function ReportInlineViewer({
             </div>
           </div>
         ) : (
-          /* Visual Executive Report Canvas (Default for PDF & Excel) */
+          /* Visual Executive Report Canvas (Default for PDF & Excel via Snapshot) */
           <div className="space-y-4">
             {visualTab === "summary" && periodData && (
               <div className="space-y-4">
@@ -715,43 +719,55 @@ export function ReportInlineViewer({
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   {[
                     {
-                      label: isVietnamese ? "Tổng sự cố" : "Total Incidents",
-                      value: periodData.summary.totalIncidents,
-                      sub: isVietnamese ? "Trong kỳ báo cáo" : "In period",
+                      label: t("reports.kpi.totalViolations"),
+                      value: summaryCounts.total,
+                      sub: isVietnamese
+                        ? `${summaryTrueViolations} vi phạm thực · ${summaryCounts.dismissed} sai`
+                        : `${summaryTrueViolations} verified · ${summaryCounts.dismissed} false`,
                       icon: AlertTriangle,
                       color: "text-foreground",
                       iconBg: "text-primary",
                     },
                     {
-                      label: isVietnamese ? "Vi phạm xác nhận" : "Confirmed",
-                      value: periodData.summary.trueViolations,
-                      sub: isVietnamese ? "Cần xử lý PPE" : "Verified breaches",
-                      icon: ShieldAlert,
-                      color: "text-rose-500",
-                      iconBg: "text-rose-500",
+                      label: t("reports.kpi.complianceRate"),
+                      value: summaryResolutionPct === null ? "—" : `${summaryResolutionPct.toFixed(1)}%`,
+                      sub: isVietnamese
+                        ? `${summaryCounts.resolved}/${summaryTrueViolations} đã xử lý`
+                        : `${summaryCounts.resolved}/${summaryTrueViolations} resolved`,
+                      icon: TrendingUp,
+                      color: "text-primary",
+                      iconBg: "text-primary",
                     },
                     {
                       label: isVietnamese ? "Đã khắc phục" : "Resolved",
-                      value: periodData.summary.resolvedIncidents,
-                      sub: `MTTR ${periodData.summary.meanTimeToResolveHours.toFixed(1)}h`,
+                      value: summaryCounts.resolved,
+                      sub:
+                        periodData.summary.resolvedIncidents > 0 &&
+                        periodData.summary.meanTimeToResolveHours > 0
+                          ? `MTTR ${periodData.summary.meanTimeToResolveHours.toFixed(1)}h`
+                          : isVietnamese
+                            ? "Chưa có thời lượng MTTR"
+                            : "No MTTR sample",
                       icon: CheckCircle2,
                       color: "text-emerald-600 dark:text-emerald-400",
                       iconBg: "text-emerald-500",
                     },
                     {
-                      label: isVietnamese ? "Tỷ lệ tuân thủ" : "Compliance",
-                      value: `${periodData.summary.complianceRate.toFixed(1)}%`,
-                      sub: `${periodData.summary.openIncidents} ${isVietnamese ? "chờ duyệt" : "pending"}`,
-                      icon: TrendingUp,
-                      color: "text-primary",
-                      iconBg: "text-primary",
+                      label: t("reports.kpi.pendingReview"),
+                      value: summaryCounts.pending,
+                      sub: isVietnamese
+                        ? `${summaryCounts.confirmed} đang xử lý`
+                        : `${summaryCounts.confirmed} active`,
+                      icon: ShieldAlert,
+                      color: "text-amber-600 dark:text-amber-400",
+                      iconBg: "text-amber-500",
                     },
                   ].map((pod) => {
                     const Icon = pod.icon;
                     return (
                       <div
                         key={pod.label}
-                        className={`relative overflow-hidden rounded-2xl border border-white/50 dark:border-white/5 p-3.5 transition-transform duration-200 hover:-translate-y-0.5 ${NM.extruded}`}
+                        className={`relative overflow-hidden rounded-2xl border border-border/50 p-3.5 transition-transform duration-200 hover:-translate-y-0.5 ${NM.extruded}`}
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
@@ -774,7 +790,82 @@ export function ReportInlineViewer({
                   })}
                 </div>
 
-                {/* Compliance Gauge & Status Breakdown */}
+                {/* Dedicated AI Performance Section when viewing an AI_PERFORMANCE report */}
+                {report.reportType === "AI_PERFORMANCE" && (
+                  <div className={`space-y-3 rounded-2xl p-4 ${NM.recessed}`}>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <div className={`flex h-7 w-7 items-center justify-center rounded-lg ${NM.extruded}`}>
+                          <Cpu className="h-3.5 w-3.5 text-primary" />
+                        </div>
+                        <span className="text-xs font-extrabold text-foreground">
+                          {isVietnamese
+                            ? "Chỉ số Hiệu năng Mô hình AI trong Kỳ"
+                            : "AI Inference Performance Telemetry"}
+                        </span>
+                      </div>
+                      <span className="rounded-full bg-primary/10 px-2.5 py-0.5 font-mono text-[10px] font-bold text-primary">
+                        {periodData.aiPerformance.length} {isVietnamese ? "camera" : "cameras"}
+                      </span>
+                    </div>
+
+                    {periodData.aiPerformance.length === 0 ? (
+                      <p className="py-4 text-center text-xs text-muted-foreground">
+                        {isVietnamese
+                          ? "Chưa ghi nhận dữ liệu hiệu năng AI trong kỳ báo cáo này."
+                          : "No AI performance telemetry recorded during this period."}
+                      </p>
+                    ) : (
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                        {periodData.aiPerformance.map((ai) => {
+                          const cam = getCamera(ai.cameraId);
+                          const camLabel = cam
+                            ? `${cam.name} (${cam.code})`
+                            : `Camera #${ai.cameraId.slice(0, 8)}`;
+                          return (
+                            <div
+                              key={ai.id || `${ai.cameraId}-${ai.statDate}`}
+                              className={`rounded-xl border border-border/50 p-3 ${NM.extruded}`}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="truncate text-xs font-extrabold text-foreground">
+                                  {camLabel}
+                                </span>
+                                <span className="rounded-md bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-primary">
+                                  {String(ai.statDate || "").slice(0, 10) || "AI"}
+                                </span>
+                              </div>
+                              <div className="mt-2 grid grid-cols-3 gap-2 font-mono text-[11px]">
+                                <div>
+                                  <span className="block text-[9px] text-muted-foreground">FPS</span>
+                                  <strong className="text-foreground">{Number(ai.avgFps || 0).toFixed(1)}</strong>
+                                </div>
+                                <div>
+                                  <span className="block text-[9px] text-muted-foreground">
+                                    {isVietnamese ? "Độ trễ TB" : "Avg Lat"}
+                                  </span>
+                                  <strong className="text-foreground">{Math.round(ai.avgLatencyMs || 0)}ms</strong>
+                                </div>
+                                <div>
+                                  <span className="block text-[9px] text-muted-foreground">
+                                    {ai.p95LatencyMs ? "P95" : (isVietnamese ? "Khung hình" : "Frames")}
+                                  </span>
+                                  <strong className="text-primary">
+                                    {ai.p95LatencyMs
+                                      ? `${Math.round(ai.p95LatencyMs)}ms`
+                                      : Number(ai.totalFrames || 0).toLocaleString(locale)}
+                                  </strong>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Status Breakdown & Quality Benchmarks */}
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
                   <div className={`space-y-3 rounded-2xl p-4 lg:col-span-7 ${NM.recessed}`}>
                     <div className="flex items-center justify-between gap-2">
@@ -789,7 +880,7 @@ export function ReportInlineViewer({
                         </span>
                       </div>
                       <span className="rounded-full bg-primary/10 px-2.5 py-0.5 font-mono text-[10px] font-extrabold text-primary">
-                        {periodData.summary.totalIncidents} {isVietnamese ? "sự cố" : "cases"}
+                        {summaryCounts.total} {isVietnamese ? "sự cố" : "cases"}
                       </span>
                     </div>
 
@@ -797,28 +888,28 @@ export function ReportInlineViewer({
                       {[
                         {
                           label: isVietnamese ? "Chờ thẩm duyệt" : "Pending Review",
-                          count: periodData.summary.openIncidents,
+                          count: summaryCounts.pending,
                           bar: "bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.45)]",
                         },
                         {
-                          label: isVietnamese ? "Vi phạm đã xác nhận" : "Confirmed Violations",
-                          count: periodData.summary.trueViolations,
+                          label: isVietnamese ? "Đang chờ xử lý" : "Confirmed Violations",
+                          count: summaryCounts.confirmed,
                           bar: "bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.45)]",
                         },
                         {
                           label: isVietnamese ? "Đã giải quyết / Đóng" : "Resolved / Closed",
-                          count: periodData.summary.resolvedIncidents,
+                          count: summaryCounts.resolved,
                           bar: "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.45)]",
                         },
                         {
-                          label: isVietnamese ? "Cảnh báo sai (Dismissed)" : "False Alarms",
-                          count: periodData.summary.falseAlarms,
+                          label: isVietnamese ? "Cảnh báo sai" : "False Alarms",
+                          count: summaryCounts.dismissed,
                           bar: "bg-muted-foreground/50",
                         },
                       ].map((row) => {
                         const pct =
-                          periodData.summary.totalIncidents > 0
-                            ? Math.round((row.count / periodData.summary.totalIncidents) * 100)
+                          summaryCounts.total > 0
+                            ? Math.round((row.count / summaryCounts.total) * 100)
                             : 0;
                         return (
                           <div key={row.label} className="space-y-1.5">
@@ -853,43 +944,46 @@ export function ReportInlineViewer({
 
                       <div className="space-y-2 pt-1 text-xs">
                         <div
-                          className={`flex items-center justify-between rounded-xl border border-white/40 dark:border-white/5 px-3 py-2.5 ${NM.extruded}`}
+                          className={`flex items-center justify-between rounded-xl border border-border/40 px-3 py-2.5 ${NM.extruded}`}
                         >
                           <span className="text-[11px] font-semibold text-muted-foreground">
-                            {isVietnamese ? "Tỷ lệ tuân thủ" : "Compliance Rate"}
+                            {isVietnamese ? "Tỷ lệ khắc phục" : "Resolution Rate"}
                           </span>
                           <strong className="font-mono text-primary">
+                            {summaryResolutionPct === null ? "—" : `${summaryResolutionPct.toFixed(1)}%`}
+                          </strong>
+                        </div>
+                        <div
+                          className={`flex items-center justify-between rounded-xl border border-border/40 px-3 py-2.5 ${NM.extruded}`}
+                        >
+                          <span className="text-[11px] font-semibold text-muted-foreground">
+                            {isVietnamese ? "Tỷ lệ tuân thủ HSE" : "Compliance Rate"}
+                          </span>
+                          <strong className="font-mono text-foreground">
                             {periodData.summary.complianceRate.toFixed(1)}%
                           </strong>
                         </div>
                         <div
-                          className={`flex items-center justify-between rounded-xl border border-white/40 dark:border-white/5 px-3 py-2.5 ${NM.extruded}`}
+                          className={`flex items-center justify-between rounded-xl border border-border/40 px-3 py-2.5 ${NM.extruded}`}
                         >
                           <span className="text-[11px] font-semibold text-muted-foreground">
-                            {isVietnamese ? "Thời gian khắc phục TB" : "Mean Resolution (MTTR)"}
+                            {isVietnamese ? "Thời gian khắc phục TB" : "Mean Resolution Time"}
                           </span>
                           <strong className="font-mono text-foreground">
-                            {periodData.summary.meanTimeToResolveHours.toFixed(2)}h
-                          </strong>
-                        </div>
-                        <div
-                          className={`flex items-center justify-between rounded-xl border border-white/40 dark:border-white/5 px-3 py-2.5 ${NM.extruded}`}
-                        >
-                          <span className="text-[11px] font-semibold text-muted-foreground">
-                            {isVietnamese ? "Tỷ lệ cảnh báo sai" : "False Alarm Rate"}
-                          </span>
-                          <strong className="font-mono text-foreground">
-                            {periodData.summary.falseAlarmRate.toFixed(1)}%
+                            {periodData.summary.resolvedIncidents > 0 &&
+                            periodData.summary.meanTimeToResolveHours > 0
+                              ? `${periodData.summary.meanTimeToResolveHours.toFixed(2)}h`
+                              : "—"}
                           </strong>
                         </div>
                       </div>
                     </div>
 
-                    {format === "PDF" && pdfBlobUrl && (
+                    {format === "PDF" && (
                       <button
                         type="button"
                         onClick={() => setViewerMode("document")}
-                        className={`flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/50 dark:border-white/10 py-2 text-[11px] font-bold text-primary transition-all cursor-pointer ${NM.extruded} hover:brightness-105 active:scale-95`}
+                        className={`flex w-full items-center justify-center gap-1.5 rounded-xl border border-border/50 py-2 text-[11px] font-bold text-primary transition-all cursor-pointer ${NM.extruded} hover:brightness-105 active:scale-95`}
                       >
                         <Eye className="h-3.5 w-3.5" />
                         <span>
@@ -921,7 +1015,7 @@ export function ReportInlineViewer({
                     return (
                       <div
                         key={row.violationType}
-                        className={`rounded-2xl border border-white/50 dark:border-white/5 p-3.5 transition-transform duration-200 hover:-translate-y-0.5 ${NM.extruded}`}
+                        className={`rounded-2xl border border-border/50 p-3.5 transition-transform duration-200 hover:-translate-y-0.5 ${NM.extruded}`}
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2.5">
@@ -934,18 +1028,15 @@ export function ReportInlineViewer({
                               <p className="text-xs font-extrabold text-foreground">
                                 {meta.label}
                               </p>
-                              <p className="font-mono text-[10px] text-muted-foreground">
-                                {row.violationType}
-                              </p>
                             </div>
                           </div>
 
                           <div className="flex items-center gap-2">
                             <span className="rounded-md bg-rose-500/10 px-2 py-0.5 font-mono text-[10px] font-bold text-rose-500">
-                              CRIT {row.severityBreakdown.CRITICAL}
+                              {isVietnamese ? "Nghiêm trọng" : "CRIT"} {row.severityBreakdown.CRITICAL}
                             </span>
                             <span className="rounded-md bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-600 dark:text-amber-400">
-                              HIGH {row.severityBreakdown.HIGH}
+                              {isVietnamese ? "Cao" : "HIGH"} {row.severityBreakdown.HIGH}
                             </span>
                             <span className="font-mono text-sm font-black text-foreground">
                               {row.count}
@@ -970,64 +1061,100 @@ export function ReportInlineViewer({
             )}
 
             {visualTab === "cameras" && periodData && (
-              <div className={`space-y-2.5 rounded-2xl p-4 ${NM.recessed}`}>
-                {periodData.rankings.length === 0 ? (
-                  <p className="py-12 text-center text-xs font-semibold text-muted-foreground">
-                    {isVietnamese
-                      ? "Chưa có thống kê camera trong kỳ báo cáo này."
-                      : "No camera statistics available for this period."}
-                  </p>
-                ) : (
-                  periodData.rankings.map((row, idx) => {
-                    const cam = getCamera(row.cameraId);
-                    const camLabel =
-                      row.cameraName ||
-                      (cam ? `${cam.name} (${cam.code})` : `Camera #${row.cameraId.slice(0, 8)}`);
-                    const widthPct = Math.round(
-                      (row.totalViolations / maxCameraViolations) * 100,
-                    );
-                    return (
-                      <div
-                        key={row.cameraId}
-                        className={`rounded-2xl border border-white/50 dark:border-white/5 p-3 transition-transform duration-200 hover:-translate-y-0.5 ${NM.extruded}`}
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <span
-                              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg font-mono text-[10px] font-black text-primary ${NM.recessed}`}
-                            >
-                              #{idx + 1}
-                            </span>
-                            <Camera className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                            <span className="truncate text-xs font-extrabold text-foreground">
-                              {camLabel}
-                            </span>
+              <div className="space-y-4">
+                {periodData.zoneRankings.length > 0 && (
+                  <div className={`space-y-2.5 rounded-2xl p-4 ${NM.recessed}`}>
+                    <div className="flex items-center gap-2 text-xs font-extrabold text-foreground">
+                      <Layers className="h-3.5 w-3.5 text-primary" />
+                      <span>{t("reports.charts.zoneCompareTitle")}</span>
+                    </div>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {periodData.zoneRankings.slice(0, 6).map((z, idx) => (
+                        <div
+                          key={`${z.zoneId || "unassigned"}-${idx}`}
+                          className={`flex items-center justify-between gap-2 rounded-xl border border-border/50 px-3 py-2 ${NM.extruded}`}
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-extrabold text-foreground">
+                              {z.zoneName}
+                            </p>
+                            <p className="text-[10px] text-muted-foreground">
+                              {z.cameraCount} camera · {z.resolvedCount}/{z.confirmedCount + z.resolvedCount}{" "}
+                              {isVietnamese ? "đã xử lý" : "resolved"}
+                            </p>
                           </div>
-                          <div className="flex items-center gap-2 font-mono text-[11px]">
-                            <span className="text-muted-foreground">
-                              {isVietnamese ? "Xác nhận" : "Conf"}:{" "}
-                              <strong className="text-foreground">{row.confirmedCount}</strong>
-                            </span>
-                            <span className="text-emerald-600 dark:text-emerald-400">
-                              {isVietnamese ? "Xử lý" : "Res"}:{" "}
-                              <strong>{row.resolvedCount}</strong>
-                            </span>
-                            <span className="rounded-md bg-rose-500/10 px-2 py-0.5 font-bold text-rose-500">
-                              {row.totalViolations}
-                            </span>
-                          </div>
+                          <span className="rounded-md bg-primary/10 px-2 py-0.5 font-mono text-xs font-bold text-primary">
+                            {z.totalViolations}
+                          </span>
                         </div>
-
-                        <div className="mt-2 h-2 overflow-hidden rounded-full bg-background/80 p-0.5 shadow-[inset_1px_1px_3px_rgba(0,0,0,0.14)]">
-                          <div
-                            className="h-full rounded-full bg-gradient-to-r from-primary to-rose-500"
-                            style={{ width: `${widthPct}%` }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })
+                      ))}
+                    </div>
+                  </div>
                 )}
+
+                <div className={`space-y-2.5 rounded-2xl p-4 ${NM.recessed}`}>
+                  <div className="flex items-center gap-2 text-xs font-extrabold text-foreground">
+                    <Activity className="h-3.5 w-3.5 text-primary" />
+                    <span>{t("reports.charts.rankingsTitle")}</span>
+                  </div>
+                  {periodData.rankings.length === 0 ? (
+                    <p className="py-10 text-center text-xs font-semibold text-muted-foreground">
+                      {isVietnamese
+                        ? "Chưa có thống kê camera trong kỳ báo cáo này."
+                        : "No camera statistics available for this period."}
+                    </p>
+                  ) : (
+                    periodData.rankings.map((row, idx) => {
+                      const cam = getCamera(row.cameraId);
+                      const camLabel =
+                        row.cameraName ||
+                        (cam ? `${cam.name} (${cam.code})` : `Camera #${row.cameraId.slice(0, 8)}`);
+                      const widthPct = Math.round(
+                        (row.totalViolations / maxCameraViolations) * 100,
+                      );
+                      return (
+                        <div
+                          key={row.cameraId}
+                          className={`rounded-2xl border border-border/50 p-3 transition-transform duration-200 hover:-translate-y-0.5 ${NM.extruded}`}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span
+                                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg font-mono text-[10px] font-black text-primary ${NM.recessed}`}
+                              >
+                                #{idx + 1}
+                              </span>
+                              <Camera className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                              <span className="truncate text-xs font-extrabold text-foreground">
+                                {camLabel}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2 font-mono text-[11px]">
+                              <span className="text-muted-foreground">
+                                {isVietnamese ? "Đang xử lý" : "Conf"}:{" "}
+                                <strong className="text-foreground">{row.confirmedCount}</strong>
+                              </span>
+                              <span className="text-emerald-600 dark:text-emerald-400">
+                                {isVietnamese ? "Đã xong" : "Res"}:{" "}
+                                <strong>{row.resolvedCount}</strong>
+                              </span>
+                              <span className="rounded-md bg-rose-500/10 px-2 py-0.5 font-bold text-rose-500">
+                                {row.totalViolations}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="mt-2 h-2 overflow-hidden rounded-full bg-background/80 p-0.5 shadow-[inset_1px_1px_3px_rgba(0,0,0,0.14)]">
+                            <div
+                              className="h-full rounded-full bg-gradient-to-r from-primary to-rose-500"
+                              style={{ width: `${widthPct}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
               </div>
             )}
 

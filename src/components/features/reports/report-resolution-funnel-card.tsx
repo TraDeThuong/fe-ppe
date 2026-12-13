@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useContext, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -10,26 +10,35 @@ import {
   Clock,
   Filter,
   GitMerge,
+  Layers,
   ShieldAlert,
   ShieldCheck,
   ShieldX,
   Wrench,
 } from "lucide-react";
 import { AnimatedNumber, useAnimatedProgress } from "@/components/ui/animated-number";
+import { AuthContext } from "@/contexts/AuthContext";
+import { useCan } from "@/hooks/use-can";
 import { useLocale } from "@/providers/locale-provider";
 import type {
   ResolutionFunnelSummary,
   SiteComparisonStat,
 } from "@/lib/report-analytics-data";
+import type { ZoneStatDto } from "@/types";
 
-export type FunnelCardViewMode = "funnel" | "sites";
+export type FunnelCardViewMode = "funnel" | "zones" | "sites";
 
 export interface ReportResolutionFunnelCardProps {
   funnel: ResolutionFunnelSummary;
   siteStats: SiteComparisonStat[];
+  zoneStats?: ZoneStatDto[];
+  viewMode?: FunnelCardViewMode;
+  onViewModeChange?: (mode: FunnelCardViewMode) => void;
   selectedSiteId?: string;
   onSelectSite?: (siteId: string) => void;
   loading?: boolean;
+  sitesLoading?: boolean;
+  zonesLoading?: boolean;
 }
 
 interface StageDisplayRow {
@@ -57,14 +66,27 @@ function formatMttrLabel(hours: number, isVietnamese: boolean): string {
 export function ReportResolutionFunnelCard({
   funnel,
   siteStats,
+  zoneStats = [],
+  viewMode: controlledViewMode,
+  onViewModeChange,
   selectedSiteId = "",
   onSelectSite,
   loading = false,
+  sitesLoading = false,
+  zonesLoading = false,
 }: ReportResolutionFunnelCardProps) {
   const { t, locale } = useLocale();
+  const authUser = useContext(AuthContext)?.user;
+  const can = useCan();
+  const canReadIncidents = !authUser || can("PPE_INCIDENT_READ");
   const isVietnamese = locale === "vi-VN";
 
-  const [viewMode, setViewMode] = useState<FunnelCardViewMode>("funnel");
+  const [internalViewMode, setInternalViewMode] = useState<FunnelCardViewMode>("funnel");
+  const viewMode = controlledViewMode ?? internalViewMode;
+  const setViewMode = (mode: FunnelCardViewMode) => {
+    setInternalViewMode(mode);
+    onViewModeChange?.(mode);
+  };
   const [activeStage, setActiveStage] = useState<string | null>(null);
 
   const progressScale = useAnimatedProgress(100, {
@@ -74,8 +96,9 @@ export function ReportResolutionFunnelCard({
   const stageRows = useMemo<StageDisplayRow[]>(() => {
     const total = Math.max(1, funnel.totalDetected);
     const pct = (count: number) => Math.round((count / total) * 100);
+    const hasGranularDispatch = funnel.awaitingDispatch > 0 || funnel.awaitingAcceptance > 0;
 
-    return [
+    const rows: StageDisplayRow[] = [
       {
         key: "detected",
         label: isVietnamese ? "AI Phát hiện" : "AI Detected",
@@ -96,7 +119,10 @@ export function ReportResolutionFunnelCard({
         iconBgClass: "bg-accent/12 text-accent",
         icon: Clock,
       },
-      {
+    ];
+
+    if (hasGranularDispatch) {
+      rows.push({
         key: "awaitingDispatch",
         label: isVietnamese ? "Chờ điều phối" : "Awaiting Dispatch",
         sublabel: isVietnamese ? "Đã xác nhận, chưa giao cán bộ" : "Confirmed, unassigned",
@@ -105,11 +131,14 @@ export function ReportResolutionFunnelCard({
         barClass: "bg-accent",
         iconBgClass: "bg-accent/15 text-accent",
         icon: AlertTriangle,
-      },
+      });
+    }
+
+    rows.push(
       {
         key: "remediating",
         label: isVietnamese ? "Đang khắc phục" : "Remediating",
-        sublabel: isVietnamese ? "Cán bộ an toàn đang xử lý" : "Assigned to safety officer",
+        sublabel: isVietnamese ? "Vi phạm đã xác nhận đang xử lý" : "Confirmed violations under remediation",
         count: funnel.remediating,
         percentOfDetected: pct(funnel.remediating),
         barClass: "bg-primary/60",
@@ -119,16 +148,22 @@ export function ReportResolutionFunnelCard({
       {
         key: "completed",
         label: isVietnamese ? "Đã khắc phục / Đóng" : "Resolved / Closed",
-        sublabel: isVietnamese
-          ? `${funnel.awaitingAcceptance} chờ nghiệm thu • ${funnel.closed} đã đóng`
-          : `${funnel.awaitingAcceptance} awaiting acceptance • ${funnel.closed} closed`,
+        sublabel: hasGranularDispatch
+          ? isVietnamese
+            ? `${funnel.awaitingAcceptance} chờ nghiệm thu • ${funnel.closed} đã đóng`
+            : `${funnel.awaitingAcceptance} awaiting acceptance • ${funnel.closed} closed`
+          : isVietnamese
+            ? `${funnel.closed} hồ sơ đã hoàn tất xử lý`
+            : `${funnel.closed} resolved & closed records`,
         count: funnel.completedTotal,
         percentOfDetected: pct(funnel.completedTotal),
         barClass: "bg-primary",
         iconBgClass: "bg-primary/15 text-primary",
         icon: CheckCircle2,
       },
-    ];
+    );
+
+    return rows;
   }, [funnel, isVietnamese]);
 
   const bottleneckLabel = useMemo(() => {
@@ -205,11 +240,11 @@ export function ReportResolutionFunnelCard({
         dark:border-white/10
       "
     >
-      <div className="relative flex flex-1 flex-col justify-between overflow-hidden rounded-[20px] sm:rounded-[25px] border border-[var(--shadow-dark)]/15 bg-background/95 p-4 sm:p-5">
+      <div className="relative flex flex-1 flex-col justify-between overflow-hidden rounded-[20px] sm:rounded-[25px] border border-border/50 bg-background/95 p-4 sm:p-5">
         {/* Micro-grid & ambient orbs */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-[0.035] dark:opacity-[0.055] [background-image:radial-gradient(hsl(var(--primary))_1px,transparent_1px)] [background-size:16px_16px] [mask-image:radial-gradient(ellipse_at_top_left,black_30%,transparent_80%)]"
+          className="pointer-events-none absolute inset-0 opacity-[0.035] dark:opacity-[0.055] [background-image:radial-gradient(var(--primary)_1px,transparent_1px)] [background-size:16px_16px] [mask-image:radial-gradient(ellipse_at_top_left,black_30%,transparent_80%)]"
         />
         <div
           aria-hidden="true"
@@ -223,10 +258,12 @@ export function ReportResolutionFunnelCard({
         {/* HEADER */}
         <div className="relative flex flex-wrap items-center justify-between gap-3 shrink-0 border-b border-[var(--shadow-dark)]/20 pb-3.5">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/80 bg-background shadow-[5px_5px_10px_var(--shadow-dark),-5px_-5px_10px_var(--shadow-light)] dark:border-white/10">
+            <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-border/50 bg-background shadow-[5px_5px_10px_var(--shadow-dark),-5px_-5px_10px_var(--shadow-light)]">
               <div className="flex h-8.5 w-8.5 items-center justify-center rounded-xl bg-gradient-to-br from-primary/20 via-primary/5 to-accent/25 text-primary shadow-[inset_1.5px_1.5px_3px_var(--shadow-dark),inset_-1.5px_-1.5px_3px_var(--shadow-light)]">
                 {viewMode === "funnel" ? (
                   <GitMerge size={18} strokeWidth={2.3} />
+                ) : viewMode === "zones" ? (
+                  <Layers size={18} strokeWidth={2.3} />
                 ) : (
                   <Building2 size={18} strokeWidth={2.3} />
                 )}
@@ -237,21 +274,25 @@ export function ReportResolutionFunnelCard({
               <h3 className="truncate text-sm sm:text-base font-black tracking-tight text-foreground">
                 {viewMode === "funnel"
                   ? t("reports.charts.funnelTitle")
-                  : t("reports.charts.siteCompareTitle")}
+                  : viewMode === "zones"
+                    ? t("reports.charts.zoneCompareTitle")
+                    : t("reports.charts.siteCompareTitle")}
               </h3>
               <p className="mt-0.5 truncate text-[11px] font-medium text-muted-foreground">
                 {viewMode === "funnel"
                   ? t("reports.charts.funnelDesc")
-                  : t("reports.charts.siteCompareDesc")}
+                  : viewMode === "zones"
+                    ? t("reports.charts.zoneCompareDesc")
+                    : t("reports.charts.siteCompareDesc")}
               </p>
             </div>
           </div>
 
-          {/* Switcher: Funnel / Sites */}
+          {/* Switcher: Funnel / Zones / Sites */}
           <div
             role="tablist"
             aria-label={isVietnamese ? "Chế độ hiển thị" : "Display mode"}
-            className="flex shrink-0 items-center gap-1 rounded-2xl border border-black/[0.04] bg-background/80 p-1 shadow-[inset_3px_3px_6px_var(--shadow-dark),inset_-3px_-3px_6px_var(--shadow-light)] dark:border-white/5"
+            className="flex flex-wrap shrink-0 items-center gap-1 rounded-2xl border border-border/40 bg-background/80 p-1 shadow-[inset_3px_3px_6px_var(--shadow-dark),inset_-3px_-3px_6px_var(--shadow-light)]"
           >
             <button
               type="button"
@@ -266,6 +307,31 @@ export function ReportResolutionFunnelCard({
             >
               <GitMerge className="h-3.5 w-3.5" />
               <span>{isVietnamese ? "Phễu xử lý" : "Funnel"}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewMode === "zones"}
+              onClick={() => setViewMode("zones")}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition-all cursor-pointer ${
+                viewMode === "zones"
+                  ? "bg-primary text-primary-foreground shadow-[2px_2px_6px_var(--shadow-dark)]"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <Layers className="h-3.5 w-3.5" />
+              <span>{isVietnamese ? "Khu vực" : "Zones"}</span>
+              {zoneStats.length > 0 && (
+                <span
+                  className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] leading-none ${
+                    viewMode === "zones"
+                      ? "bg-primary-foreground/20 text-primary-foreground"
+                      : "bg-muted text-muted-foreground"
+                  }`}
+                >
+                  {zoneStats.length}
+                </span>
+              )}
             </button>
             <button
               type="button"
@@ -421,22 +487,24 @@ export function ReportResolutionFunnelCard({
                     {isVietnamese ? "tổng sự kiện" : "of detected"})
                   </span>
                 </div>
-                <Link
-                  href={selectedStageDetail.targetHref}
-                  className="inline-flex items-center gap-1 font-bold text-primary hover:underline"
-                >
-                  <span>{selectedStageDetail.actionLabel}</span>
-                  <ArrowRight className="h-3 w-3" />
-                </Link>
+                {canReadIncidents && (
+                  <Link
+                    href={selectedStageDetail.targetHref}
+                    className="inline-flex items-center gap-1 font-bold text-primary hover:underline"
+                  >
+                    <span>{selectedStageDetail.actionLabel}</span>
+                    <ArrowRight className="h-3 w-3" />
+                  </Link>
+                )}
               </div>
             )}
 
             {/* Footer: False Alarms & Quick Dispatch Link */}
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/50 bg-background/80 px-3.5 py-2.5 shadow-[inset_3px_3px_6px_var(--shadow-dark),inset_-3px_-3px_6px_var(--shadow-light)] dark:border-white/5">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/50 bg-background/80 px-3.5 py-2.5 shadow-[inset_3px_3px_6px_var(--shadow-dark),inset_-3px_-3px_6px_var(--shadow-light)]">
               <div className="flex items-center gap-2 text-[11px]">
                 <ShieldX className="h-3.5 w-3.5 text-muted-foreground" />
                 <span className="font-semibold text-muted-foreground">
-                  {isVietnamese ? "Cảnh báo sai (DISMISSED):" : "False Alarms (DISMISSED):"}
+                  {isVietnamese ? "Cảnh báo sai:" : "False alarms:"}
                 </span>
                 <span className="font-mono font-extrabold tabular-nums text-foreground">
                   {funnel.dismissed}
@@ -446,7 +514,7 @@ export function ReportResolutionFunnelCard({
                 </span>
               </div>
 
-              {activeBacklogCount > 0 && (
+              {canReadIncidents && activeBacklogCount > 0 && (
                 <Link
                   href="/incidents/assignments"
                   className="inline-flex items-center gap-1 text-[11px] font-bold text-primary hover:underline"
@@ -461,26 +529,108 @@ export function ReportResolutionFunnelCard({
               )}
             </div>
           </div>
+        ) : viewMode === "zones" ? (
+          /* ZONE BREAKDOWN VIEW */
+          <div className="relative mt-4 flex flex-1 flex-col justify-between gap-3">
+            {zonesLoading ? (
+              <div className="space-y-2.5">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="h-16 animate-pulse rounded-2xl bg-muted/50" />
+                ))}
+              </div>
+            ) : zoneStats.length > 0 ? (
+              <div className="max-h-[385px] space-y-2.5 overflow-y-auto pr-1">
+                {zoneStats.map((zone, idx) => {
+                  const trueTotal = zone.confirmedCount + zone.resolvedCount;
+                  const resPct = trueTotal > 0 ? Math.round((zone.resolvedCount / trueTotal) * 100) : null;
+                  return (
+                    <div
+                      key={`${zone.zoneId || "unassigned"}-${idx}`}
+                      className="rounded-2xl border border-border/50 bg-background/90 p-3 shadow-[4px_4px_10px_var(--shadow-dark),-4px_-4px_10px_var(--shadow-light)]"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span
+                            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg font-mono text-[11px] font-black ${
+                              idx === 0
+                                ? "bg-primary text-primary-foreground"
+                                : "bg-background text-muted-foreground shadow-[inset_2px_2px_4px_var(--shadow-dark),inset_-2px_-2px_4px_var(--shadow-light)]"
+                            }`}
+                          >
+                            {idx + 1}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-extrabold text-foreground">
+                              {zone.zoneName}
+                            </p>
+                            <p className="mt-0.5 text-[10px] text-muted-foreground tabular-nums">
+                              {isVietnamese
+                                ? `${zone.cameraCount} camera · ${zone.confirmedCount} đang xử lý · ${zone.resolvedCount} đã xong`
+                                : `${zone.cameraCount} cameras · ${zone.confirmedCount} active · ${zone.resolvedCount} resolved`}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="shrink-0 text-right">
+                          <p className="font-mono text-sm font-black tabular-nums text-primary">
+                            {zone.totalViolations}
+                          </p>
+                          <p className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+                            {isVietnamese ? "Sự cố" : "Incidents"}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="mt-2 flex items-center justify-between text-[10px] font-semibold text-muted-foreground tabular-nums">
+                        <span>
+                          {isVietnamese ? "Tỷ lệ khắc phục:" : "Resolved:"}{" "}
+                          <strong className="text-foreground">
+                            {resPct === null ? "—" : `${resPct}%`}
+                          </strong>
+                        </span>
+                        <span>
+                          {isVietnamese ? "Cảnh báo sai:" : "False alarms:"}{" "}
+                          <strong className="text-foreground">{zone.falseAlarmCount}</strong>
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border/60 py-10 text-center">
+                <Layers className="h-8 w-8 text-primary/50" />
+                <p className="text-xs font-bold text-foreground">
+                  {isVietnamese
+                    ? "Chưa có dữ liệu vi phạm theo khu vực"
+                    : "No zone breakdown data available"}
+                </p>
+              </div>
+            )}
+          </div>
         ) : (
           /* SITE COMPARISON VIEW */
           <div className="relative mt-4 flex flex-1 flex-col justify-between gap-3">
-            {siteStats.length > 0 ? (
+            {sitesLoading ? (
+              <div className="space-y-2.5">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="h-20 animate-pulse rounded-2xl bg-muted/50" />
+                ))}
+              </div>
+            ) : siteStats.length > 0 ? (
               <div className="max-h-[385px] space-y-2.5 overflow-y-auto pr-1">
                 {siteStats.map((site, idx) => {
                   const isSelected = selectedSiteId === site.siteId;
                   const selectSite = site.canSelect === false ? undefined : onSelectSite;
-                  return (
-                    <div
-                      key={site.siteId}
-                      onClick={selectSite ? () => selectSite(isSelected ? "" : site.siteId) : undefined}
-                      className={`rounded-2xl border p-3 transition-all ${
-                        selectSite ? "cursor-pointer" : ""
-                      } ${
-                        isSelected
-                          ? "border-primary/45 bg-background shadow-[inset_3px_3px_7px_var(--shadow-dark),inset_-3px_-3px_7px_var(--shadow-light)]"
-                          : "border-white/60 bg-background/90 shadow-[4px_4px_10px_var(--shadow-dark),-4px_-4px_10px_var(--shadow-light)] hover:border-primary/30 dark:border-white/5"
-                      }`}
-                    >
+                  const className = `w-full rounded-2xl border p-3 text-left transition-all ${
+                    selectSite ? "cursor-pointer" : ""
+                  } ${
+                    isSelected
+                      ? "border-primary/45 bg-background shadow-[inset_3px_3px_7px_var(--shadow-dark),inset_-3px_-3px_7px_var(--shadow-light)]"
+                      : "border-border/50 bg-background/90 shadow-[4px_4px_10px_var(--shadow-dark),-4px_-4px_10px_var(--shadow-light)] hover:border-primary/30"
+                  }`;
+                  const innerContent = (
+                    <>
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-2.5">
                           <span
@@ -513,10 +663,10 @@ export function ReportResolutionFunnelCard({
 
                         <div className="shrink-0 text-right">
                           <p className="font-mono text-sm font-black tabular-nums text-primary">
-                            {site.complianceRate.toFixed(1)}%
+                            {site.confirmedActive + site.resolvedCount > 0 ? `${site.resolutionRate}%` : "—"}
                           </p>
                           <p className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
-                            {isVietnamese ? "Tuân thủ" : "Compliance"}
+                            {isVietnamese ? "Khắc phục" : "Resolved"}
                           </p>
                         </div>
                       </div>
@@ -524,14 +674,14 @@ export function ReportResolutionFunnelCard({
                       <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-background shadow-[inset_2px_2px_4px_var(--shadow-dark),inset_-2px_-2px_4px_var(--shadow-light)]">
                         <div
                           className="h-full rounded-full bg-gradient-to-r from-primary/70 to-primary transition-all duration-500"
-                          style={{ width: `${Math.min(100, Math.max(4, site.complianceRate))}%` }}
+                          style={{ width: `${Math.min(100, Math.max(4, site.resolutionRate))}%` }}
                         />
                       </div>
 
                       <div className="mt-2 flex items-center justify-between text-[10px] font-semibold text-muted-foreground tabular-nums">
                         <span>
-                          {isVietnamese ? "Hoàn tất:" : "Resolved:"}{" "}
-                          <strong className="text-foreground">{site.resolutionRate}%</strong>
+                          {isVietnamese ? "Tuân thủ HSE:" : "Compliance:"}{" "}
+                          <strong className="text-foreground">{site.complianceRate.toFixed(1)}%</strong>
                         </span>
                         <span>
                           {isVietnamese ? "Chờ duyệt:" : "Pending:"}{" "}
@@ -544,6 +694,21 @@ export function ReportResolutionFunnelCard({
                           </strong>
                         </span>
                       </div>
+                    </>
+                  );
+
+                  return selectSite ? (
+                    <button
+                      key={site.siteId}
+                      type="button"
+                      onClick={() => selectSite(isSelected ? "" : site.siteId)}
+                      className={className}
+                    >
+                      {innerContent}
+                    </button>
+                  ) : (
+                    <div key={site.siteId} className={className}>
+                      {innerContent}
                     </div>
                   );
                 })}

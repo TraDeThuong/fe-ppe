@@ -1,4 +1,5 @@
 import type { PaginationMeta } from "./rbac.types";
+import type { AiPerformanceStatDto } from "./ai-metrics.types";
 
 /**
  * Contract Reporting & Statistics theo Backend smart-ppe-reporting-service.
@@ -44,7 +45,6 @@ export type ReportFileType = (typeof REPORT_FILE_TYPE)[keyof typeof REPORT_FILE_
 export const REPORT_TEMPLATE_STATUS = {
   ACTIVE: "ACTIVE",
   INACTIVE: "INACTIVE",
-  ARCHIVED: "ARCHIVED",
 } as const;
 
 export type ReportTemplateStatus =
@@ -194,6 +194,41 @@ export interface CameraStatDto {
   resolvedCount: number;
 }
 
+export interface SiteSummaryItemDto {
+  siteId: string;
+  summary: StatisticsSummaryDto;
+}
+
+export interface ZoneStatDto {
+  zoneId: string | null;
+  zoneName: string;
+  siteId: string | null;
+  cameraCount: number;
+  totalViolations: number;
+  confirmedCount: number;
+  falseAlarmCount: number;
+  resolvedCount: number;
+}
+
+export interface AggregatedReportDataDto {
+  reportId: string;
+  reportType: ReportType | string;
+  templateCode?: string;
+  templateName?: string;
+  siteId: string | null;
+  siteName?: string | null;
+  periodStart: string;
+  periodEnd: string;
+  generatedBy: string;
+  generatedAt: string;
+  summary: StatisticsSummaryDto;
+  violationsBreakdown: ViolationTypeStatDto[];
+  cameraRankings: CameraStatDto[];
+  zoneRankings?: ZoneStatDto[];
+  trends: TrendItemDto[];
+  aiPerformance?: AiPerformanceStatDto[];
+}
+
 // ============================================================================
 // 3. TEMPLATES & ASYNC GENERATION DTOS
 // ============================================================================
@@ -223,9 +258,17 @@ export interface CreateReportTemplateDto {
   version?: string;
 }
 
+export interface UpdateReportTemplateDto {
+  name?: string;
+  description?: string | null;
+  fileType?: ReportFileType | string;
+  version?: string;
+  status?: ReportTemplateStatus | "ACTIVE" | "INACTIVE";
+}
+
 export interface GenerateReportDto {
   templateId: string;
-  siteId: string;
+  siteId?: string | null;
   reportType: ReportType | string;
   periodStart: string;
   periodEnd: string;
@@ -246,8 +289,8 @@ export interface ReportContentResult {
 export interface ReportGenerationDto {
   id: string;
   templateId: string;
-  siteId: string;
-  siteName?: string;
+  siteId: string | null;
+  siteName?: string | null;
   reportType: ReportType | string;
   periodStart: string;
   periodEnd: string;
@@ -278,6 +321,27 @@ export interface ReportHistoryQueryDto {
   siteId?: string;
   reportType?: string;
   status?: string;
+}
+
+export interface ReportHistoryCountsQueryDto {
+  siteId?: string;
+}
+
+export interface ReportHistoryCountsDto {
+  total: number;
+  byType: {
+    DAILY: number;
+    WEEKLY: number;
+    MONTHLY: number;
+    VIOLATION_SUMMARY: number;
+    AI_PERFORMANCE: number;
+  };
+  byStatus: {
+    COMPLETED: number;
+    PROCESSING: number;
+    PENDING: number;
+    FAILED: number;
+  };
 }
 
 export interface ReportDownloadResult {
