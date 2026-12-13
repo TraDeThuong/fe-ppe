@@ -57,8 +57,12 @@ export function DeleteSiteDialog({
 
   const handleConfirm = async () => {
     if (!site || confirmDisabled) return;
-    await onConfirm(site.id, site.name, force);
-    handleOpenChange(false);
+    try {
+      await onConfirm(site.id, site.name, force);
+      handleOpenChange(false);
+    } catch {
+      // Mutation toast handles API errors; keep dialog open so the admin can retry or inspect code.
+    }
   };
 
   return (
@@ -123,10 +127,10 @@ export function DeleteSiteDialog({
         {isVi
           ? hasChildren
             ? `Công trường còn ${zoneCount} phân khu và ${restrictedCount} vùng hạn chế. Xóa thông thường sẽ bị từ chối — hãy lưu trữ công trường, xóa các phân khu trước, hoặc chọn xóa vĩnh viễn bên dưới.`
-            : "Xóa thông thường sẽ chuyển công trường sang trạng thái Lưu trữ (ARCHIVED) để giữ lại dữ liệu đối soát sự cố."
+            : "Xóa thông thường sẽ chuyển công trường sang trạng thái Lưu trữ để giữ lại dữ liệu đối soát sự cố."
           : hasChildren
             ? `This site still has ${zoneCount} zones and ${restrictedCount} restricted areas. A normal delete will be rejected — archive the site, delete its zones first, or choose permanent deletion below.`
-            : "A normal delete moves the site to ARCHIVED to preserve incident forensics."}
+            : "A normal delete moves the site to Archived to preserve incident forensics."}
       </p>
 
       <label className="mt-3 flex cursor-pointer items-start gap-2 rounded-xl p-2 hover:bg-surface-elevated/40">

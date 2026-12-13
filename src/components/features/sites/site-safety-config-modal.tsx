@@ -14,12 +14,16 @@ import {
 } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/form";
+import { useAuth } from "@/contexts/AuthContext";
 import { useSiteSafetyConfig, useUpdateSiteSafetyConfig } from "@/hooks/sites";
 import { useCan } from "@/hooks/use-can";
 import { useLocale } from "@/providers/locale-provider";
 import { aiMetricsService } from "@/services/ai-metrics.service";
 import {
   clampSiteConfirmationDuration,
+  formatModelVersionLabel,
+  isAdminRole,
   resolveSiteConfirmationDurations,
 } from "./site-helpers";
 import type { AiModelDto, SiteItem, UpdateSiteSafetyConfigPayload } from "@/types";
@@ -66,10 +70,12 @@ export function SiteSafetyConfigModal({
 }: SiteSafetyConfigModalProps) {
   const { t, locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
+  const { user: currentUser } = useAuth();
   const can = useCan();
   const canManage = can("PPE_SAFETY_CONFIG_MANAGE");
   const canReadSafety = can("PPE_SAFETY_CONFIG_READ") || canManage;
   const canReadModels = can("PPE_MODEL_READ");
+  const canChangeAiModel = isAdminRole(currentUser?.role) || can("PPE_MODEL_MANAGE");
   const isSiteActive = site?.status === "ACTIVE";
 
   const { data: config, isLoading: configLoading } = useSiteSafetyConfig(
@@ -112,7 +118,7 @@ export function SiteSafetyConfigModal({
   const modelVersions = aiModels.flatMap((model) =>
     (model.versions || []).map((ver) => ({
       id: ver.id,
-      label: `${model.name} v${ver.version} (${ver.status})`,
+      label: formatModelVersionLabel(model.name, ver.version, ver.status, isVietnamese),
     })),
   );
 
@@ -138,18 +144,32 @@ export function SiteSafetyConfigModal({
       vestConfirmationDuration: safeVestDuration,
       confidenceThreshold,
       cooldownDuration,
-      modelVersionId: modelVersionId ? modelVersionId : null,
+      ...(canChangeAiModel
+        ? { modelVersionId: modelVersionId ? modelVersionId : null }
+        : {}),
     };
 
-    await updateConfig.mutateAsync({
-      siteId: site.id,
-      payload,
-    });
+    try {
+      await updateConfig.mutateAsync({
+        siteId: site.id,
+        payload,
+      });
 
-    onOpenChange(false);
+      onOpenChange(false);
+    } catch {
+      // Mutation toast handles API errors; keep modal open so the user can retry.
+    }
   };
 
   const disabled = !canManage || !isSiteActive || configLoading || updateConfig.isPending;
+  const siteStatusLabel =
+    site?.status === "INACTIVE"
+      ? t("sites.status.inactive")
+      : site?.status === "COMPLETED"
+        ? t("sites.status.completed")
+        : site?.status === "ARCHIVED"
+          ? t("sites.status.archived")
+          : t("sites.status.active");
 
   return (
     <Modal
@@ -159,8 +179,39 @@ export function SiteSafetyConfigModal({
       description={t("sites.safetyConfig.desc")}
       icon={<Shield className="h-5 w-5 text-primary" />}
       size="md"
+      preventClose={updateConfig.isPending}
+      footer={
+        <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row sm:items-center sm:justify-end sm:gap-2.5">
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => onOpenChange(false)}
+            disabled={updateConfig.isPending}
+            className="w-full sm:w-auto"
+          >
+            {canManage ? t("common.cancel") : isVietnamese ? "Đóng" : "Close"}
+          </Button>
+
+          {canManage && (
+            <Button
+              type="submit"
+              form="site-safety-config-form"
+              variant="primary"
+              disabled={disabled}
+              className="flex w-full items-center justify-center gap-2 sm:w-auto"
+            >
+              {updateConfig.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Save className="h-4 w-4" />
+              )}
+              <span>{t("sites.safetyConfig.save")}</span>
+            </Button>
+          )}
+        </div>
+      }
     >
-      <form onSubmit={handleSave} className="space-y-5">
+      <form id="site-safety-config-form" onSubmit={handleSave} className="space-y-5">
         {/* Site Header Banner */}
         <div className="flex items-center justify-between rounded-xl border border-border/40 bg-surface/60 p-3">
           <span className="font-mono text-xs font-bold text-primary">
@@ -172,18 +223,18 @@ export function SiteSafetyConfigModal({
         </div>
 
         {!isSiteActive && site && (
-          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+          <div className="rounded-xl border border-amber-300/70 bg-amber-100/70 px-3 py-2 text-xs text-amber-900 dark:border-amber-700/50 dark:bg-amber-950/40 dark:text-amber-300">
             {isVietnamese
-              ? `Công trường đang ở trạng thái ${site.status}. Chỉ công trường ACTIVE mới được chỉnh sửa quy tắc.`
-              : `Site status is ${site.status}. Only ACTIVE sites can update safety rules.`}
+              ? `Công trường đang ở trạng thái ${siteStatusLabel}. Chỉ công trường đang hoạt động mới được chỉnh sửa quy tắc.`
+              : `Site status is ${siteStatusLabel}. Only active sites can update safety rules.`}
           </div>
         )}
 
         {/* Mandatory PPE Toggles */}
         <div className="space-y-3">
-          <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             {t("sites.safetyConfig.mandatoryPpe")}
-          </label>
+          </p>
 
           <div className="space-y-2">
             {/* Hard Hat */}
@@ -199,19 +250,19 @@ export function SiteSafetyConfigModal({
                   </p>
                 </div>
               </div>
-              <input
-                type="checkbox"
+              <Switch
+                id="modal-toggle-no-helmet"
                 checked={enableNoHelmet}
                 disabled={disabled}
-                onChange={(e) => setEnableNoHelmet(e.target.checked)}
-                className="h-4 w-4 rounded border-border/40 text-primary focus:ring-primary"
+                onCheckedChange={setEnableNoHelmet}
+                size="sm"
               />
             </div>
 
             {/* Safety Vest */}
             <div className="flex items-center justify-between rounded-xl border border-border/30 bg-surface/40 p-3 shadow-nm-inset">
               <div className="flex items-center gap-2.5">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent/20 text-accent">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-100/85 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
                   <Shirt className="h-4 w-4" />
                 </span>
                 <div>
@@ -221,20 +272,20 @@ export function SiteSafetyConfigModal({
                   </p>
                 </div>
               </div>
-              <input
-                type="checkbox"
+              <Switch
+                id="modal-toggle-no-vest"
                 checked={enableNoVest}
                 disabled={disabled}
-                onChange={(e) => setEnableNoVest(e.target.checked)}
-                className="h-4 w-4 rounded border-border/40 text-primary focus:ring-primary"
+                onCheckedChange={setEnableNoVest}
+                size="sm"
               />
             </div>
 
             {/* Restricted Area Alert */}
             <div className="flex items-center justify-between rounded-xl border border-border/30 bg-surface/40 p-3 shadow-nm-inset">
               <div className="flex items-center gap-2.5">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                  <AlertOctagon className="h-4 w-4 text-accent" />
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-danger/10 text-danger">
+                  <AlertOctagon className="h-4 w-4" />
                 </span>
                 <div>
                   <p className="text-xs font-bold text-foreground">{t("sites.safetyConfig.restrictedTitle")}</p>
@@ -243,12 +294,12 @@ export function SiteSafetyConfigModal({
                   </p>
                 </div>
               </div>
-              <input
-                type="checkbox"
+              <Switch
+                id="modal-toggle-restricted"
                 checked={enableRestrictedArea}
                 disabled={disabled}
-                onChange={(e) => setEnableRestrictedArea(e.target.checked)}
-                className="h-4 w-4 rounded border-border/40 text-primary focus:ring-primary"
+                onCheckedChange={setEnableRestrictedArea}
+                size="sm"
               />
             </div>
           </div>
@@ -259,7 +310,10 @@ export function SiteSafetyConfigModal({
           {/* Helmet Confirmation Duration (NO_HELMET) */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+              <label
+                htmlFor="modal-range-helmet"
+                className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"
+              >
                 <HardHat className="h-3.5 w-3.5 text-primary" />
                 <span>{t("sites.safetyConfig.confirmHelmet")}</span>
               </label>
@@ -268,6 +322,7 @@ export function SiteSafetyConfigModal({
               </span>
             </div>
             <input
+              id="modal-range-helmet"
               type="range"
               min={1}
               max={60}
@@ -277,7 +332,7 @@ export function SiteSafetyConfigModal({
               onChange={(e) =>
                 setHelmetConfirmationDuration(Number(e.target.value))
               }
-              className="w-full accent-primary"
+              className="h-2 w-full cursor-pointer appearance-none rounded-full bg-surface shadow-[inset_2px_2px_4px_rgba(0,0,0,0.12)] accent-primary dark:bg-black/50"
             />
             <p className="text-[10px] text-muted-foreground">
               {t("sites.safetyConfig.confirmHelmetHelp")}
@@ -287,15 +342,19 @@ export function SiteSafetyConfigModal({
           {/* Vest Confirmation Duration (NO_VEST) */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-                <Shirt className="h-3.5 w-3.5 text-accent" />
+              <label
+                htmlFor="modal-range-vest"
+                className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"
+              >
+                <Shirt className="h-3.5 w-3.5 text-amber-700 dark:text-amber-400" />
                 <span>{t("sites.safetyConfig.confirmVest")}</span>
               </label>
-              <span className="font-mono text-xs font-bold text-accent">
+              <span className="font-mono text-xs font-bold text-amber-800 dark:text-amber-300">
                 {vestConfirmationDuration}s
               </span>
             </div>
             <input
+              id="modal-range-vest"
               type="range"
               min={1}
               max={60}
@@ -305,7 +364,7 @@ export function SiteSafetyConfigModal({
               onChange={(e) =>
                 setVestConfirmationDuration(Number(e.target.value))
               }
-              className="w-full accent-accent"
+              className="h-2 w-full cursor-pointer appearance-none rounded-full bg-surface shadow-[inset_2px_2px_4px_rgba(0,0,0,0.12)] accent-amber-600 dark:bg-black/50 dark:accent-amber-400"
             />
             <p className="text-[10px] text-muted-foreground">
               {t("sites.safetyConfig.confirmVestHelp")}
@@ -315,7 +374,10 @@ export function SiteSafetyConfigModal({
           {/* AI Confidence Threshold */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-semibold text-muted-foreground">
+              <label
+                htmlFor="modal-range-confidence"
+                className="text-xs font-semibold text-muted-foreground"
+              >
                 {t("sites.safetyConfig.aiConfidence")}
               </label>
               <span className="font-mono text-xs font-bold text-primary">
@@ -323,6 +385,7 @@ export function SiteSafetyConfigModal({
               </span>
             </div>
             <input
+              id="modal-range-confidence"
               type="range"
               min={0.1}
               max={0.99}
@@ -330,7 +393,7 @@ export function SiteSafetyConfigModal({
               value={confidenceThreshold}
               disabled={disabled}
               onChange={(e) => setConfidenceThreshold(Number(e.target.value))}
-              className="w-full accent-primary"
+              className="h-2 w-full cursor-pointer appearance-none rounded-full bg-surface shadow-[inset_2px_2px_4px_rgba(0,0,0,0.12)] accent-primary dark:bg-black/50"
             />
             <p className="text-[10px] text-muted-foreground">
               {t("sites.safetyConfig.aiConfidenceHelp")}
@@ -340,11 +403,14 @@ export function SiteSafetyConfigModal({
           {/* Cooldown Duration */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+              <label
+                htmlFor="modal-range-cooldown"
+                className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"
+              >
                 <Timer className="h-3.5 w-3.5 text-primary" />
                 <span>
                   {isVietnamese
-                    ? "Thời gian Cooldown chống lặp"
+                    ? "Thời gian chờ chống lặp"
                     : "Alert Cooldown Duration"}
                 </span>
               </label>
@@ -353,6 +419,7 @@ export function SiteSafetyConfigModal({
               </span>
             </div>
             <input
+              id="modal-range-cooldown"
               type="range"
               min={5}
               max={300}
@@ -360,30 +427,35 @@ export function SiteSafetyConfigModal({
               value={cooldownDuration}
               disabled={disabled}
               onChange={(e) => setCooldownDuration(Number(e.target.value))}
-              className="w-full accent-primary"
+              className="h-2 w-full cursor-pointer appearance-none rounded-full bg-surface shadow-[inset_2px_2px_4px_rgba(0,0,0,0.12)] accent-primary dark:bg-black/50"
             />
             <p className="text-[10px] text-muted-foreground">
               {isVietnamese
-                ? "Khoảng nghỉ tối thiểu (5–300s) giữa hai cảnh báo trùng lặp"
-                : "Minimum interval (5–300s) between repeated alerts"}
+                ? "Khoảng nghỉ tối thiểu từ 5 đến 300 giây giữa hai cảnh báo trùng lặp"
+                : "Minimum interval from 5 to 300 seconds between repeated alerts"}
             </p>
           </div>
 
           {/* Model Version Selector */}
           {modelVersions.length > 0 && (
             <div className="space-y-1.5 sm:col-span-2">
-              <label className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+              <label
+                htmlFor="modal-ai-model-version"
+                className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"
+              >
                 <Cpu className="h-3.5 w-3.5 text-primary" />
                 <span>{isVietnamese ? "Phiên bản mô hình AI áp dụng" : "AI Model Version"}</span>
               </label>
               <select
+                id="modal-ai-model-version"
+                name="modelVersionId"
                 value={modelVersionId}
-                disabled={disabled}
+                disabled={disabled || !canChangeAiModel}
                 onChange={(e) => setModelVersionId(e.target.value)}
-                className="w-full rounded-xl border border-border/40 bg-surface px-3 py-2 text-xs text-foreground shadow-nm-inset focus:border-primary focus:outline-none"
+                className="w-full rounded-xl border border-border/40 bg-surface px-3 py-2 text-xs text-foreground shadow-nm-inset focus:border-primary focus:outline-none disabled:cursor-not-allowed disabled:opacity-65"
               >
                 <option value="">
-                  {isVietnamese ? "Mặc định theo hệ thống (Active Global)" : "System Default (Active Global)"}
+                  {isVietnamese ? "Mặc định theo cấu hình toàn hệ thống" : "System global default"}
                 </option>
                 {modelVersions.map((v) => (
                   <option key={v.id} value={v.id}>
@@ -391,35 +463,14 @@ export function SiteSafetyConfigModal({
                   </option>
                 ))}
               </select>
-            </div>
-          )}
-        </div>
-
-        {/* Actions */}
-        <div className="flex items-center justify-end gap-3 pt-3">
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() => onOpenChange(false)}
-            disabled={updateConfig.isPending}
-          >
-            {t("common.cancel")}
-          </Button>
-
-          {canManage && (
-            <Button
-              type="submit"
-              variant="primary"
-              disabled={disabled}
-              className="flex items-center gap-2"
-            >
-              {updateConfig.isPending ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Save className="h-4 w-4" />
+              {!canChangeAiModel && (
+                <p className="text-[10px] text-muted-foreground">
+                  {isVietnamese
+                    ? "Chỉ Quản trị viên hoặc tài khoản có quyền quản lý mô hình AI mới được thay đổi phiên bản mô hình."
+                    : "Only Administrators or users with AI model management permission can change the model version."}
+                </p>
               )}
-              <span>{t("sites.safetyConfig.save")}</span>
-            </Button>
+            </div>
           )}
         </div>
       </form>

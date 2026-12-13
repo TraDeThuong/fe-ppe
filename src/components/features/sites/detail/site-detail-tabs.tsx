@@ -196,7 +196,7 @@ export function SiteDetailTabs({
           ref={scrollContainerRef}
           onScroll={checkScroll}
           className="
-            flex items-center gap-1 sm:gap-1.5 overflow-x-auto scrollbar-none scroll-smooth
+            flex items-center gap-1 overflow-x-auto scrollbar-none scroll-smooth
             py-0.5 px-0.5
           "
         >
@@ -213,8 +213,8 @@ export function SiteDetailTabs({
                 aria-selected={isSelected}
                 onClick={() => onTabChange(tab.key)}
                 className={`
-                  group relative flex shrink-0 items-center gap-1.5 sm:gap-2
-                  h-9 sm:h-10 px-2.5 sm:px-3.5 rounded-xl
+                  group relative flex shrink-0 items-center gap-1.5
+                  h-9 sm:h-10 px-2.5 rounded-xl text-xs whitespace-nowrap
                   text-xs font-semibold select-none
                   transition-all duration-200 outline-none
                   ${
@@ -241,9 +241,9 @@ export function SiteDetailTabs({
                   `}
                 />
 
-                {/* Responsive Label: Short on xs, Full on sm+ */}
-                <span className="sm:hidden tracking-tight">{tab.labelShort}</span>
-                <span className="hidden sm:inline tracking-tight">{tab.labelFull}</span>
+                {/* Responsive Label: Short up to xl (fits 6 tabs at 1366px), Full on 2xl */}
+                <span className="2xl:hidden tracking-tight">{tab.labelShort}</span>
+                <span className="hidden 2xl:inline tracking-tight">{tab.labelFull}</span>
 
                 {/* Badge Indicator */}
                 {tab.badge !== undefined && (

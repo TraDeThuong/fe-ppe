@@ -143,8 +143,8 @@ export const CameraLiveRulesTray = memo(function CameraLiveRulesTray({
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-[11px] font-extrabold uppercase tracking-wider text-primary">
               {isVietnamese
-                ? "03. Luật & Ngưỡng Sustain"
-                : "03. Rules & Sustain Thresholds"}
+                ? "03. Quy tắc & Thời gian xác nhận"
+                : "03. Rules & Confirmation Timers"}
             </span>
             {safetySource && (
               <span
@@ -184,16 +184,16 @@ export const CameraLiveRulesTray = memo(function CameraLiveRulesTray({
                         ? "Đang đặt lại..."
                         : "Resetting..."
                       : isVietnamese
-                        ? "Khôi phục theo Site"
-                        : "Reset to Site"}
+                        ? "Khôi phục theo công trường"
+                        : "Reset to site"}
                   </span>
                 </button>
               )}
-            <span className="rounded-full bg-accent/15 px-2.5 py-0.5 text-[10px] font-bold text-accent">
+            <span className="rounded-full border border-amber-300/70 bg-amber-100/85 px-2.5 py-0.5 text-[10px] font-bold text-amber-800 dark:border-amber-700/50 dark:bg-amber-950/50 dark:text-amber-300">
               {!canEditRules
                 ? isVietnamese
-                  ? "Chỉ xem ngưỡng (Cần quyền Safety Config)"
-                  : "Rules Read-only (Requires Safety Config)"
+                  ? "Chỉ xem ngưỡng an toàn"
+                  : "Rules read-only"
                 : isVietnamese
                   ? "Áp dụng khi bắt đầu hoặc khởi chạy lại"
                   : "Applied on start or restart"}
@@ -206,8 +206,8 @@ export const CameraLiveRulesTray = memo(function CameraLiveRulesTray({
           {[
             {
               key: "helmet",
-              label: isVietnamese ? "Sustain Mũ (s)" : "Helmet Sustain (s)",
-              ruleTag: "NO_HELMET",
+              label: isVietnamese ? "Xác nhận thiếu mũ (giây)" : "Helmet confirm (s)",
+              ruleTag: isVietnamese ? "Mũ bảo hộ" : "Helmet",
               enabled: enableNoHelmet,
               value: confirmHelmetSec,
               fallback: 2.0,
@@ -215,8 +215,8 @@ export const CameraLiveRulesTray = memo(function CameraLiveRulesTray({
             },
             {
               key: "vest",
-              label: isVietnamese ? "Sustain Áo (s)" : "Vest Sustain (s)",
-              ruleTag: "NO_VEST",
+              label: isVietnamese ? "Xác nhận thiếu áo (giây)" : "Vest confirm (s)",
+              ruleTag: isVietnamese ? "Áo phản quang" : "Vest",
               enabled: enableNoVest,
               value: confirmVestSec,
               fallback: 4.0,
@@ -296,7 +296,7 @@ export const CameraLiveRulesTray = memo(function CameraLiveRulesTray({
               <div className="flex items-center gap-1.5">
                 <span className="size-2 shrink-0 rounded-full bg-primary" />
                 <span className="text-xs font-bold text-foreground">
-                  {isVietnamese ? "Cooldown lặp (s)" : "Alert Cooldown (s)"}
+                  {isVietnamese ? "Thời gian chờ chống lặp (giây)" : "Alert Cooldown (s)"}
                 </span>
               </div>
               <p className="mt-0.5 pl-3.5 font-mono text-[10px] text-muted-foreground">
@@ -329,28 +329,28 @@ export const CameraLiveRulesTray = memo(function CameraLiveRulesTray({
           {[
             {
               key: "no_helmet",
-              label: "NO_HELMET",
+              label: isVietnamese ? "Mũ bảo hộ" : "Hard Hat",
               checked: enableNoHelmet,
               onChange: onEnableNoHelmetChange,
-              mono: true,
+              mono: false,
             },
             {
               key: "no_vest",
-              label: "NO_VEST",
+              label: isVietnamese ? "Áo phản quang" : "Safety Vest",
               checked: enableNoVest,
               onChange: onEnableNoVestChange,
-              mono: true,
+              mono: false,
             },
             {
               key: "restricted_area",
-              label: "RESTRICTED_AREA",
+              label: isVietnamese ? "Vùng cấm" : "Restricted Area",
               checked: enableRestrictedArea,
               onChange: onEnableRestrictedAreaChange,
-              mono: true,
+              mono: false,
             },
             {
               key: "scene_cut",
-              label: "Scene Cut",
+              label: isVietnamese ? "Chuyển cảnh" : "Scene Cut",
               checked: enableSceneCut,
               onChange: onEnableSceneCutChange,
               mono: false,

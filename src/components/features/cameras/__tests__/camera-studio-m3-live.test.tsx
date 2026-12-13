@@ -155,7 +155,7 @@ describe("M3 Camera Studio Live Components", () => {
         root.render(<Harness />);
       });
 
-      const helmetInput = container.querySelector('input[aria-label="Sustain Mũ (s)"]') as HTMLInputElement;
+      const helmetInput = container.querySelector('input[aria-label="Xác nhận thiếu mũ (giây)"]') as HTMLInputElement;
       assert.ok(helmetInput);
       assert.equal(helmetInput.getAttribute("min"), "1");
       assert.equal(helmetInput.getAttribute("max"), "60");

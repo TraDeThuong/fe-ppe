@@ -4,6 +4,7 @@ import type { TableProps } from "@/components/ui/table";
 
 import { useRouter } from "next/navigation";
 
+import { SiteStatusBadge } from "./site-status-badge";
 import { useCan } from "@/hooks/use-can";
 import { useLocale } from "@/providers/locale-provider";
 import type { SiteItem } from "@/types";
@@ -15,6 +16,7 @@ export interface SiteTableProps {
   onEdit: (site: SiteItem) => void;
   onDelete: (site: SiteItem) => void;
   onArchive?: (site: SiteItem) => void;
+  canDelete?: boolean;
   loading?: boolean;
   tableState?: Partial<TableProps<SiteItem>>;
 }
@@ -26,6 +28,7 @@ export function SiteTable({
   onEdit,
   onDelete,
   onArchive,
+  canDelete,
   loading = false,
   tableState,
 }: SiteTableProps) {
@@ -33,6 +36,7 @@ export function SiteTable({
   const can = useCan();
   const { t, locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
+  const allowDelete = canDelete !== undefined ? canDelete && can("PPE_SITE_MANAGE") : can("PPE_SITE_MANAGE");
 
   return (<Table
     data={sites}
@@ -96,7 +100,7 @@ export function SiteTable({
           site._count?.restrictedAreas ??
           0;
         return <div className={""}>
-          <span className="font-mono text-xs font-semibold text-accent">
+          <span className="font-mono text-xs font-semibold text-amber-800 dark:text-amber-300">
             {restrictedCount} {t("sites.units.restricted")}
           </span>
         </div>;
@@ -107,32 +111,11 @@ export function SiteTable({
       header: t("sites.table.status"),
       accessorFn: (site) => site.status,
       enableSorting: true,
-      cell: ({ row }) => {
-        const site = row.original;
-        const isActive = site.status === "ACTIVE";
-        return <div className={""}>
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold border ${isActive
-                ? "bg-primary/10 text-primary border-primary/20"
-                : "bg-muted/40 text-muted-foreground border-border/40"
-              }`}
-          >
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${isActive ? "bg-primary animate-pulse" : "bg-muted-foreground/60"
-                }`}
-            />
-            {isActive
-              ? t("sites.status.active")
-              : site.status === "INACTIVE"
-                ? t("sites.status.inactive")
-                : site.status === "COMPLETED"
-                  ? t("sites.status.completed")
-                  : site.status === "ARCHIVED"
-                    ? t("sites.status.archived")
-                    : t("sites.status.suspended")}
-          </span>
-        </div>;
-      }
+      cell: ({ row }) => (
+        <div>
+          <SiteStatusBadge status={row.original.status} />
+        </div>
+      )
     },
     {
       id: "actions",
@@ -167,7 +150,7 @@ export function SiteTable({
           id: 'delete',
           label: t('sites.actions.delete'),
           variant: 'danger',
-          hidden: !can('PPE_SITE_MANAGE'),
+          hidden: !allowDelete,
           onClick: onDelete
         }
       ]} />

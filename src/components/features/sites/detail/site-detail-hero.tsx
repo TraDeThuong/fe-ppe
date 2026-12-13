@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PhoneReveal } from "@/components/ui/phone-reveal";
+import { SiteStatusBadge } from "../site-status-badge";
 import { useLocale } from "@/providers/locale-provider";
 import { resolveDisplayOfficers, toDateInputValue } from "../site-helpers";
 import type { SiteContactOfficer, SiteItem } from "@/types";
@@ -132,10 +133,11 @@ return (
               variant="outline"
               size="sm"
               onClick={onExportReport}
-              className="hidden h-8 rounded-xl border-transparent px-3 text-xs text-muted-foreground shadow-none hover:bg-background/70 hover:text-foreground md:inline-flex"
+              title={t("sites.detail.exportReport")}
+              className="inline-flex h-8 rounded-xl border-transparent px-2 sm:px-3 text-xs text-muted-foreground shadow-none hover:bg-background/70 hover:text-foreground"
             >
-              <FileDown className="mr-1.5 h-3.5 w-3.5" />
-              <span>{t("sites.detail.exportReport")}</span>
+              <FileDown className="h-3.5 w-3.5 md:mr-1.5" />
+              <span className="hidden md:inline">{t("sites.detail.exportReport")}</span>
             </Button>
           )}
 
@@ -224,37 +226,7 @@ return (
               </p>
 
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                <span
-                  className={`
-                    inline-flex items-center gap-1.5 sm:gap-2 rounded-full px-2.5 sm:px-3 py-1 sm:py-1.5
-                    border text-[10px] sm:text-[11px] font-bold
-                    shadow-[2px_2px_5px_var(--shadow-dark),-2px_-2px_5px_rgba(255,255,255,0.85)]
-                    ${
-                      isActive
-                        ? "border-primary/20 bg-primary/[0.09] text-primary"
-                        : "border-border/50 bg-background/70 text-muted-foreground"
-                    }
-                    dark:shadow-[2px_2px_5px_rgba(0,0,0,0.35),-1px_-1px_4px_rgba(255,255,255,0.025)]
-                  `}
-                >
-                  <span className="relative flex h-2 w-2">
-                    {isActive && (
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary/40" />
-                    )}
-                    <span
-                      className={`relative inline-flex h-2 w-2 rounded-full ${
-                        isActive ? "bg-primary" : "bg-muted-foreground/50"
-                      }`}
-                    />
-                  </span>
-                  {isActive
-                    ? t("sites.status.active")
-                    : site.status === "COMPLETED"
-                      ? t("sites.status.completed")
-                      : site.status === "ARCHIVED"
-                        ? t("sites.status.archived")
-                        : t("sites.status.inactive")}
-                </span>
+                <SiteStatusBadge status={site.status} />
 
                 {(startStr || endStr) && (
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-border/40 bg-background/60 px-2.5 py-1 font-mono text-[10px] font-semibold text-muted-foreground">
@@ -267,12 +239,24 @@ return (
               </div>
 
               {!isActive && (
-                <div className="mt-2.5 flex items-center gap-2 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-1.5 text-[11px] text-amber-700 dark:text-amber-300">
+                <div className="mt-2.5 flex items-center gap-2 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-1.5 text-[11px] text-amber-800 dark:text-amber-300">
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                   <span>
                     {isVietnamese
-                      ? `Công trường đang ở trạng thái ${site.status}. Tạo mới phân khu, vùng cấm và thay đổi quy tắc an toàn công trường sẽ bị khóa.`
-                      : `Site status is ${site.status}. Creating zones/restricted areas and editing site safety rules are restricted.`}
+                      ? `Công trường hiện đang ở trạng thái ${
+                          site.status === "COMPLETED"
+                            ? t("sites.status.completed")
+                            : site.status === "ARCHIVED"
+                              ? t("sites.status.archived")
+                              : t("sites.status.inactive")
+                        }. Thao tác tạo phân khu, vùng cấm và thay đổi quy tắc an toàn sẽ tạm khóa.`
+                      : `Site status is ${
+                          site.status === "COMPLETED"
+                            ? t("sites.status.completed")
+                            : site.status === "ARCHIVED"
+                              ? t("sites.status.archived")
+                              : t("sites.status.inactive")
+                        }. Creating zones/restricted areas and editing site safety rules are restricted.`}
                   </span>
                 </div>
               )}
@@ -320,15 +304,6 @@ return (
                 </p>
               </div>
             )}
-          </div>
-
-          {/* Small visual divider */}
-          <div className="flex items-center gap-2 px-1">
-            <span className="h-1.5 w-1.5 rounded-full bg-primary/70" />
-            <span className="h-px w-8 bg-gradient-to-r from-primary/40 to-transparent" />
-            <span className="text-[10px] font-semibold tracking-wide text-muted-foreground/70">
-              {isVietnamese ? "THÔNG TIN CÔNG TRƯỜNG" : "SITE OVERVIEW"}
-            </span>
           </div>
         </div>
 

@@ -70,15 +70,15 @@ export function useDeleteSite() {
       queryClient.invalidateQueries({ queryKey: siteKeys.all });
       queryClient.invalidateQueries({ queryKey: cameraKeys.all });
       if (!force) {
-        // SEC-20: không force thì BE chỉ chuyển công trường sang ARCHIVED.
+        // SEC-20: không force thì BE chỉ chuyển công trường sang trạng thái lưu trữ.
         toast.success(
           name
             ? pickLocaleText(
-                `Đã lưu trữ công trường "${name}" (ARCHIVED) thay vì xóa.`,
+                `Đã lưu trữ công trường "${name}" thay vì xóa.`,
                 `Site "${name}" was archived instead of deleted.`,
               )
             : pickLocaleText(
-                "Đã lưu trữ công trường (ARCHIVED) thay vì xóa.",
+                "Đã lưu trữ công trường thay vì xóa.",
                 "Site was archived instead of deleted.",
               ),
         );

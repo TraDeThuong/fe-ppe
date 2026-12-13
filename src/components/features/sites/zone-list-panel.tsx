@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Edit2, Layers, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { AlertTriangle, Edit2, Layers, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
 import {
   useCreateZone,
   useDeleteZone,
@@ -13,18 +14,22 @@ import { useCan } from "@/hooks/use-can";
 import { isCodeTaken, sanitizeManualCode } from "@/lib/code-generator";
 import { useLocale } from "@/providers/locale-provider";
 import { generateUniqueZoneCode } from "./site-helpers";
-import type { ZoneItem, ZoneStatus } from "@/types";
+import { ZoneStatusBadge } from "./site-status-badge";
+import type { SiteStatus, ZoneItem, ZoneStatus } from "@/types";
 
 export interface ZoneListPanelProps {
   siteId: string;
+  siteStatus?: SiteStatus | string;
 }
 
-export function ZoneListPanel({ siteId }: ZoneListPanelProps) {
+export function ZoneListPanel({ siteId, siteStatus }: ZoneListPanelProps) {
   const { t, locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
   const can = useCan();
   const canRead = can("PPE_ZONE_READ");
   const canManage = can("PPE_ZONE_MANAGE");
+  const isSiteActive = !siteStatus || siteStatus === "ACTIVE";
+  const canWrite = canManage && isSiteActive;
 
   const { data: zones = [], isLoading } = useSiteZones(
     siteId,
@@ -40,6 +45,7 @@ export function ZoneListPanel({ siteId }: ZoneListPanelProps) {
   const [status, setStatus] = useState<ZoneStatus>("ACTIVE");
   const [editingZoneId, setEditingZoneId] = useState<string | null>(null);
   const [isAdding, setIsAdding] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<ZoneItem | null>(null);
 
   const existingZoneCodes = useMemo(
     () =>
@@ -79,28 +85,32 @@ export function ZoneListPanel({ siteId }: ZoneListPanelProps) {
         ? sanitizedManual
         : generateUniqueZoneCode(name, existingZoneCodes, false);
 
-    if (editingZoneId) {
-      await updateZone.mutateAsync({
-        siteId,
-        zoneId: editingZoneId,
-        payload: {
-          name: name.trim(),
-          code: formattedCode,
-          status,
-        },
-      });
-    } else {
-      await createZone.mutateAsync({
-        siteId,
-        payload: {
-          name: name.trim(),
-          code: formattedCode,
-          status,
-        },
-      });
-    }
+    try {
+      if (editingZoneId) {
+        await updateZone.mutateAsync({
+          siteId,
+          zoneId: editingZoneId,
+          payload: {
+            name: name.trim(),
+            code: formattedCode,
+            status,
+          },
+        });
+      } else {
+        await createZone.mutateAsync({
+          siteId,
+          payload: {
+            name: name.trim(),
+            code: formattedCode,
+            status,
+          },
+        });
+      }
 
-    resetForm();
+      resetForm();
+    } catch {
+      // Handled by mutation toast; keep inline form open so user can adjust inputs.
+    }
   };
 
   const handleStartEdit = (zone: ZoneItem) => {
@@ -112,13 +122,15 @@ export function ZoneListPanel({ siteId }: ZoneListPanelProps) {
     setIsAdding(true);
   };
 
-  const handleDelete = async (zone: ZoneItem) => {
+  const confirmDelete = async () => {
+    if (!deleteTarget || deleteZone.isPending) return;
     try {
       await deleteZone.mutateAsync({
         siteId,
-        zoneId: zone.id,
-        name: zone.name,
+        zoneId: deleteTarget.id,
+        name: deleteTarget.name,
       });
+      setDeleteTarget(null);
     } catch {
       // Handled by toast; if zone contains restricted areas, user can force-delete in Spatial Zones tab
     }
@@ -128,8 +140,16 @@ export function ZoneListPanel({ siteId }: ZoneListPanelProps) {
 
   return (
     <div className="space-y-4">
+      {canManage && !isSiteActive && (
+        <div className="rounded-xl border border-amber-300/70 bg-amber-100/70 px-3 py-2 text-xs text-amber-900 dark:border-amber-700/50 dark:bg-amber-950/40 dark:text-amber-300">
+          {isVietnamese
+            ? "Công trường hiện không ở trạng thái hoạt động, nên không thể thêm hoặc chỉnh sửa phân khu."
+            : "This site is not active, so zones cannot be added or modified."}
+        </div>
+      )}
+
       {/* Add/Edit Zone Trigger / Form */}
-      {canManage && !isAdding && (
+      {canWrite && !isAdding && (
         <Button
           variant="outline"
           size="sm"
@@ -147,13 +167,16 @@ export function ZoneListPanel({ siteId }: ZoneListPanelProps) {
         </Button>
       )}
 
-      {canManage && isAdding && (
+      {canWrite && isAdding && (
         <form
           onSubmit={handleSubmit}
           className="space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-3.5"
         >
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <input
+              id="drawer-zone-name"
+              name="zoneName"
+              aria-label={t("sites.zones.namePlaceholder")}
               type="text"
               value={name}
               onChange={(e) => {
@@ -175,6 +198,9 @@ export function ZoneListPanel({ siteId }: ZoneListPanelProps) {
             />
             <div className="relative flex items-center">
               <input
+                id="drawer-zone-code"
+                name="zoneCode"
+                aria-label={t("sites.zones.codePlaceholder")}
                 type="text"
                 value={code}
                 onChange={(e) => {
@@ -190,8 +216,13 @@ export function ZoneListPanel({ siteId }: ZoneListPanelProps) {
                 onClick={handleRandomizeCode}
                 title={
                   isVietnamese
-                    ? "Random mã phân khu không trùng"
-                    : "Randomize unique zone code"
+                    ? "Tạo mã phân khu tự động không trùng"
+                    : "Generate unique zone code"
+                }
+                aria-label={
+                  isVietnamese
+                    ? "Tạo mã phân khu tự động không trùng"
+                    : "Generate unique zone code"
                 }
                 className="absolute right-1.5 rounded-md p-1 text-primary hover:bg-primary/15 transition"
               >
@@ -199,13 +230,16 @@ export function ZoneListPanel({ siteId }: ZoneListPanelProps) {
               </button>
             </div>
             <select
+              id="drawer-zone-status"
+              name="zoneStatus"
+              aria-label={t("sites.form.status")}
               value={status}
               onChange={(e) => setStatus(e.target.value as ZoneStatus)}
               className="rounded-lg border border-border/50 bg-background/80 px-3 py-1.5 text-xs shadow-nm-inset focus:border-primary focus:outline-none"
             >
-              <option value="ACTIVE">ACTIVE</option>
-              <option value="INACTIVE">INACTIVE</option>
-              <option value="MAINTENANCE">MAINTENANCE</option>
+              <option value="ACTIVE">{isVietnamese ? "Hoạt động" : "Active"}</option>
+              <option value="INACTIVE">{isVietnamese ? "Tạm dừng" : "Inactive"}</option>
+              <option value="MAINTENANCE">{isVietnamese ? "Bảo trì" : "Maintenance"}</option>
             </select>
           </div>
 
@@ -272,16 +306,15 @@ export function ZoneListPanel({ siteId }: ZoneListPanelProps) {
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
-                <span className="rounded bg-surface-elevated px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
-                  {zone.status}
-                </span>
+                <ZoneStatusBadge status={zone.status} />
 
-                {canManage && (
+                {canWrite && (
                   <>
                     <button
                       type="button"
                       onClick={() => handleStartEdit(zone)}
                       title={isVietnamese ? "Sửa phân khu" : "Edit zone"}
+                      aria-label={isVietnamese ? `Sửa ${zone.name}` : `Edit ${zone.name}`}
                       className="rounded-lg p-1.5 text-muted-foreground hover:bg-surface-elevated hover:text-primary transition"
                     >
                       <Edit2 className="h-3.5 w-3.5" />
@@ -289,9 +322,10 @@ export function ZoneListPanel({ siteId }: ZoneListPanelProps) {
 
                     <button
                       type="button"
-                      onClick={() => handleDelete(zone)}
+                      onClick={() => setDeleteTarget(zone)}
                       disabled={deleteZone.isPending}
                       title={isVietnamese ? "Xóa phân khu" : "Delete zone"}
+                      aria-label={isVietnamese ? `Xóa ${zone.name}` : `Delete ${zone.name}`}
                       className="rounded-lg p-1.5 text-muted-foreground hover:bg-surface-elevated hover:text-danger transition"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -303,6 +337,57 @@ export function ZoneListPanel({ siteId }: ZoneListPanelProps) {
           ))
         )}
       </div>
+
+      {/* Delete Zone Confirmation Modal */}
+      <Modal
+        open={Boolean(deleteTarget)}
+        onOpenChange={(next) => {
+          if (!next && !deleteZone.isPending) setDeleteTarget(null);
+        }}
+        title={isVietnamese ? "Xác nhận xóa phân khu" : "Confirm Delete Zone"}
+        description={
+          isVietnamese
+            ? "Thao tác này không thể hoàn tác nếu xác nhận."
+            : "This action cannot be undone once confirmed."
+        }
+        icon={<AlertTriangle className="h-5 w-5 text-danger" />}
+        preventClose={deleteZone.isPending}
+        size="sm"
+        footer={
+          <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row sm:items-center sm:justify-end sm:gap-2.5">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setDeleteTarget(null)}
+              disabled={deleteZone.isPending}
+              className="w-full sm:w-auto"
+            >
+              {t("common.cancel")}
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              onClick={() => void confirmDelete()}
+              disabled={deleteZone.isPending}
+              className="flex w-full items-center justify-center gap-2 sm:w-auto"
+            >
+              {deleteZone.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Trash2 className="h-4 w-4" />
+              )}
+              <span>{isVietnamese ? "Xóa phân khu" : "Delete zone"}</span>
+            </Button>
+          </div>
+        }
+      >
+        {deleteTarget && (
+          <div className="rounded-xl border border-danger/25 bg-danger/10 p-3 text-center">
+            <p className="font-mono text-xs font-bold text-danger">{deleteTarget.code}</p>
+            <p className="mt-1 text-xs font-semibold text-foreground">{deleteTarget.name}</p>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

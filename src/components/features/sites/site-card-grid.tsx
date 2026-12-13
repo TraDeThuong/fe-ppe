@@ -17,6 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { PhoneReveal } from "@/components/ui/phone-reveal";
 import { SiteSafetyBadges } from "./site-safety-badges";
+import { SiteStatusBadge } from "./site-status-badge";
 import { useCan } from "@/hooks/use-can";
 import { useLocale } from "@/providers/locale-provider";
 import type { SiteItem } from "@/types";
@@ -28,6 +29,9 @@ export interface SiteCardGridProps {
   onEdit: (site: SiteItem) => void;
   onDelete: (site: SiteItem) => void;
   onArchive?: (site: SiteItem) => void;
+  canDelete?: boolean;
+  error?: unknown;
+  onRetry?: () => void;
   loading?: boolean;
 }
 
@@ -38,6 +42,9 @@ export function SiteCardGrid({
   onEdit,
   onDelete,
   onArchive,
+  canDelete,
+  error,
+  onRetry,
   loading = false,
 }: SiteCardGridProps) {
   const router = useRouter();
@@ -48,6 +55,7 @@ export function SiteCardGrid({
   const canReadSafety =
     can("PPE_SAFETY_CONFIG_READ") || can("PPE_SAFETY_CONFIG_MANAGE");
   const canManageSite = can("PPE_SITE_MANAGE");
+  const allowDelete = canDelete !== undefined ? canDelete && canManageSite : canManageSite;
 
   if (loading) {
     return (
@@ -55,6 +63,31 @@ export function SiteCardGrid({
         {[1, 2, 3, 4].map((i) => (
           <div key={i} className="h-64 animate-pulse rounded-2xl bg-surface-elevated/40" />
         ))}
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="rounded-2xl border border-danger/30 bg-danger/5 p-8 text-center">
+        <p className="text-sm font-semibold text-danger">
+          {error instanceof Error
+            ? error.message
+            : isVietnamese
+              ? "Không thể tải danh sách công trường."
+              : "Failed to load sites."}
+        </p>
+        {onRetry ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onRetry}
+            className="mt-3"
+          >
+            {isVietnamese ? "Thử lại" : "Retry"}
+          </Button>
+        ) : null}
       </div>
     );
   }
@@ -84,8 +117,16 @@ export function SiteCardGrid({
         return (
           <div
             key={site.id}
+            role="button"
+            tabIndex={0}
             onClick={() => router.push(`/sites/${site.id}`)}
-            className="group flex flex-col justify-between cursor-pointer rounded-xl sm:rounded-2xl border border-border/40 bg-surface p-3.5 sm:p-5 shadow-[4px_4px_10px_rgba(0,0,0,0.06),-4px_-4px_10px_rgba(255,255,255,0.7)] transition-all duration-300 hover:-translate-y-1 sm:hover:-translate-y-1.5 hover:shadow-[8px_14px_24px_rgba(0,0,0,0.1),-6px_-6px_14px_rgba(255,255,255,0.9)] dark:border-black/60 dark:bg-card/90 dark:shadow-[5px_5px_14px_rgba(0,0,0,0.55)] dark:hover:border-black dark:hover:bg-card dark:hover:shadow-[0_20px_36px_rgba(0,0,0,0.9),8px_12px_24px_rgba(0,0,0,0.85)]"
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                router.push(`/sites/${site.id}`);
+              }
+            }}
+            className="group flex flex-col justify-between cursor-pointer rounded-xl sm:rounded-2xl border border-border/40 bg-surface p-3.5 sm:p-5 shadow-[4px_4px_10px_rgba(0,0,0,0.06),-4px_-4px_10px_rgba(255,255,255,0.7)] transition-all duration-300 hover:-translate-y-1 sm:hover:-translate-y-1.5 hover:shadow-[8px_14px_24px_rgba(0,0,0,0.1),-6px_-6px_14px_rgba(255,255,255,0.9)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 dark:border-black/60 dark:bg-card/90 dark:shadow-[5px_5px_14px_rgba(0,0,0,0.55)] dark:hover:border-black dark:hover:bg-card dark:hover:shadow-[0_20px_36px_rgba(0,0,0,0.9),8px_12px_24px_rgba(0,0,0,0.85)]"
           >
             <div className="space-y-2.5 sm:space-y-3">
               {/* Header */}
@@ -104,28 +145,7 @@ export function SiteCardGrid({
                   </div>
                 </div>
 
-                <span
-                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] sm:text-[11px] font-semibold shrink-0 ${
-                    isActive
-                      ? "border-primary/30 bg-primary/10 text-primary dark:border-primary/25"
-                      : "border-border/50 bg-background/60 text-muted-foreground dark:border-black/50 dark:bg-background/80"
-                  }`}
-                >
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      isActive ? "bg-primary animate-pulse" : "bg-muted-foreground/60"
-                    }`}
-                  />
-                  {isActive
-                    ? t("sites.status.active")
-                    : site.status === "INACTIVE"
-                      ? t("sites.status.inactive")
-                      : site.status === "COMPLETED"
-                        ? t("sites.status.completed")
-                        : site.status === "ARCHIVED"
-                          ? t("sites.status.archived")
-                          : t("sites.status.suspended")}
-                </span>
+                <SiteStatusBadge status={site.status} />
               </div>
 
               {/* Address */}
@@ -206,7 +226,7 @@ export function SiteCardGrid({
                 </div>
 
                 <div className="flex items-center gap-1 text-muted-foreground">
-                  <AlertOctagon className="h-3.5 w-3.5 text-accent" />
+                  <AlertOctagon className="h-3.5 w-3.5 text-amber-700 dark:text-amber-400" />
                   <span>
                     <strong className="text-foreground">{restrictedCount}</strong>{" "}
                     {t("sites.units.restricted").toLowerCase()}
@@ -227,10 +247,10 @@ export function SiteCardGrid({
               </div>
 
               {/* PPE Safety Rules Badges */}
-              <div className="space-y-1">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <div className="space-y-1.5">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                   {t("sites.card.ppeStandard")}
-                </span>
+                </p>
                 <SiteSafetyBadges config={safetyConfig} />
               </div>
             </div>
@@ -263,7 +283,7 @@ export function SiteCardGrid({
                     }}
                     className="flex items-center gap-1 rounded-lg sm:rounded-xl text-[11px] sm:text-xs h-7 sm:h-8 px-2 sm:px-2.5 text-muted-foreground hover:text-foreground dark:border-black/60 dark:hover:border-black"
                   >
-                    <Shield className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-accent" />
+                    <Shield className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-amber-700 dark:text-amber-400" />
                     <span>{t("sites.card.ppeRules")}</span>
                   </Button>
                 )}
@@ -299,18 +319,20 @@ export function SiteCardGrid({
                     </button>
                   )}
 
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onDelete(site);
-                    }}
-                    aria-label={`${t("sites.actions.delete")} ${site.name}`}
-                    title={`${t("sites.actions.delete")} ${site.name}`}
-                    className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-lg border border-border/40 text-muted-foreground transition hover:border-primary hover:text-primary dark:border-black/50 dark:hover:border-black dark:bg-background/40"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                  {allowDelete && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDelete(site);
+                      }}
+                      aria-label={`${t("sites.actions.delete")} ${site.name}`}
+                      title={`${t("sites.actions.delete")} ${site.name}`}
+                      className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-lg border border-border/40 text-muted-foreground transition hover:border-danger hover:text-danger dark:border-black/50 dark:hover:border-danger dark:bg-background/40"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                 </div>
               )}
             </div>
