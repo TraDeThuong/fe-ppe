@@ -28,6 +28,27 @@ function roundAverage(sum: number, weight: number) {
   return weight > 0 ? Number((sum / weight).toFixed(2)) : null;
 }
 
+export function deriveActiveModelVersion(
+  models?: readonly AiModelDto[] | null,
+): AiModelVersionDto | null {
+  if (!Array.isArray(models) || models.length === 0) return null;
+  const deployed: AiModelVersionDto[] = [];
+  for (const model of models) {
+    for (const version of model.versions ?? []) {
+      if (version.status === "DEPLOYED" || version.status === "ACTIVE") {
+        deployed.push({ ...version, modelName: version.modelName ?? model.name });
+      }
+    }
+  }
+  if (deployed.length === 0) return null;
+  deployed.sort((a, b) => {
+    const aTime = a.deployedAt ? Date.parse(a.deployedAt) : 0;
+    const bTime = b.deployedAt ? Date.parse(b.deployedAt) : 0;
+    return bTime - aTime;
+  });
+  return deployed[0] ?? null;
+}
+
 function selectPerformanceContext(
   rows: AiPerformanceStatDto[],
   filter: Pick<AiPerformanceFilter, "modelId" | "versionId">,

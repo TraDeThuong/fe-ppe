@@ -14,6 +14,7 @@ import { addCalendarDays, vietnamToday } from "@/lib/dashboard-data";
 import { hasAssignedSiteScope, isAdminRole } from "@/lib/roles";
 import {
   computeAlertQualitySummary,
+  deriveActiveModelVersion,
   resolveAiPerformance,
   resolveCameraAiHealth,
 } from "@/lib/ai-performance";
@@ -250,24 +251,10 @@ export default function AiMetricsContent() {
     () => (canReadModels ? (modelsData ?? []) : []),
     [canReadModels, modelsData],
   );
-  const activeVersion = useMemo<AiModelVersionDto | null>(() => {
-    if (!canReadModels) return null;
-    const deployed: AiModelVersionDto[] = [];
-    for (const model of models) {
-      for (const version of model.versions ?? []) {
-        if (version.status === "DEPLOYED" || version.status === "ACTIVE") {
-          deployed.push({ ...version, modelName: version.modelName ?? model.name });
-        }
-      }
-    }
-    if (deployed.length === 0) return null;
-    deployed.sort((a, b) => {
-      const aTime = a.deployedAt ? Date.parse(a.deployedAt) : 0;
-      const bTime = b.deployedAt ? Date.parse(b.deployedAt) : 0;
-      return bTime - aTime;
-    });
-    return deployed[0] ?? null;
-  }, [canReadModels, models]);
+  const activeVersion = useMemo<AiModelVersionDto | null>(
+    () => (canReadModels ? deriveActiveModelVersion(models) : null),
+    [canReadModels, models],
+  );
   const modelId = filter.modelId;
 
   const filteredPerformanceResponse = useMemo(() => {

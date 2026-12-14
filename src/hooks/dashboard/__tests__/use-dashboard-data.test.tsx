@@ -130,4 +130,116 @@ describe("useDashboardData", () => {
       dom.restore();
     }
   });
+
+  it("derives active model version from /ai-models without calling /ai-models/active-version", async () => {
+    const dom = installDom();
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: 0 } },
+    });
+    const calls: string[] = [];
+    let mockModels = [
+      {
+        id: "model-1",
+        name: "YOLO11s PPE",
+        versions: [
+          {
+            id: "ver-dev",
+            modelId: "model-1",
+            version: "1.0.0",
+            status: "DEVELOPMENT",
+          },
+        ],
+      },
+    ];
+    const getMock = mock.method(apiClient, "get", async (url: string) => {
+      calls.push(url);
+      if (url === "/ai-models") {
+        return {
+          data: {
+            success: true,
+            data: mockModels,
+            meta: { page: 1, limit: 100, total: mockModels.length, totalPages: 1 },
+          },
+        };
+      }
+      return null;
+    });
+    let latestModel: unknown;
+    const period = dashboardPeriod("today", "2026-03-20");
+
+    function Probe() {
+      const data = useDashboardData({
+        userId: "test-user",
+        siteId: null,
+        period,
+        activeTab: "overview",
+        incidents: false,
+        analytics: false,
+        cameras: false,
+        model: true,
+        ready: true,
+      });
+      latestModel = data.modelQuery.data;
+      return null;
+    }
+
+    const root = createRoot(dom.container);
+
+    try {
+      await act(async () => {
+        root.render(
+          <QueryClientProvider client={queryClient}>
+            <Probe />
+          </QueryClientProvider>,
+        );
+      });
+      for (let i = 0; i < 20 && latestModel === undefined; i++) {
+        await act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        });
+      }
+      assert.equal(calls.includes("/ai-models"), true);
+      assert.equal(calls.includes("/ai-models/active-version"), false);
+      assert.equal(latestModel, null);
+
+      mockModels = [
+        {
+          id: "model-1",
+          name: "YOLO11s PPE",
+          versions: [
+            {
+              id: "ver-deployed",
+              modelId: "model-1",
+              version: "1.1.0",
+              status: "DEPLOYED",
+              deployedAt: "2026-12-01T00:00:00.000Z",
+            } as any,
+          ],
+        },
+      ];
+      await act(async () => {
+        await queryClient.invalidateQueries();
+      });
+      for (let i = 0; i < 20 && latestModel === null; i++) {
+        await act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        });
+      }
+      assert.deepEqual(
+        latestModel && {
+          id: (latestModel as { id: string }).id,
+          modelName: (latestModel as { modelName?: string }).modelName,
+        },
+        { id: "ver-deployed", modelName: "YOLO11s PPE" },
+      );
+      assert.equal(calls.includes("/ai-models/active-version"), false);
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      queryClient.clear();
+      getMock.mock.restore();
+      dom.restore();
+    }
+  });
 });
