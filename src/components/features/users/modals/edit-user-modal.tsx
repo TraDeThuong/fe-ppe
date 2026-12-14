@@ -5,15 +5,17 @@ import { Pencil, User, Phone, AlertTriangle, Building2 } from "lucide-react";
 import { SculptedModal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { useCan } from "@/hooks/use-can";
-import { useAssignUserSites, useUpdateUser, useUserDetail } from "@/hooks/users";
+import { useUpdateUser, useUserDetail } from "@/hooks/users";
 import { useSitesCatalog } from "@/hooks/sites";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLocale } from "@/providers/locale-provider";
 import { isAdminRole } from "@/lib/roles";
+import { toast } from "@/lib/toast";
 import type { UserResponseDto } from "@/types";
 import {
   USER_PHONE_CLEAR_SUPPORTED,
   buildEditUserPayload,
+  hasEditUserPayloadChanges,
   hasSiteAssignmentChanged,
   isClearingPhone,
 } from "./edit-user-payload";
@@ -64,8 +66,8 @@ export function EditUserModal({ open, onOpenChange, user }: EditUserModalProps) 
 
   const isSelf = Boolean(currentAdmin?.id && user?.id === currentAdmin.id);
   const updateUserMutation = useUpdateUser();
-  const assignUserSitesMutation = useAssignUserSites();
-  const isAssigningSites = assignUserSitesMutation.isPending;
+  const isTargetAdmin = isAdminRole(user?.role?.name);
+  const [phoneError, setPhoneError] = useState<string | null>(null);
 
   useEffect(() => {
     if (open && user) {
@@ -73,6 +75,9 @@ export function EditUserModal({ open, onOpenChange, user }: EditUserModalProps) 
       setPhoneNumber(user.phoneNumber || "");
       setIsActive(user.isActive);
       setAssignedSiteIds(effectiveInitialSiteIds);
+      setPhoneError(null);
+    } else if (!open) {
+      setPhoneError(null);
     }
   }, [open, user, effectiveInitialSiteIds]);
 
@@ -80,24 +85,50 @@ export function EditUserModal({ open, onOpenChange, user }: EditUserModalProps) 
     e.preventDefault();
     if (!user) return;
 
+    const trimmedPhone = phoneNumber.trim();
+    if (trimmedPhone && !/^[0-9]{10,11}$/.test(trimmedPhone)) {
+      const msg = isVietnamese
+        ? "Số điện thoại phải gồm 10–11 chữ số."
+        : "Phone number must be 10–11 digits.";
+      setPhoneError(msg);
+      toast.error(msg);
+      return;
+    }
+    setPhoneError(null);
+
+    const payload = buildEditUserPayload(
+      { fullName, phoneNumber, isActive },
+      {
+        canManageStatus,
+        isSelf,
+        initialPhoneNumber: user.phoneNumber,
+        canManageSites: canManageSites && !isTargetAdmin,
+        initialSiteIds: effectiveInitialSiteIds,
+        nextSiteIds: assignedSiteIds,
+      },
+    );
+
+    const hasBasicChange =
+      fullName.trim() !== (user.fullName || "").trim() ||
+      trimmedPhone !== (user.phoneNumber || "").trim() ||
+      (canManageStatus && !isSelf && isActive !== user.isActive) ||
+      (canManageSites && !isTargetAdmin && hasSiteAssignmentChanged(effectiveInitialSiteIds, assignedSiteIds));
+
+    if (!hasBasicChange || !hasEditUserPayloadChanges(payload)) {
+      toast.info(
+        isVietnamese
+          ? "Chưa có thay đổi nào cần lưu."
+          : "No changes to save.",
+      );
+      onOpenChange(false);
+      return;
+    }
+
     try {
       await updateUserMutation.mutateAsync({
         id: user.id,
-        payload: buildEditUserPayload(
-          { fullName, phoneNumber, isActive },
-          { canManageStatus, isSelf, initialPhoneNumber: user.phoneNumber },
-        ),
+        payload,
       });
-
-      // Đồng bộ phân công công trường qua useAssignUserSites (tự invalidate cache + toast lỗi chuẩn)
-      if (canManageSites && !isAdminRole(user.role?.name)) {
-        if (hasSiteAssignmentChanged(effectiveInitialSiteIds, assignedSiteIds)) {
-          await assignUserSitesMutation.mutateAsync({
-            id: user.id,
-            siteIds: assignedSiteIds,
-          });
-        }
-      }
 
       onOpenChange(false);
     } catch {
@@ -115,7 +146,10 @@ export function EditUserModal({ open, onOpenChange, user }: EditUserModalProps) 
   return (
     <SculptedModal
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(next) => {
+        if (!next && updateUserMutation.isPending) return;
+        onOpenChange(next);
+      }}
       title={isVietnamese ? "Chỉnh sửa thông tin người dùng" : "Edit User Profile"}
       description={
         isVietnamese
@@ -138,9 +172,9 @@ export function EditUserModal({ open, onOpenChange, user }: EditUserModalProps) 
             type="submit"
             form="edit-user-form"
             variant="primary"
-            disabled={updateUserMutation.isPending || isAssigningSites}
+            disabled={updateUserMutation.isPending}
           >
-            {updateUserMutation.isPending || isAssigningSites
+            {updateUserMutation.isPending
               ? isVietnamese
                 ? "Đang lưu..."
                 : "Saving..."
@@ -154,16 +188,19 @@ export function EditUserModal({ open, onOpenChange, user }: EditUserModalProps) 
       <form id="edit-user-form" onSubmit={handleSubmit} className="space-y-4 text-xs">
         {/* Họ và tên */}
         <div>
-          <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
+          <label htmlFor="edit-user-full-name" className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
             {isVietnamese ? "Họ và tên" : "Full Name"}
           </label>
           <div className={inputSocketClass}>
             <User className="h-4 w-4 shrink-0 text-muted-foreground" />
             <input
+              id="edit-user-full-name"
+              name="fullName"
               type="text"
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
               placeholder={isVietnamese ? "Nguyễn Văn A" : "John Doe"}
+              aria-label={isVietnamese ? "Họ và tên" : "Full Name"}
               className="w-full bg-transparent text-xs sm:text-sm text-foreground outline-none placeholder:text-muted-foreground/60"
             />
           </div>
@@ -171,19 +208,29 @@ export function EditUserModal({ open, onOpenChange, user }: EditUserModalProps) 
 
         {/* Số điện thoại */}
         <div>
-          <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
+          <label htmlFor="edit-user-phone-number" className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
             {isVietnamese ? "Số điện thoại" : "Phone Number"}
           </label>
           <div className={inputSocketClass}>
             <Phone className="h-4 w-4 shrink-0 text-muted-foreground" />
             <input
+              id="edit-user-phone-number"
+              name="phoneNumber"
               type="tel"
               value={phoneNumber}
-              onChange={(e) => setPhoneNumber(e.target.value)}
+              onChange={(e) => {
+                setPhoneNumber(e.target.value);
+                if (phoneError) setPhoneError(null);
+              }}
               placeholder="0912345678"
+              aria-label={isVietnamese ? "Số điện thoại" : "Phone Number"}
+              aria-invalid={Boolean(phoneError)}
               className="w-full bg-transparent text-xs sm:text-sm text-foreground outline-none placeholder:text-muted-foreground/60"
             />
           </div>
+          {phoneError && (
+            <p className="mt-1.5 text-[11px] text-danger font-medium">{phoneError}</p>
+          )}
           {!USER_PHONE_CLEAR_SUPPORTED && isClearingPhone(user?.phoneNumber, phoneNumber) && (
             <p className="mt-1.5 text-[10px] text-muted-foreground font-semibold flex items-center gap-1">
               <AlertTriangle className="h-3 w-3 text-muted-foreground" />
@@ -257,7 +304,7 @@ export function EditUserModal({ open, onOpenChange, user }: EditUserModalProps) 
               <p className="text-[10px] text-muted-foreground font-semibold flex items-center gap-1">
                 <AlertTriangle className="h-3 w-3 text-muted-foreground" />
                 {isVietnamese
-                  ? "Chỉ Quản trị viên (Admin) mới được phân công công trường. Bạn chỉ xem được danh sách hiện tại."
+                  ? "Chỉ Quản trị viên mới được phân công công trường. Bạn chỉ xem được danh sách hiện tại."
                   : "Only administrators can assign sites. This list is read-only for you."}
               </p>
             )}

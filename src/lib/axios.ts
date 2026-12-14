@@ -360,7 +360,8 @@ export function createApiClient(baseURL: string): AxiosInstance {
         status === 401 &&
         (code === ErrorCode.TOKEN_EXPIRED ||
           code === ErrorCode.UNAUTHORIZED ||
-          code === ErrorCode.TOKEN_INVALID) &&
+          code === ErrorCode.TOKEN_INVALID ||
+          code === ErrorCode.TOKEN_REVOKED) &&
         config !== undefined &&
         !config._retry &&
         !REFRESH_EXEMPT_PATHS.some((path) => config.url?.startsWith(path));

@@ -517,12 +517,13 @@ export function SoftExtrudedStatsCard({
           </div>
         </div>
       ) : description || footer ? (
-        <div className="mt-2 sm:mt-4 flex items-center justify-between rounded-lg sm:rounded-xl border border-[var(--shadow-dark)]/20 bg-background/60 px-2.5 py-1.5 sm:px-3 sm:py-2 shadow-[inset_2px_2px_4px_var(--shadow-dark),inset_-2px_-2px_4px_var(--shadow-light)]">
+        <div className="mt-2 sm:mt-4 flex items-center justify-between gap-2 rounded-lg sm:rounded-xl border border-[var(--shadow-dark)]/20 bg-background/60 px-2.5 py-1.5 sm:px-3 sm:py-2 shadow-[inset_2px_2px_4px_var(--shadow-dark),inset_-2px_-2px_4px_var(--shadow-light)]">
           {description && (
             <span
+              title={typeof description === "string" ? description : undefined}
               className={cn(
-                "truncate text-xs text-muted-foreground font-medium",
-                footer ? "hidden sm:inline" : "text-[10px] sm:text-xs"
+                "min-w-0 flex-1 truncate text-[11px] leading-tight text-muted-foreground font-medium",
+                footer ? "hidden sm:inline" : "text-[10px] sm:text-[11px]"
               )}
             >
               {description}
@@ -717,6 +718,7 @@ export interface BentoConsoleStatsProps {
   };
   loading?: boolean;
   className?: string;
+  activeFilter?: string;
 }
 
 export function BentoConsoleStats({
@@ -725,6 +727,7 @@ export function BentoConsoleStats({
   sentinel,
   loading = false,
   className = "",
+  activeFilter,
 }: BentoConsoleStatsProps) {
   const activePercent = scale.activeRate ?? 100;
   const animatedActivePercent = useAnimatedProgress(activePercent, {
@@ -746,7 +749,8 @@ export function BentoConsoleStats({
           onClick={scale.onTotalClick}
           className={cn(
             "relative overflow-hidden rounded-2xl border border-white/70 bg-background p-3 shadow-[4px_4px_10px_var(--shadow-dark),-4px_-4px_10px_var(--shadow-light)] dark:border-white/10 flex flex-col justify-between",
-            scale.onTotalClick && "cursor-pointer active:scale-95 transition-transform"
+            scale.onTotalClick && "cursor-pointer active:scale-95 transition-transform",
+            activeFilter === "all" && "ring-2 ring-primary/50 border-primary/45 bg-primary/[0.04]"
           )}
         >
           <div
@@ -784,7 +788,8 @@ export function BentoConsoleStats({
           onClick={scale.onActiveClick}
           className={cn(
             "relative overflow-hidden rounded-2xl border border-white/70 bg-background p-3 shadow-[4px_4px_10px_var(--shadow-dark),-4px_-4px_10px_var(--shadow-light)] dark:border-white/10 flex flex-col justify-between",
-            scale.onActiveClick && "cursor-pointer active:scale-95 transition-transform"
+            scale.onActiveClick && "cursor-pointer active:scale-95 transition-transform",
+            activeFilter === "active" && "ring-2 ring-primary/50 border-primary/45 bg-primary/[0.04]"
           )}
         >
           <div
@@ -830,7 +835,8 @@ export function BentoConsoleStats({
           onClick={security.onClick}
           className={cn(
             "relative overflow-hidden rounded-2xl border border-white/70 bg-background p-3 shadow-[4px_4px_10px_var(--shadow-dark),-4px_-4px_10px_var(--shadow-light)] dark:border-white/10 flex flex-col justify-between",
-            security.onClick && "cursor-pointer active:scale-95 transition-transform"
+            security.onClick && "cursor-pointer active:scale-95 transition-transform",
+            activeFilter === "twoFactor" && "ring-2 ring-primary/50 border-primary/45 bg-primary/[0.04]"
           )}
         >
           <div
@@ -882,7 +888,8 @@ export function BentoConsoleStats({
             hasWarning
               ? "border-accent/40 bg-accent/[0.04]"
               : "border-white/70 dark:border-white/10",
-            sentinel.onClick && "cursor-pointer active:scale-95 transition-transform"
+            sentinel.onClick && "cursor-pointer active:scale-95 transition-transform",
+            activeFilter === "locked" && "ring-2 ring-primary/50 border-primary/45"
           )}
         >
           <div
@@ -959,7 +966,11 @@ export function BentoConsoleStats({
           <div className="grid grid-cols-2 gap-4 items-center py-2">
             <div
               onClick={scale.onTotalClick}
-              className={cn("space-y-1", scale.onTotalClick && "cursor-pointer rounded-xl p-2 -m-2 hover:bg-black/5 dark:hover:bg-white/5 transition-colors")}
+              className={cn(
+                "space-y-1",
+                scale.onTotalClick && "cursor-pointer rounded-xl p-2 -m-2 hover:bg-black/5 dark:hover:bg-white/5 transition-colors",
+                activeFilter === "all" && "ring-2 ring-primary/40 bg-primary/[0.04]"
+              )}
             >
               <span className="text-xs font-bold text-muted-foreground block">
                 {scale.totalLabel ?? (isVietnamese ? "Tổng nhân sự" : "Total Personnel")}
@@ -978,7 +989,11 @@ export function BentoConsoleStats({
 
             <div
               onClick={scale.onActiveClick}
-              className={cn("space-y-1 border-l border-[var(--shadow-dark)]/20 pl-4 dark:border-white/10", scale.onActiveClick && "cursor-pointer rounded-xl p-2 -m-2 hover:bg-black/5 dark:hover:bg-white/5 transition-colors")}
+              className={cn(
+                "space-y-1 border-l border-[var(--shadow-dark)]/20 pl-4 dark:border-white/10",
+                scale.onActiveClick && "cursor-pointer rounded-xl p-2 -m-2 hover:bg-black/5 dark:hover:bg-white/5 transition-colors",
+                activeFilter === "active" && "ring-2 ring-primary/40 bg-primary/[0.04]"
+              )}
             >
               <span className="text-xs font-bold text-muted-foreground block">
                 {scale.activeLabel ?? (isVietnamese ? "Đang hoạt động" : "Active")}
@@ -1034,7 +1049,8 @@ export function BentoConsoleStats({
         style={{ animationDelay: "70ms" }}
         className={cn(
           "animate-stat-enter relative group overflow-hidden rounded-[28px] border border-white/80 bg-background p-6 shadow-[10px_10px_22px_var(--shadow-dark),-10px_-10px_22px_var(--shadow-light),inset_1px_1px_2px_rgba(255,255,255,0.9),inset_-1px_-1px_2px_var(--shadow-dark)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[14px_16px_30px_var(--shadow-dark),-14px_-14px_30px_var(--shadow-light)] dark:border-white/15 dark:shadow-[10px_10px_24px_rgba(0,0,0,0.5),-8px_-8px_20px_rgba(255,255,255,0.05),inset_1px_1px_2px_rgba(255,255,255,0.12)] md:col-span-6 lg:col-span-4 flex flex-col justify-between",
-          security.onClick && "cursor-pointer"
+          security.onClick && "cursor-pointer",
+          activeFilter === "twoFactor" && "ring-2 ring-primary/50 border-primary/45"
         )}
       >
         <div
@@ -1138,7 +1154,8 @@ export function BentoConsoleStats({
         style={{ animationDelay: "140ms" }}
         className={cn(
           "animate-stat-enter relative group overflow-hidden rounded-[28px] border border-white/80 bg-background p-6 shadow-[10px_10px_22px_var(--shadow-dark),-10px_-10px_22px_var(--shadow-light),inset_1px_1px_2px_rgba(255,255,255,0.9),inset_-1px_-1px_2px_var(--shadow-dark)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[14px_16px_30px_var(--shadow-dark),-14px_-14px_30px_var(--shadow-light)] dark:border-white/15 dark:shadow-[10px_10px_24px_rgba(0,0,0,0.5),-8px_-8px_20px_rgba(255,255,255,0.05),inset_1px_1px_2px_rgba(255,255,255,0.12)] md:col-span-6 lg:col-span-3 flex flex-col justify-between",
-          sentinel.onClick && "cursor-pointer"
+          sentinel.onClick && "cursor-pointer",
+          activeFilter === "locked" && "ring-2 ring-primary/50 border-primary/45"
         )}
       >
         <div

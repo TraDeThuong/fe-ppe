@@ -20,6 +20,7 @@ export interface UserDetailTabsProps {
   onTabChange: (tab: UserDetailTabKey) => void;
   sitesCount?: number;
   canReadSites?: boolean;
+  canReadSessions?: boolean;
   canReadAudit?: boolean;
   className?: string;
 }
@@ -29,6 +30,7 @@ export function UserDetailTabs({
   onTabChange,
   sitesCount = 0,
   canReadSites = true,
+  canReadSessions = true,
   canReadAudit = true,
   className = "",
 }: UserDetailTabsProps) {
@@ -59,6 +61,7 @@ export function UserDetailTabs({
         key: "sessions",
         label: isVietnamese ? "Phiên & Thiết bị" : "Sessions & Devices",
         icon: Laptop,
+        hidden: !canReadSessions,
       },
       {
         key: "audit",
@@ -69,7 +72,7 @@ export function UserDetailTabs({
     ];
 
     return items.filter((item) => !item.hidden);
-  }, [sitesCount, canReadSites, canReadAudit, isVietnamese]);
+  }, [sitesCount, canReadSites, canReadSessions, canReadAudit, isVietnamese]);
 
   return (
     <div

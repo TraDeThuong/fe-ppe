@@ -2,13 +2,15 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertTriangle, ArrowLeft, RefreshCw } from "lucide-react";
+import { AlertTriangle, ArrowLeft, RefreshCw, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useAuth } from "@/contexts/AuthContext";
 import { useLocale } from "@/providers/locale-provider";
 import { useCan } from "@/hooks/use-can";
 import { useUserDetail } from "@/hooks/users";
 import { useSitesCatalog } from "@/hooks/sites";
+import { isAdminRole } from "@/lib/roles";
 import { getUserAssignedSites } from "./user-detail-utils";
 import { UserDetailHero } from "./user-detail-hero";
 import { UserDetailTabs, type UserDetailTabKey } from "./user-detail-tabs";
@@ -36,7 +38,9 @@ export function UserDetailContent({ userId }: UserDetailContentProps) {
   const searchParams = useSearchParams();
   const { locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
+  const { user: currentUser } = useAuth();
   const can = useCan();
+  const canReadUsers = Boolean(currentUser) && can("USER_READ");
   const canUpdate = can("USER_UPDATE");
   // PUT /users/:id/sites chỉ ADMIN gọi được (BE user.service.ts assignSites); nút chính ở hero vẫn hiện + khóa
   const isAccessAdmin = useIsUserAccessAdmin();
@@ -45,10 +49,23 @@ export function UserDetailContent({ userId }: UserDetailContentProps) {
   const canReadIncidents = can("PPE_INCIDENT_READ");
   const canReadAudit = can("AUDIT_LOG_READ");
 
+  // Queries
+  const {
+    data: user,
+    isLoading: isLoadingUser,
+    isError: isUserError,
+    error: userError,
+    refetch: refetchUser,
+  } = useUserDetail(userId, { enabled: canReadUsers });
+
+  const isTargetAdmin = isAdminRole(user?.role?.name);
+  const canShowSitesTab = canReadSites && !isTargetAdmin;
+  const canShowSessionsTab = isAccessAdmin && (!user || !user.deletedAt);
+
   // Tab Sync with URL Search Params (guarded by RBAC visibility)
   const resolveTab = (tabStr: string | null): UserDetailTabKey => {
-    if (tabStr === "sites" && canReadSites) return "sites";
-    if (tabStr === "sessions") return "sessions";
+    if (tabStr === "sites" && canShowSitesTab) return "sites";
+    if (tabStr === "sessions" && canShowSessionsTab) return "sessions";
     if (tabStr === "audit" && canReadAudit) return "audit";
     return "overview";
   };
@@ -59,7 +76,7 @@ export function UserDetailContent({ userId }: UserDetailContentProps) {
 
   useEffect(() => {
     setActiveTab(resolveTab(searchParams.get("tab")));
-  }, [searchParams, canReadSites, canReadAudit]);
+  }, [searchParams, canShowSitesTab, canShowSessionsTab, canReadAudit]);
 
   const handleTabChange = (tab: UserDetailTabKey) => {
     setActiveTab(tab);
@@ -68,17 +85,8 @@ export function UserDetailContent({ userId }: UserDetailContentProps) {
     router.replace(`?${newParams.toString()}`, { scroll: false });
   };
 
-  // Queries
-  const {
-    data: user,
-    isLoading: isLoadingUser,
-    isError: isUserError,
-    error: userError,
-    refetch: refetchUser,
-  } = useUserDetail(userId);
-
   const { data: allSites = [] } = useSitesCatalog({
-    enabled: Boolean(user) && canReadSites,
+    enabled: Boolean(user) && canShowSitesTab,
   });
 
   // Correlate user's assigned sites from both user.siteIds and site.contactOfficers[].userId
@@ -101,28 +109,47 @@ export function UserDetailContent({ userId }: UserDetailContentProps) {
     mode: "delete",
   });
 
-  // Error / Not found state
+  // Error / Forbidden / Not found state
+  const userErrorStatus =
+    (userError as { status?: number; statusCode?: number } | null)?.statusCode ??
+    (userError as { status?: number } | null)?.status;
+  const isForbiddenError = userErrorStatus === 403;
+
   if (!isLoadingUser && (isUserError || !user)) {
     return (
       <div className="flex min-h-[400px] flex-col items-center justify-center gap-4 rounded-3xl border border-border/40 bg-surface p-8 text-center">
-        <AlertTriangle className="size-12 text-warning" />
+        {isForbiddenError ? (
+          <ShieldAlert className="size-12 text-danger" />
+        ) : (
+          <AlertTriangle className="size-12 text-warning" />
+        )}
         <h3 className="text-lg font-bold text-foreground">
-          {isVietnamese
-            ? `Không tìm thấy người dùng #${userId.slice(0, 8)}`
-            : `User #${userId.slice(0, 8)} not found`}
+          {isForbiddenError
+            ? isVietnamese
+              ? "Không có quyền truy cập hồ sơ này"
+              : "Access Denied"
+            : isVietnamese
+              ? `Không tìm thấy người dùng #${userId.slice(0, 8)}`
+              : `User #${userId.slice(0, 8)} not found`}
         </h3>
         <p className="text-sm text-muted-foreground max-w-md">
-          {userError instanceof Error
-            ? userError.message
-            : isVietnamese
-              ? "Tài khoản có thể đã bị xóa vĩnh viễn hoặc đường dẫn không hợp lệ."
-              : "User account may have been permanently deleted or invalid ID."}
+          {isForbiddenError
+            ? isVietnamese
+              ? "Bạn không có quyền xem tài khoản thuộc phạm vi công trường hoặc cấp bậc này."
+              : "You do not have permission to view this account."
+            : userError instanceof Error
+              ? userError.message
+              : isVietnamese
+                ? "Tài khoản có thể đã bị xóa vĩnh viễn hoặc đường dẫn không hợp lệ."
+                : "User account may have been permanently deleted or invalid ID."}
         </p>
         <div className="flex flex-wrap items-center gap-2 mt-2">
-          <Button variant="outline" onClick={() => refetchUser()} className="gap-2">
-            <RefreshCw className="size-4" />
-            <span>{isVietnamese ? "Thử lại" : "Retry"}</span>
-          </Button>
+          {!isForbiddenError && (
+            <Button variant="outline" onClick={() => refetchUser()} className="gap-2">
+              <RefreshCw className="size-4" />
+              <span>{isVietnamese ? "Thử lại" : "Retry"}</span>
+            </Button>
+          )}
           <Button variant="ghost" onClick={() => router.push("/users")} className="gap-2">
             <ArrowLeft className="size-4" />
             <span>{isVietnamese ? "Về danh sách người dùng" : "Back to users list"}</span>
@@ -149,8 +176,9 @@ export function UserDetailContent({ userId }: UserDetailContentProps) {
       <UserDetailTabs
         activeTab={activeTab}
         onTabChange={handleTabChange}
-        sitesCount={canReadSites ? userSites.length : (user?.siteIds?.length ?? 0)}
-        canReadSites={canReadSites}
+        sitesCount={canShowSitesTab ? userSites.length : (user?.siteIds?.length ?? 0)}
+        canReadSites={canShowSitesTab}
+        canReadSessions={canShowSessionsTab}
         canReadAudit={canReadAudit}
       />
 
@@ -174,17 +202,19 @@ export function UserDetailContent({ userId }: UserDetailContentProps) {
               <UserOverviewTab
                 user={user}
                 userSites={userSites}
-                canReadSites={canReadSites}
+                canReadSites={canShowSitesTab}
                 canReadIncidents={canReadIncidents}
                 onSelectTab={handleTabChange}
                 onEditClick={canUpdate && !user.deletedAt ? () => setIsEditOpen(true) : undefined}
                 onAssignSitesClick={
-                  canManageSites && !user.deletedAt ? () => setIsAssignSitesOpen(true) : undefined
+                  canManageSites && !isTargetAdmin && !user.deletedAt
+                    ? () => setIsAssignSitesOpen(true)
+                    : undefined
                 }
               />
             )}
 
-            {activeTab === "sites" && canReadSites && user && (
+            {activeTab === "sites" && canShowSitesTab && user && (
               <UserSitesTab
                 user={user}
                 userSites={userSites}
@@ -192,12 +222,16 @@ export function UserDetailContent({ userId }: UserDetailContentProps) {
                 explicitSiteIdSet={explicitSiteIdSet}
                 contactOfficerSiteIdSet={contactOfficerSiteIdSet}
                 onOpenAssignSites={
-                  canManageSites && !user.deletedAt ? () => setIsAssignSitesOpen(true) : undefined
+                  canManageSites && !isTargetAdmin && !user.deletedAt
+                    ? () => setIsAssignSitesOpen(true)
+                    : undefined
                 }
               />
             )}
 
-            {activeTab === "sessions" && user && <UserSessionsTab user={user} />}
+            {activeTab === "sessions" && canShowSessionsTab && user && (
+              <UserSessionsTab user={user} />
+            )}
 
             {activeTab === "audit" && canReadAudit && user && <UserAuditTab user={user} />}
           </>

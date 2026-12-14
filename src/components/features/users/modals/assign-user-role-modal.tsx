@@ -8,7 +8,7 @@ import { useRoles, useAssignUserRole } from "@/hooks/rbac";
 import { useCan } from "@/hooks/use-can";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLocale } from "@/providers/locale-provider";
-import { isAdminRole } from "@/lib/roles";
+import { getRoleDescription, getRoleLabel, isAdminRole } from "@/lib/roles";
 import { toast } from "@/lib/toast";
 import type { UserResponseDto } from "@/types";
 
@@ -35,10 +35,10 @@ export function AssignUserRoleModal({ open, onOpenChange, user }: AssignUserRole
   const isSelf = Boolean(currentAdmin?.id && user?.id === currentAdmin.id);
 
   useEffect(() => {
-    if (user) {
+    if (open && user) {
       setSelectedRoleId(user.roleId || user.role?.id || "");
     }
-  }, [user]);
+  }, [open, user]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -70,7 +70,10 @@ export function AssignUserRoleModal({ open, onOpenChange, user }: AssignUserRole
   return (
     <SculptedModal
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(next) => {
+        if (!next && assignRoleMutation.isPending) return;
+        onOpenChange(next);
+      }}
       title={isVietnamese ? "Phân vai trò người dùng" : "Assign User Role"}
       description={
         isVietnamese
@@ -137,8 +140,8 @@ export function AssignUserRoleModal({ open, onOpenChange, user }: AssignUserRole
             {!canReadRoles ? (
               <p className="text-[11px] text-muted-foreground italic py-1">
                 {isVietnamese
-                  ? "Bạn không có quyền xem danh sách vai trò (ROLE_READ) nên chưa thể phân vai trò."
-                  : "You don't have permission to view roles (ROLE_READ), so roles cannot be assigned."}
+                  ? "Bạn không có quyền xem danh sách vai trò nên chưa thể phân vai trò."
+                  : "You don't have permission to view roles, so roles cannot be assigned."}
               </p>
             ) : isLoadingRoles ? (
               <p className="text-[11px] text-muted-foreground italic py-1">
@@ -148,6 +151,8 @@ export function AssignUserRoleModal({ open, onOpenChange, user }: AssignUserRole
             {roles.map((role) => {
               const isCurrent = role.id === user?.roleId;
               const isSelected = role.id === selectedRoleId;
+              const roleLabel = getRoleLabel(role.name, t) || role.name;
+              const roleDesc = getRoleDescription(role, t);
 
               return (
                 <label
@@ -169,16 +174,16 @@ export function AssignUserRoleModal({ open, onOpenChange, user }: AssignUserRole
                   />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="font-bold text-foreground text-xs">{role.name}</span>
+                      <span className="font-bold text-foreground text-xs">{roleLabel}</span>
                       {isCurrent && (
                         <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
                           {isVietnamese ? "Hiện tại" : "Current"}
                         </span>
                       )}
                     </div>
-                    {role.description && (
+                    {roleDesc && (
                       <p className="text-[11px] text-muted-foreground mt-0.5">
-                        {role.description}
+                        {roleDesc}
                       </p>
                     )}
                   </div>

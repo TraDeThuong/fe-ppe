@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCan } from "@/hooks/use-can";
-import { isAdminRole } from "@/lib/roles";
+import { getRoleDescription, getRoleLabel, isAdminRole } from "@/lib/roles";
 import { useLocale } from "@/providers/locale-provider";
 import { toast } from "@/lib/toast";
 import {
@@ -96,13 +96,17 @@ export function RoleDetailHero({
     });
   }, [role.permissions, allPermissions, t]);
 
-  const handleCopyId = () => {
-    navigator.clipboard.writeText(role.id);
-    setCopiedId(true);
-    toast.success(
-      isVietnamese ? "Đã sao chép mã định danh vai trò" : "Copied role ID to clipboard",
-    );
-    setTimeout(() => setCopiedId(false), 2000);
+  const handleCopyId = async () => {
+    try {
+      await navigator.clipboard.writeText(role.id);
+      setCopiedId(true);
+      toast.success(
+        isVietnamese ? "Đã sao chép mã định danh vai trò" : "Copied role ID to clipboard",
+      );
+      setTimeout(() => setCopiedId(false), 2000);
+    } catch {
+      toast.error(isVietnamese ? "Không thể sao chép tự động" : "Clipboard copy failed");
+    }
   };
 
   const formatDate = (dateStr?: string) => {
@@ -261,8 +265,8 @@ export function RoleDetailHero({
 
         <div className="grid grid-cols-1 gap-4 sm:gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(320px,0.85fr)] xl:gap-6">
           {/* ── LEFT: ROLE IDENTITY & MISSION ─────────────────────────── */}
-          <div className="flex min-w-0 flex-col justify-between gap-4 sm:gap-5">
-            <div className="space-y-4">
+          <div className="flex min-w-0 flex-col justify-between gap-3 sm:gap-4">
+            <div className="space-y-3">
               {/* Role Title + Badges */}
               <div className="flex min-w-0 items-start gap-3 sm:gap-4">
                 <div
@@ -284,9 +288,12 @@ export function RoleDetailHero({
 
                 <div className="min-w-0 flex-1 pt-0.5">
                   <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                    <h1 className="min-w-0 break-words font-mono text-lg font-extrabold leading-tight tracking-tight text-foreground sm:text-2xl">
-                      {role.name}
+                    <h1 className="min-w-0 break-words text-lg font-extrabold leading-tight tracking-tight text-foreground sm:text-2xl">
+                      {getRoleLabel(role.name, t) || role.name}
                     </h1>
+                    <span className="font-mono text-xs font-semibold text-primary">
+                      {role.name}
+                    </span>
 
                     {role.isSystem ? (
                       <span
@@ -359,14 +366,10 @@ export function RoleDetailHero({
                   </div>
                 </div>
 
-                <div className="border-t border-border/30 pt-2.5 text-xs leading-relaxed text-muted-foreground space-y-1.5">
+                <div className="border-t border-border/30 pt-2.5 text-xs leading-relaxed text-muted-foreground">
                   <p className="text-foreground/90 font-medium">
-                    {role.description?.trim() ||
-                      (t(`roles.desc.${role.name}`) !== `roles.desc.${role.name}`
-                        ? t(`roles.desc.${role.name}`)
-                        : t("roles.detail.noDescription"))}
+                    {getRoleDescription(role, t) || profile.mission || t("roles.detail.noDescription")}
                   </p>
-                  <p className="text-[11px] text-muted-foreground">{profile.mission}</p>
                 </div>
               </div>
             </div>
@@ -500,7 +503,9 @@ export function RoleDetailHero({
             {/* Footer note */}
             <div className="mt-3 flex items-center justify-between border-t border-border/25 pt-2.5 text-[10px] text-muted-foreground">
               <span>{t("roles.detail.leastPrivilege")}</span>
-              <span className="font-mono font-semibold text-primary">RBAC v2.0</span>
+              <span className="font-mono font-semibold text-primary">
+                {isVietnamese ? "Ma trận phân quyền" : "Access Matrix"}
+              </span>
             </div>
           </div>
         </div>

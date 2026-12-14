@@ -23,7 +23,9 @@ import {
   useDeleteRole,
   useSyncRolePermissions,
 } from "@/hooks/rbac";
+import { useAuth } from "@/contexts/AuthContext";
 import { useCan } from "@/hooks/use-can";
+import { getRoleDescription, getRoleLabel } from "@/lib/roles";
 import { useLocale } from "@/providers/locale-provider";
 import type { CreateRolePayload, PermissionDto, RoleDto, UpdateRolePayload } from "@/types";
 
@@ -67,16 +69,24 @@ export default function RolesContent() {
   };
 
   // Data fetching
+  const { user } = useAuth();
   const can = useCan();
+  const canReadRoles = Boolean(user) && can("ROLE_READ");
   const canReadPermissions = can("PERMISSION_READ");
 
-  const { data: roles = [], isLoading: rolesLoading, isFetching: rolesFetching, error: rolesError, refetch: refetchRoles } = useRolesCatalog();
+  const {
+    data: roles = [],
+    isLoading: rolesLoading,
+    isFetching: rolesFetching,
+    error: rolesError,
+    refetch: refetchRoles,
+  } = useRolesCatalog({ enabled: canReadRoles });
   const {
     data: fetchedPermissions = [],
     isLoading: permsLoading,
     isFetching: permsFetching,
     refetch: refetchPermissions,
-  } = usePermissions(undefined, { enabled: canReadPermissions });
+  } = usePermissions(undefined, { enabled: canReadRoles && canReadPermissions });
 
   const permissions = useMemo<PermissionDto[]>(() => {
     if (fetchedPermissions.length > 0) return fetchedPermissions;
@@ -113,16 +123,25 @@ export default function RolesContent() {
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [matrixDrawerOpen, setMatrixDrawerOpen] = useState(false);
-  const [selectedRole, setSelectedRole] = useState<RoleDto | null>(null);
+  const [selectedRoleId, setSelectedRoleId] = useState<string | null>(null);
+
+  const selectedRole = useMemo(
+    () => roles.find((r) => r.id === selectedRoleId) ?? null,
+    [roles, selectedRoleId],
+  );
 
   // Filtered Roles
   const filteredRoles = useMemo(() => {
+    const q = search.trim().toLowerCase();
     return roles.filter((role) => {
       // Search filter
+      const label = getRoleLabel(role.name, t).toLowerCase();
+      const desc = getRoleDescription(role, t).toLowerCase();
       const matchesSearch =
-        !search.trim() ||
-        role.name.toLowerCase().includes(search.toLowerCase()) ||
-        (role.description && role.description.toLowerCase().includes(search.toLowerCase()));
+        !q ||
+        role.name.toLowerCase().includes(q) ||
+        label.includes(q) ||
+        desc.includes(q);
 
       // System filter
       const matchesSystem =
@@ -132,7 +151,7 @@ export default function RolesContent() {
 
       return matchesSearch && matchesSystem;
     });
-  }, [roles, search, systemFilter]);
+  }, [roles, search, systemFilter, t]);
 
   // Handlers
   const handleOpenCreate = () => {
@@ -140,17 +159,17 @@ export default function RolesContent() {
   };
 
   const handleOpenEdit = (role: RoleDto) => {
-    setSelectedRole(role);
+    setSelectedRoleId(role.id);
     setEditModalOpen(true);
   };
 
   const handleOpenDelete = (role: RoleDto) => {
-    setSelectedRole(role);
+    setSelectedRoleId(role.id);
     setDeleteDialogOpen(true);
   };
 
   const handleOpenMatrix = (role: RoleDto) => {
-    setSelectedRole(role);
+    setSelectedRoleId(role.id);
     setMatrixDrawerOpen(true);
   };
 
@@ -184,6 +203,14 @@ export default function RolesContent() {
     />
   );
 
+  const breadcrumbs = useMemo(
+    () => [
+      { label: t("common.breadcrumb.home"), href: "/dashboard" },
+      { label: t("nav.roles") },
+    ],
+    [t],
+  );
+
   return (
     <div className="space-y-6">
       {/* Page Header */}
@@ -193,6 +220,7 @@ export default function RolesContent() {
         description={t("roles.description")}
         badge={t("roles.badge.security")}
         badgeIcon={ShieldCheck}
+        breadcrumbs={breadcrumbs}
       />
 
       {/* KPI Bento Summary */}

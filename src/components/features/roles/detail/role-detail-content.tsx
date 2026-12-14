@@ -13,6 +13,7 @@ import {
   useSyncRolePermissions,
   useUpdateRole,
 } from "@/hooks/rbac";
+import { useAuth } from "@/contexts/AuthContext";
 import { useCan } from "@/hooks/use-can";
 import { userKeys } from "@/hooks/users";
 import { useAuditLogs } from "@/hooks/audit";
@@ -69,15 +70,19 @@ export function RoleDetailContent({ roleId }: RoleDetailContentProps) {
   );
 
   // Queries
+  const { user: currentUser } = useAuth();
   const can = useCan();
+  const canReadRoles = Boolean(currentUser) && can("ROLE_READ");
   const canReadPermissions = can("PERMISSION_READ");
   const canReadUsers = can("USER_READ");
   const canReadAuditLogs = can("AUDIT_LOG_READ");
 
-  const { data: role, isLoading: roleLoading, error: roleError } = useRoleDetail(roleId);
-  const { data: allRoles = [] } = useRolesCatalog();
+  const { data: role, isLoading: roleLoading, error: roleError } = useRoleDetail(roleId, {
+    enabled: canReadRoles,
+  });
+  const { data: allRoles = [] } = useRolesCatalog({ enabled: canReadRoles });
   const { data: fetchedPermissions = [] } = usePermissions(undefined, {
-    enabled: canReadPermissions,
+    enabled: canReadRoles && canReadPermissions,
   });
 
   const allPermissions = useMemo<PermissionDto[]>(() => {
@@ -94,10 +99,20 @@ export function RoleDetailContent({ roleId }: RoleDetailContentProps) {
     return Array.from(map.values());
   }, [fetchedPermissions, allRoles, role?.permissions]);
 
+  const effectiveActiveTab: RoleDetailTabKey = useMemo(() => {
+    if (activeTab === "users" && !canReadUsers) return "permissions";
+    if (activeTab === "audit-logs" && !canReadAuditLogs) return "permissions";
+    return activeTab;
+  }, [activeTab, canReadUsers, canReadAuditLogs]);
+
   const { data: usersData, isLoading: usersLoading } = useQuery({
     queryKey: [...userKeys.list({ roleName: role?.name, limit: 100 }), "all"],
     queryFn: () => userService.getAllUsers({ roleName: role!.name }),
-    enabled: canReadUsers && Boolean(role?.name),
+    enabled:
+      canReadRoles &&
+      canReadUsers &&
+      effectiveActiveTab === "users" &&
+      Boolean(role?.name),
     staleTime: 30 * 1000,
   });
   const allUsers: UserResponseDto[] = useMemo(
@@ -113,7 +128,7 @@ export function RoleDetailContent({ roleId }: RoleDetailContentProps) {
       limit: 1,
     },
     {
-      enabled: canReadAuditLogs,
+      enabled: canReadRoles && canReadAuditLogs,
     },
   );
 
@@ -163,29 +178,35 @@ export function RoleDetailContent({ roleId }: RoleDetailContentProps) {
   const syncPermissionsMutation = useSyncRolePermissions();
 
   const handleUpdateRole = async (id: string, payload: UpdateRolePayload) => {
-    await updateRoleMutation.mutateAsync({ id, payload });
-    setEditModalOpen(false);
+    try {
+      await updateRoleMutation.mutateAsync({ id, payload });
+      setEditModalOpen(false);
+    } catch {
+      // Handled by mutation toast
+    }
   };
 
   const handleDeleteRole = async (id: string, name?: string) => {
-    await deleteRoleMutation.mutateAsync({ id, name });
-    setDeleteDialogOpen(false);
-    router.push("/roles");
+    try {
+      await deleteRoleMutation.mutateAsync({ id, name });
+      setDeleteDialogOpen(false);
+      router.push("/roles");
+    } catch {
+      // Handled by mutation toast
+    }
   };
 
   const handleSavePermissions = async (rId: string, permissionIds: string[]) => {
-    await syncPermissionsMutation.mutateAsync({
-      roleId: rId,
-      permissionIds,
-      roleName: role?.name,
-    });
+    try {
+      await syncPermissionsMutation.mutateAsync({
+        roleId: rId,
+        permissionIds,
+        roleName: role?.name,
+      });
+    } catch {
+      // Handled by mutation toast
+    }
   };
-
-  const effectiveActiveTab: RoleDetailTabKey = useMemo(() => {
-    if (activeTab === "users" && !canReadUsers) return "permissions";
-    if (activeTab === "audit-logs" && !canReadAuditLogs) return "permissions";
-    return activeTab;
-  }, [activeTab, canReadUsers, canReadAuditLogs]);
 
   const handleTabChange = (nextTab: RoleDetailTabKey) => {
     if (nextTab === "users" && !canReadUsers) return;

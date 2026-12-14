@@ -24,8 +24,9 @@ import { PhoneReveal } from "@/components/ui/phone-reveal";
 import { useCan } from "@/hooks/use-can";
 import { useLocale } from "@/providers/locale-provider";
 import { useAuth } from "@/contexts/AuthContext";
-import { isAdminRole, SYSTEM_ROLES } from "@/lib/roles";
+import { getRoleLabel, isAdminRole, SYSTEM_ROLES } from "@/lib/roles";
 import { adminOnlySitesHint, adminOnlyStatusHint, useIsUserAccessAdmin } from "../user-access";
+import { getUserInitials } from "../user-presentation";
 import { toast } from "@/lib/toast";
 import type { UserResponseDto } from "@/types";
 
@@ -49,7 +50,7 @@ export function UserDetailHero({
   onDeleteClick,
 }: UserDetailHeroProps) {
   const router = useRouter();
-  const { locale } = useLocale();
+  const { t, locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
   const { user: currentAdmin } = useAuth();
   const can = useCan();
@@ -69,8 +70,8 @@ export function UserDetailHero({
   if (loading || !user) {
     return (
       <div className="space-y-4">
-        {/* Back button & Breadcrumbs */}
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        {/* Back button & Breadcrumbs (ẩn trên mobile để tránh trùng thanh điều hướng topbar) */}
+        <div className="hidden sm:flex items-center gap-2 text-xs text-muted-foreground">
           <button
             type="button"
             onClick={() => router.push("/users")}
@@ -124,13 +125,18 @@ export function UserDetailHero({
   const isActive = user.isActive && !isDeleted && !isLocked;
 
   const roleName = user.role?.name || SYSTEM_ROLES.USER;
-  const initials = (user.fullName || user.email || "U").charAt(0).toUpperCase();
+  const roleLabel = getRoleLabel(roleName, t) || roleName;
+  const initials = getUserInitials(user);
 
-  const handleCopyId = () => {
-    navigator.clipboard.writeText(user.id);
-    setCopiedId(true);
-    toast.success(isVietnamese ? "Đã sao chép User ID" : "Copied User ID");
-    setTimeout(() => setCopiedId(false), 2000);
+  const handleCopyId = async () => {
+    try {
+      await navigator.clipboard.writeText(user.id);
+      setCopiedId(true);
+      toast.success(isVietnamese ? "Đã sao chép User ID" : "Copied User ID");
+      setTimeout(() => setCopiedId(false), 2000);
+    } catch {
+      toast.error(isVietnamese ? "Không thể sao chép tự động" : "Clipboard copy failed");
+    }
   };
 
   const roleColors: Record<string, string> = {
@@ -145,8 +151,8 @@ export function UserDetailHero({
 
   return (
     <div className="space-y-4">
-      {/* Back button & Breadcrumbs */}
-      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+      {/* Back button & Breadcrumbs (ẩn trên mobile để tránh trùng thanh điều hướng topbar) */}
+      <div className="hidden sm:flex items-center gap-2 text-xs text-muted-foreground">
         <button
           type="button"
           onClick={() => router.push("/users")}
@@ -189,9 +195,9 @@ export function UserDetailHero({
               <span
                 className={`absolute -bottom-1 -right-1 size-4 rounded-full border-2 border-background ${
                   isActive
-                    ? "bg-primary shadow-[0_0_8px_var(--primary)]"
+                    ? "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.65)]"
                     : isLocked
-                      ? "bg-warning"
+                      ? "bg-amber-500"
                       : "bg-muted-foreground"
                 }`}
                 title={
@@ -213,16 +219,16 @@ export function UserDetailHero({
             {/* User Meta */}
             <div className="min-w-0 space-y-2">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-xl sm:text-2xl font-extrabold text-foreground tracking-tight truncate">
+                <h1 className="text-xl sm:text-2xl font-extrabold text-foreground tracking-tight break-words">
                   {user.fullName || (isVietnamese ? "Chưa đặt tên" : "Unnamed User")}
                 </h1>
 
                 {/* Role Badge */}
                 <span
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg border font-mono text-[10px] font-bold tracking-wide uppercase ${roleBadgeClass}`}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg border text-[11px] font-bold tracking-wide ${roleBadgeClass}`}
                 >
                   <Shield size={11} className="shrink-0" />
-                  {roleName}
+                  {roleLabel}
                 </span>
 
                 {/* 2FA Badge */}
@@ -286,7 +292,7 @@ export function UserDetailHero({
               </Button>
             )}
 
-            {canAssignSites && !isDeleted && (
+            {canAssignSites && !isDeleted && !isAdminRole(roleName) && (
               // span bọc để tooltip vẫn hiện khi nút bị khóa (non-admin)
               <span
                 className="inline-flex"
@@ -312,8 +318,8 @@ export function UserDetailHero({
                 title={
                   !canReadRoles
                     ? isVietnamese
-                      ? "Cần thêm quyền xem danh sách vai trò (ROLE_READ) để dùng chức năng này"
-                      : "Requires permission to view roles (ROLE_READ)"
+                      ? "Cần thêm quyền xem danh sách vai trò để dùng chức năng này"
+                      : "Requires permission to view roles"
                     : undefined
                 }
               >

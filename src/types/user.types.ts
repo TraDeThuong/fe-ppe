@@ -120,6 +120,7 @@ export interface UpdateUserPayload {
   fullName?: string;
   phoneNumber?: string;
   isActive?: boolean;
+  siteIds?: string[];
 }
 
 /** Payload Admin đặt lại mật khẩu cho người dùng (POST /api/v1/users/:id/reset-password) */

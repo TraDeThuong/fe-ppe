@@ -1,12 +1,10 @@
 import type { UpdateUserPayload } from "@/types";
 
 /**
- * BE (identity user.validation.ts updateUserSchema) hiện chỉ nhận phoneNumber khớp /^[0-9]{10,11}$/,
- * gửi "" hoặc null sẽ bị 400 → chưa xóa trống được số điện thoại qua PUT /users/:id.
- * Khi BE mở nhận "" (giống PATCH /auth/profile) thì đổi cờ này thành true.
- * Theo dõi: smart-ppe-identity-service#16 (mục Should Fix).
+ * BE (identity user.validation.ts updateUserSchema) đã hỗ trợ xóa số điện thoại qua chuỗi rỗng `""`
+ * và cập nhật `siteIds` trực tiếp khi actor là ADMIN.
  */
-export const USER_PHONE_CLEAR_SUPPORTED = false;
+export const USER_PHONE_CLEAR_SUPPORTED = true;
 
 export interface EditUserFormState {
   fullName: string;
@@ -17,12 +15,18 @@ export interface EditUserFormState {
 export interface EditUserPayloadOptions {
   /** Người thao tác có được đổi trạng thái kích hoạt không (BE chỉ cho ADMIN — user.service.ts update) */
   canManageStatus: boolean;
-  /** Đang sửa chính tài khoản của mình → không bao giờ tự vô hiệu hóa (anti-lockout) */
+  /** Đang sửa chính tài khoản của mình → không bao giờ tự vô hiệu hóa */
   isSelf: boolean;
   /** Số điện thoại hiện có của người dùng (để biết người thao tác có đang xóa trống hay không) */
   initialPhoneNumber?: string | null;
   /** Mặc định theo USER_PHONE_CLEAR_SUPPORTED; tham số để test */
   allowClearPhone?: boolean;
+  /** Cho phép gửi danh sách siteIds trực tiếp trong PUT /users/:id (chỉ ADMIN cho non-admin) */
+  canManageSites?: boolean;
+  /** Danh sách công trường ban đầu để kiểm tra thay đổi */
+  initialSiteIds?: string[];
+  /** Danh sách công trường mới được chọn */
+  nextSiteIds?: string[];
 }
 
 /** Người thao tác vừa xóa trắng ô số điện thoại vốn đang có giá trị */
@@ -42,17 +46,30 @@ export function buildEditUserPayload(
     isSelf,
     initialPhoneNumber,
     allowClearPhone = USER_PHONE_CLEAR_SUPPORTED,
+    canManageSites = false,
+    initialSiteIds,
+    nextSiteIds,
   }: EditUserPayloadOptions,
 ): UpdateUserPayload {
   const trimmedPhone = form.phoneNumber.trim();
   const phoneNumber =
     trimmedPhone ||
     (allowClearPhone && isClearingPhone(initialPhoneNumber, trimmedPhone) ? "" : undefined);
+  const sitesChanged =
+    canManageSites &&
+    Array.isArray(nextSiteIds) &&
+    hasSiteAssignmentChanged(initialSiteIds ?? [], nextSiteIds);
   return {
     fullName: form.fullName.trim() || undefined,
     phoneNumber,
     ...(canManageStatus ? { isActive: isSelf ? true : form.isActive } : {}),
+    ...(sitesChanged ? { siteIds: nextSiteIds } : {}),
   };
+}
+
+/** Kiểm tra payload PUT /users/:id có trường nào được cập nhật hay không. */
+export function hasEditUserPayloadChanges(payload: UpdateUserPayload): boolean {
+  return Object.values(payload).some((value) => value !== undefined);
 }
 
 /** Danh sách công trường có thay đổi so với ban đầu hay không (không phân biệt thứ tự). */

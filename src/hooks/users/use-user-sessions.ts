@@ -19,11 +19,13 @@ export interface UseUserSessionsOptions
  * Hook truy vấn danh sách phiên làm việc đang hoạt động của người dùng.
  */
 export function useUserSessions(userId: string, options?: UseUserSessionsOptions) {
+  const { enabled = true, ...restOptions } = options ?? {};
+
   return useQuery({
     queryKey: userKeys.sessions(userId),
     queryFn: () => userService.getUserSessions(userId),
-    enabled: Boolean(userId) && (options?.enabled !== undefined ? options.enabled : true),
-    ...options,
+    ...restOptions,
+    enabled: Boolean(userId) && enabled,
   });
 }
 
@@ -48,12 +50,14 @@ export function useRevokeUserSession(
     onSuccess: async (...args) => {
       const [, variables] = args;
       await queryClient.invalidateQueries({ queryKey: userKeys.sessions(variables.userId) });
-      toast.success(
-        pickLocaleText(
-          "Đã thu hồi phiên đăng nhập thành công.",
-          "User session revoked.",
-        ),
-      );
+      if (!options?.suppressToast) {
+        toast.success(
+          pickLocaleText(
+            "Đã thu hồi phiên đăng nhập thành công.",
+            "User session revoked.",
+          ),
+        );
+      }
       await onSuccess?.(...args);
     },
     onError: async (...args) => {
@@ -79,12 +83,14 @@ export function useRevokeAllUserSessions(
     onSuccess: async (...args) => {
       const [, userId] = args;
       await queryClient.invalidateQueries({ queryKey: userKeys.sessions(userId) });
-      toast.success(
-        pickLocaleText(
-          "Đã đăng xuất người dùng khỏi tất cả các thiết bị.",
-          "User signed out from all devices.",
-        ),
-      );
+      if (!options?.suppressToast) {
+        toast.success(
+          pickLocaleText(
+            "Đã đăng xuất người dùng khỏi tất cả các thiết bị.",
+            "User signed out from all devices.",
+          ),
+        );
+      }
       await onSuccess?.(...args);
     },
     onError: async (...args) => {
@@ -105,11 +111,13 @@ export interface UseUserDevicesOptions
  * Hook truy vấn danh sách thiết bị người dùng đã từng đăng nhập.
  */
 export function useUserDevices(userId: string, options?: UseUserDevicesOptions) {
+  const { enabled = true, ...restOptions } = options ?? {};
+
   return useQuery({
     queryKey: userKeys.devices(userId),
     queryFn: () => userService.getUserDevices(userId),
-    enabled: Boolean(userId) && (options?.enabled !== undefined ? options.enabled : true),
-    ...options,
+    ...restOptions,
+    enabled: Boolean(userId) && enabled,
   });
 }
 

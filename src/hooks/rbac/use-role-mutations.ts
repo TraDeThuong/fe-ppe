@@ -8,6 +8,7 @@ import { pickLocaleText } from "@/lib/i18n-runtime";
 import { toast } from "@/lib/toast";
 import { authService } from "@/services/auth.service";
 import { rbacService } from "@/services/rbac.service";
+import { userKeys } from "@/hooks/users/user.query-keys";
 import { rbacKeys } from "./rbac.query-keys";
 import type {
   AssignUserRolePayload,
@@ -73,7 +74,7 @@ export function useUpdateRole(
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: rbacKeys.roles() }),
         queryClient.invalidateQueries({ queryKey: rbacKeys.roleDetail(role.id) }),
-        queryClient.invalidateQueries({ queryKey: ["users"] }),
+        queryClient.invalidateQueries({ queryKey: userKeys.all }),
       ]);
       if (!options?.suppressToast) {
         toast.success(
@@ -214,6 +215,7 @@ export function useAssignUserRole(
   options?: MutationHookOptions<{ message: string }, AssignUserRoleVariables>,
 ) {
   const queryClient = useQueryClient();
+  const { user: currentUser, setUser } = useAuth();
   const { onSuccess, onError, ...restOptions } = options ?? {};
 
   return useMutation({
@@ -221,10 +223,23 @@ export function useAssignUserRole(
     mutationFn: ({ userId, payload }: AssignUserRoleVariables) =>
       rbacService.assignUserRole(userId, payload),
     onSuccess: async (...args) => {
-      await Promise.all([
+      const [, variables] = args;
+      const invalidations: Promise<unknown>[] = [
         queryClient.invalidateQueries({ queryKey: rbacKeys.roles() }),
-        queryClient.invalidateQueries({ queryKey: ["users"] }),
-      ]);
+        queryClient.invalidateQueries({ queryKey: userKeys.all }),
+      ];
+      if (currentUser?.id === variables.userId) {
+        invalidations.push(
+          authService
+            .getMe()
+            .then((freshMe) => {
+              queryClient.setQueryData(authKeys.me(), freshMe);
+              setUser(freshMe);
+            })
+            .catch(() => queryClient.invalidateQueries({ queryKey: authKeys.me() })),
+        );
+      }
+      await Promise.all(invalidations);
       if (!options?.suppressToast) {
         toast.success(
           pickLocaleText(

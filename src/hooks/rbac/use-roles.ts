@@ -39,12 +39,14 @@ export interface UseRoleDetailOptions
  * Hook lấy chi tiết một vai trò theo ID.
  */
 export function useRoleDetail(id: string, options?: UseRoleDetailOptions) {
+  const { enabled = true, ...restOptions } = options ?? {};
+
   return useQuery({
     queryKey: rbacKeys.roleDetail(id),
     queryFn: () => rbacService.getRoleById(id),
-    enabled: Boolean(id) && (options?.enabled !== undefined ? options.enabled : true),
     staleTime: 60 * 1000,
-    ...options,
+    ...restOptions,
+    enabled: Boolean(id) && enabled,
   });
 }
 

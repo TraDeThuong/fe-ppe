@@ -118,7 +118,7 @@ const SYSTEM_ROUTE_SPECS: readonly RouteCapabilitySpec[] = [
       "PPE_SAFETY_CONFIG_MANAGE",
     ],
     fullDescVi:
-      "Tạo và cấu hình công trường, phân khu thi công (Zones), vùng cấm và quy chuẩn đồ bảo hộ PPE.",
+      "Tạo và cấu hình công trường, phân khu thi công, vùng cấm và quy chuẩn đồ bảo hộ PPE.",
     fullDescEn:
       "Create and configure sites, construction zones, restricted areas, and PPE safety rules.",
     readDescVi:
@@ -358,7 +358,7 @@ const SYSTEM_ROLE_META: Record<
   USER: {
     titleVi: "Nhân sự / Công nhân Công trường",
     titleEn: "Standard Personnel / Site Worker",
-    levelVi: "Cấp độ 4 — Quyền Truy cập Cơ bản (Least Privilege)",
+    levelVi: "Cấp độ 4 — Quyền truy cập cơ bản",
     levelEn: "Tier 4 — Standard Least-Privilege Access",
     missionVi:
       "Tài khoản tiêu chuẩn dành cho nhân sự tham gia dự án, cho phép theo dõi thông báo an toàn cá nhân và tra cứu thông tin trong phạm vi được phân quyền.",
@@ -442,15 +442,14 @@ export function getRoleKnowledgeProfile(
     ? `Custom RBAC Profile — ${permNames.size} active permissions (${accessibleCount}/${pageCapabilities.length} routes)`
     : `Hồ sơ RBAC tùy chỉnh — ${permNames.size} quyền thực thi (${accessibleCount}/${pageCapabilities.length} trang truy cập)`;
 
-  const mission =
-    role?.description?.trim() ||
-    (preset
-      ? isEn
-        ? preset.missionEn
-        : preset.missionVi
-      : isEn
-      ? "Dynamically configured role tailored to specific operational and security workflows."
-      : "Vai trò tùy chỉnh được cấu hình động theo cơ cấu tổ chức và quy trình vận hành thực tế.");
+  const mission = preset
+    ? isEn
+      ? preset.missionEn
+      : preset.missionVi
+    : role?.description?.trim() ||
+      (isEn
+        ? "Dynamically configured role tailored to specific operational and security workflows."
+        : "Vai trò tùy chỉnh được cấu hình động theo cơ cấu tổ chức và quy trình vận hành thực tế.");
 
   // 3. Trách nhiệm cốt lõi suy diễn từ quyền thực tế đang sở hữu
   const coreResponsibilities: string[] = [];
@@ -496,13 +495,13 @@ export function getRoleKnowledgeProfile(
     securityGuardrails.push(
       isEn
         ? "Protected by Anti-Lockout: Core administrative permissions (ROLE_PERMISSION_ASSIGN) cannot be revoked."
-        : "Được bảo vệ bởi cơ chế Anti-Lockout: Không thể thu hồi các quyền quản trị cốt lõi (ROLE_PERMISSION_ASSIGN) của ADMIN.",
+        : "Được bảo vệ bởi cơ chế chống tự khóa: Không thể thu hồi các quyền quản trị cốt lõi của Quản trị viên.",
     );
   } else if (role?.isSystem) {
     securityGuardrails.push(
       isEn
         ? "System role identifier is immutable and cannot be renamed or deleted."
-        : "Định danh vai trò hệ thống là bất biến (Immutable), không thể đổi tên hoặc xóa khỏi cơ sở dữ liệu.",
+        : "Định danh vai trò hệ thống là bất biến, không thể đổi tên hoặc xóa khỏi cơ sở dữ liệu.",
     );
   } else {
     securityGuardrails.push(
@@ -521,7 +520,7 @@ export function getRoleKnowledgeProfile(
   securityGuardrails.push(
     isEn
       ? "Every permission sync or role assignment is permanently recorded in the Audit Trail with actor IP and timestamp."
-      : "Mọi thao tác đồng bộ quyền hạn hoặc gán nhân sự đều được lưu vết kiểm toán (Audit Logs) kèm IP và thời gian thực.",
+      : "Mọi thao tác đồng bộ quyền hạn hoặc gán nhân sự đều được lưu vết kiểm toán kèm IP và thời gian thực.",
   );
 
   return {

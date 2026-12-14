@@ -17,7 +17,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useCan } from "@/hooks/use-can";
-import { isAdminRole as checkIsAdminRole } from "@/lib/roles";
+import {
+  ADMIN_LOCKED_PERMISSIONS,
+  getPermissionDescription,
+  isAdminRole as checkIsAdminRole,
+} from "@/lib/roles";
 import { useLocale } from "@/providers/locale-provider";
 import { toast } from "@/lib/toast";
 import {
@@ -36,15 +40,6 @@ export interface RolePermissionsTabProps {
   onSavePermissions: (roleId: string, permissionIds: string[]) => Promise<void>;
   saving?: boolean;
 }
-
-const ADMIN_LOCKED_PERMISSIONS = new Set([
-  "ROLE_READ",
-  "ROLE_UPDATE",
-  "ROLE_PERMISSION_ASSIGN",
-  "USER_ROLE_ASSIGN",
-  "SYSTEM_CONFIG_MANAGE",
-  "MAINTENANCE_MANAGE",
-]);
 
 export function RolePermissionsTab({
   role,
@@ -198,7 +193,11 @@ export function RolePermissionsTab({
       toast.error(t("roles.permissions.minRequiredError"));
       return;
     }
-    await onSavePermissions(role.id, Array.from(selectedIds));
+    try {
+      await onSavePermissions(role.id, Array.from(selectedIds));
+    } catch {
+      // Handled by mutation toast
+    }
   };
 
   const handleReset = () => {
@@ -527,7 +526,7 @@ export function RolePermissionsTab({
                               <div
                                 className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border transition ${
                                   isChecked
-                                    ? "border-primary bg-primary text-white"
+                                    ? "border-primary bg-primary text-primary-foreground"
                                     : "border-muted-foreground/40 bg-surface"
                                 }`}
                               >
@@ -545,8 +544,8 @@ export function RolePermissionsTab({
                                     </span>
                                   )}
                                 </div>
-                                <p className="text-[11px] text-muted-foreground line-clamp-2 leading-snug">
-                                  {perm.description ||
+                                <p className="text-[11px] text-muted-foreground leading-snug">
+                                  {getPermissionDescription(perm, t) ||
                                     `${perm.action} — ${resGroup.resourceLabel}`}
                                 </p>
                               </div>

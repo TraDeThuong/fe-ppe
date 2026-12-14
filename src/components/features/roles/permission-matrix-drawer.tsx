@@ -25,7 +25,12 @@ import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useCan } from "@/hooks/use-can";
-import { isAdminRole as checkIsAdminRole } from "@/lib/roles";
+import {
+  ADMIN_LOCKED_PERMISSIONS,
+  getPermissionDescription,
+  getRoleLabel,
+  isAdminRole as checkIsAdminRole,
+} from "@/lib/roles";
 import { useLocale } from "@/providers/locale-provider";
 import type { PermissionDto, RoleDto, ResourceCategory } from "@/types";
 import { RESOURCE_CATEGORY_ORDER, getPermissionCategory } from "@/types";
@@ -70,20 +75,6 @@ export function PermissionMatrixDrawer({
 
   const isAdminRole = checkIsAdminRole(role?.name);
 
-  // Core permissions that cannot be removed from ADMIN to prevent accidental lockout
-  const lockedPermissionNames = useMemo(
-    () =>
-      new Set([
-        "ROLE_READ",
-        "ROLE_UPDATE",
-        "ROLE_PERMISSION_ASSIGN",
-        "USER_ROLE_ASSIGN",
-        "SYSTEM_CONFIG_MANAGE",
-        "MAINTENANCE_MANAGE",
-      ]),
-    [],
-  );
-
   useEffect(() => {
     if (role && role.permissions) {
       const ids = new Set(role.permissions.map((p) => p.id));
@@ -122,9 +113,10 @@ export function PermissionMatrixDrawer({
         if (!query) return true;
         const resKey = `rbac.resource.${p.resource}`;
         const resLabel = t(resKey) !== resKey ? t(resKey).toLowerCase() : "";
+        const desc = getPermissionDescription(p, t).toLowerCase();
         return (
           p.name.toLowerCase().includes(query) ||
-          (p.description && p.description.toLowerCase().includes(query)) ||
+          desc.includes(query) ||
           String(p.resource).toLowerCase().includes(query) ||
           resLabel.includes(query)
         );
@@ -148,7 +140,7 @@ export function PermissionMatrixDrawer({
 
   const handleToggle = (perm: PermissionDto) => {
     if (!canAssign) return;
-    if (isAdminRole && lockedPermissionNames.has(perm.name)) {
+    if (isAdminRole && ADMIN_LOCKED_PERMISSIONS.has(perm.name)) {
       return; // Protected by anti-lockout rule
     }
 
@@ -171,7 +163,7 @@ export function PermissionMatrixDrawer({
         if (select) {
           next.add(p.id);
         } else {
-          if (!isAdminRole || !lockedPermissionNames.has(p.name)) {
+          if (!isAdminRole || !ADMIN_LOCKED_PERMISSIONS.has(p.name)) {
             next.delete(p.id);
           }
         }
@@ -207,8 +199,12 @@ export function PermissionMatrixDrawer({
   return (
     <Modal
       open={open}
-      onOpenChange={onOpenChange}
-      title={t("roles.matrix.title", { role: role?.name || "" })}
+      onOpenChange={(next) => {
+        if (!next && loading) return;
+        onOpenChange(next);
+      }}
+      preventClose={loading}
+      title={t("roles.matrix.title", { role: getRoleLabel(role?.name, t) || role?.name || "" })}
       description={t("roles.matrix.description")}
       icon={<Key className="h-5 w-5 text-primary" />}
       size="xl"
@@ -275,7 +271,7 @@ export function PermissionMatrixDrawer({
                 onClick={() => {
                   if (isAdminRole) {
                     const coreIds = allPermissions
-                      .filter((p) => lockedPermissionNames.has(p.name))
+                      .filter((p) => ADMIN_LOCKED_PERMISSIONS.has(p.name))
                       .map((p) => p.id);
                     setSelectedIds(new Set(coreIds));
                   } else {
@@ -440,10 +436,12 @@ export function PermissionMatrixDrawer({
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3">
                       {perms.map((perm) => {
                         const isChecked = selectedIds.has(perm.id);
-                        const isLocked = isAdminRole && lockedPermissionNames.has(perm.name);
+                        const isLocked = isAdminRole && ADMIN_LOCKED_PERMISSIONS.has(perm.name);
                         const resKey = `rbac.resource.${perm.resource}`;
                         const resLabel =
                           t(resKey) !== resKey ? t(resKey) : String(perm.resource);
+                        const permDesc =
+                          getPermissionDescription(perm, t) || `${perm.action} — ${resLabel}`;
 
                         return (
                           <div
@@ -460,7 +458,7 @@ export function PermissionMatrixDrawer({
                             <div
                               className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border transition mt-0.5 ${
                                 isChecked
-                                  ? "border-primary bg-primary text-white"
+                                  ? "border-primary bg-primary text-primary-foreground"
                                   : "border-muted-foreground/40 bg-surface dark:bg-background/60"
                               }`}
                             >
@@ -481,8 +479,8 @@ export function PermissionMatrixDrawer({
                                   />
                                 )}
                               </div>
-                              <p className="text-[11px] text-muted-foreground line-clamp-1">
-                                {perm.description || `${perm.action} — ${resLabel}`}
+                              <p className="text-[11px] text-muted-foreground leading-snug">
+                                {permDesc}
                               </p>
                             </div>
                           </div>

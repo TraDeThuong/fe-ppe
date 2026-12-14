@@ -10,6 +10,7 @@ import {
   Shield,
   X,
 } from "lucide-react";
+import { getPermissionDescription, getRoleLabel } from "@/lib/roles";
 import { useLocale } from "@/providers/locale-provider";
 import {
   RESOURCE_CATEGORY_MAP,
@@ -111,7 +112,7 @@ export function RoleComparisonTab({
 
         if (q) {
           const matchName = p.name.toLowerCase().includes(q);
-          const matchDesc = (p.description || "").toLowerCase().includes(q);
+          const matchDesc = getPermissionDescription(p, t).toLowerCase().includes(q);
           const matchRes = String(p.resource).toLowerCase().includes(q);
           if (!matchName && !matchDesc && !matchRes) return false;
         }
@@ -128,10 +129,10 @@ export function RoleComparisonTab({
           isDiff: inCurrent !== inCompare,
           category: (RESOURCE_CATEGORY_MAP[
             p.resource as keyof typeof RESOURCE_CATEGORY_MAP
-          ] || "SYSTEM") as ResourceCategory,
+          ] || "SYSTEM_OPS") as ResourceCategory,
         };
       });
-  }, [allPermissions, currentRole.permissions, compareRole?.permissions, currentPermIds, comparePermIds, diffOnly, search]);
+  }, [allPermissions, currentRole.permissions, compareRole?.permissions, currentPermIds, comparePermIds, diffOnly, search, t]);
 
   return (
     <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
@@ -308,8 +309,8 @@ export function RoleComparisonTab({
             {diffOnly && (
               <p className="mt-1 text-xs text-muted-foreground">
                 {isVietnamese
-                  ? "Tắt công tắc Diff bên trái để xem toàn bộ quyền chung."
-                  : "Toggle off Diff on the left to view all shared permissions."}
+                  ? "Tắt bộ lọc khác biệt bên trái để xem toàn bộ quyền chung."
+                  : "Toggle off the differing filter on the left to view all shared permissions."}
               </p>
             )}
           </div>
@@ -327,13 +328,13 @@ export function RoleComparisonTab({
                       </span>
                     </th>
                     <th className="w-36 px-3 py-3.5 text-center">
-                      <span className="inline-block rounded-lg bg-primary/10 px-2.5 py-1 font-mono text-[10.5px] font-black text-primary">
-                        {currentRole.name}
+                      <span className="inline-block rounded-lg bg-primary/10 px-2.5 py-1 text-[10.5px] font-black text-primary">
+                        {getRoleLabel(currentRole.name, t) || currentRole.name}
                       </span>
                     </th>
                     <th className="w-36 px-3 py-3.5 text-center">
-                      <span className="inline-block rounded-lg bg-accent/15 px-2.5 py-1 font-mono text-[10.5px] font-black text-accent">
-                        {compareRole?.name || "Target"}
+                      <span className="inline-block rounded-lg bg-accent/15 px-2.5 py-1 text-[10.5px] font-black text-accent">
+                        {compareRole ? (getRoleLabel(compareRole.name, t) || compareRole.name) : "—"}
                       </span>
                     </th>
                   </tr>
@@ -364,14 +365,14 @@ export function RoleComparisonTab({
                           </span>
 
                           {item.isDiff && (
-                            <span className="rounded-full bg-accent/15 px-2 py-0.5 font-mono text-[9px] font-black uppercase text-accent">
-                              DIFF
+                            <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[9px] font-black uppercase text-accent">
+                              {isVietnamese ? "KHÁC BIỆT" : "DIFF"}
                             </span>
                           )}
                         </div>
 
-                        <p className="mt-1 line-clamp-1 text-[11px] text-muted-foreground">
-                          {item.permission.description || item.permission.action}
+                        <p className="mt-1 text-[11px] text-muted-foreground">
+                          {getPermissionDescription(item.permission, t) || item.permission.action}
                         </p>
                       </td>
 

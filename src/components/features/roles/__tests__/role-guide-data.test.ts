@@ -70,4 +70,32 @@ describe("role guide route capabilities", () => {
     }
     assert.equal(getCapabilities([], "SUPER_ADMIN").get("/reports"), "none");
   });
+
+  it("prioritizes localized mission for system roles while preserving custom role description", () => {
+    const adminRole: RoleDto = {
+      id: "r-admin",
+      name: "ADMIN",
+      description: "Quản trị viên toàn quyền hệ thống",
+      isSystem: true,
+      userCount: 1,
+      permissions: [],
+      createdAt: "",
+      updatedAt: "",
+    };
+    const enProfile = getRoleKnowledgeProfile(adminRole, "en-US");
+    assert.notEqual(enProfile.mission, adminRole.description);
+    assert.match(enProfile.mission, /supervise|organization|security/i);
+
+    const customRole: RoleDto = {
+      ...adminRole,
+      id: "r-custom",
+      name: "SITE_AUDITOR",
+      description: "Kiểm tra chéo công trường định kỳ",
+      isSystem: false,
+    };
+    assert.equal(
+      getRoleKnowledgeProfile(customRole, "en-US").mission,
+      "Kiểm tra chéo công trường định kỳ",
+    );
+  });
 });
