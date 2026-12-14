@@ -1,7 +1,9 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import {
+  ArrowLeft,
   Cpu,
   Film,
   Images,
@@ -43,8 +45,7 @@ export function AiTestHeader({
   isRefreshing,
   onRefreshAll,
 }: AiTestHeaderProps) {
-  const { t, locale } = useLocale();
-  const isVietnamese = locale === "vi-VN";
+  const { t } = useLocale();
   const defaultModel = models.find((m) => m.is_default) ?? models[0];
 
   const tabItems: {
@@ -72,9 +73,7 @@ export function AiTestHeader({
       caption: t("aiTest.header.tabs.player.caption"),
       icon: <Film className="size-4" />,
       badge: !offlineJobsSupported
-        ? isVietnamese
-          ? "Chỉ Sandbox"
-          : "Sandbox only"
+        ? t("aiTest.header.sandboxOnlyBadge")
         : activeJobId
           ? t("aiTest.header.tabs.player.badgeLoaded")
           : undefined,
@@ -118,7 +117,7 @@ export function AiTestHeader({
                 <span
                   className={`h-2 w-2 rounded-full ${
                     backendOnline
-                      ? "bg-primary shadow-[0_0_8px_hsl(var(--primary))]"
+                      ? "bg-primary shadow-[0_0_8px_var(--primary)]"
                       : "bg-accent/50"
                   }`}
                 />
@@ -126,6 +125,15 @@ export function AiTestHeader({
             </div>
 
             <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  href="/ai-metrics"
+                  className="inline-flex items-center gap-1 rounded-xl border border-border/40 bg-background px-2.5 py-1 text-xs font-semibold text-muted-foreground transition-colors hover:text-primary"
+                >
+                  <ArrowLeft className="size-3.5" />
+                  <span>{t("aiTest.header.backToMetrics")}</span>
+                </Link>
+              </div>
               <div className="flex flex-wrap items-center gap-2.5">
                 <h1 className="text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
                   {t("aiTest.header.title")}
@@ -272,8 +280,8 @@ export function AiTestHeader({
                   </div>
 
                   {/* Nhãn & Mô tả kỹ thuật */}
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                       <span
                         className={`font-mono text-[10px] font-bold ${
                           isActive ? "text-primary" : "text-muted-foreground/60"
@@ -282,7 +290,7 @@ export function AiTestHeader({
                         {tab.index}
                       </span>
                       <span
-                        className={`truncate text-sm font-bold transition-colors ${
+                        className={`text-sm font-bold leading-snug transition-colors ${
                           isActive
                             ? "text-foreground"
                             : "text-muted-foreground group-hover:text-foreground"
@@ -291,7 +299,7 @@ export function AiTestHeader({
                         {tab.label}
                       </span>
                     </div>
-                    <p className="mt-0.5 truncate text-[11px] font-medium text-muted-foreground">
+                    <p className="mt-0.5 text-[11px] font-medium leading-snug text-muted-foreground">
                       {tab.caption}
                     </p>
                   </div>

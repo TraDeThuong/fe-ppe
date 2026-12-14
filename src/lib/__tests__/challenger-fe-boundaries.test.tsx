@@ -451,7 +451,7 @@ describe("Challenger FE Boundary & Race Probes", () => {
       await act(async () => {
         toggleBtn.click();
       });
-      const helmetInput = container.querySelector('input[aria-label="Sustain Mũ (s)"]') as HTMLInputElement;
+      const helmetInput = container.querySelector('input[aria-label="Ngưỡng mũ bảo hộ"]') as HTMLInputElement;
       assert.ok(helmetInput);
 
       // 1) "0.5" valid min

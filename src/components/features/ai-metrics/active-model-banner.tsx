@@ -178,14 +178,22 @@ export function ActiveModelBanner({
               </span>
             </div>
 
-            <h3 className="truncate text-sm font-bold tracking-tight text-foreground sm:text-[15px]">
-              {loading
-                ? locale === "vi-VN"
-                  ? "Đang tải phiên bản..."
-                  : "Loading version..."
-                : activeVersion?.modelPath
-                ? `v${version.replace(/^v/i, "")} (${activeVersion.modelPath})`
-                : version}
+            <h3 className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm font-bold tracking-tight text-foreground sm:text-[15px]">
+              {loading ? (
+                <span>{t("aiMetrics.activeBanner.loadingVersion")}</span>
+              ) : activeVersion?.modelPath ? (
+                <>
+                  <span>v{version.replace(/^v/i, "")}</span>
+                  <span
+                    className="max-w-full break-all font-mono text-xs font-medium text-muted-foreground"
+                    title={activeVersion.modelPath}
+                  >
+                    {activeVersion.modelPath.split("/").pop() || activeVersion.modelPath}
+                  </span>
+                </>
+              ) : (
+                <span>{version}</span>
+              )}
             </h3>
           </div>
         </div>
@@ -231,7 +239,7 @@ export function ActiveModelBanner({
               </div>
 
               <div className="min-w-0 pr-2">
-                <p className="truncate text-[9px] leading-4 text-muted-foreground">
+                <p className="text-[9px] leading-tight text-muted-foreground">
                   {label}
                 </p>
                 <p
@@ -244,27 +252,31 @@ export function ActiveModelBanner({
             </div>
           ))}
 
-          {canTestModel && (
-            <Link
-              href="/ai-metrics/test"
-              className="
-                group relative flex min-w-0 items-center justify-center gap-2
-                rounded-[14px] border border-primary/30
-                bg-primary/10 px-3.5 py-2.5
-                text-xs font-bold text-primary
-                shadow-[4px_5px_8px_var(--shadow-dark),-3px_-3px_8px_var(--shadow-light)]
-                transition-all duration-200
-                hover:-translate-y-0.5 hover:bg-primary/15
-                hover:shadow-[5px_6px_10px_var(--shadow-dark),-4px_-4px_9px_var(--shadow-light)]
-              "
-            >
-              <FlaskConical className="h-4 w-4 shrink-0" />
-              <span className="truncate">
-                {locale === "vi-VN" ? "Test Model Với Video" : "Test Model on Video"}
-              </span>
-            </Link>
+          {(canTestModel || onOpenGuide) && (
+            <div className="flex items-center gap-2 min-[400px]:col-span-3 sm:col-span-auto">
+              {canTestModel && (
+                <Link
+                  href="/ai-metrics/test"
+                  className="
+                    group relative flex min-w-0 flex-1 items-center justify-center gap-2
+                    rounded-[14px] border border-primary/30
+                    bg-primary/10 px-3.5 py-2.5
+                    text-xs font-bold text-primary
+                    shadow-[4px_5px_8px_var(--shadow-dark),-3px_-3px_8px_var(--shadow-light)]
+                    transition-all duration-200
+                    hover:-translate-y-0.5 hover:bg-primary/15
+                    hover:shadow-[5px_6px_10px_var(--shadow-dark),-4px_-4px_9px_var(--shadow-light)]
+                  "
+                >
+                  <FlaskConical className="h-4 w-4 shrink-0" />
+                  <span className="truncate">
+                    {t("aiMetrics.activeBanner.testModelBtn")}
+                  </span>
+                </Link>
+              )}
+              {onOpenGuide && <AiCardHelpButton onClick={onOpenGuide} />}
+            </div>
           )}
-          {onOpenGuide && <AiCardHelpButton onClick={onOpenGuide} />}
         </div>
       </div>
     </section>

@@ -110,8 +110,8 @@ describe("aiMetricsService.getAiPerformance", () => {
     const result = resolveAiPerformance(response, {}, SAMPLE_MODELS, version);
     assert.ok(result);
     assert.deepEqual(result.latencyHistory, [
-      { timestamp: "10-31", latencyMs: 18, fps: 28 },
-      { timestamp: "11-01", latencyMs: 27.5, fps: 25.5 },
+      { timestamp: "10-31", latencyMs: 18, minLatencyMs: 18, maxLatencyMs: 18, fps: 28 },
+      { timestamp: "11-01", latencyMs: 27.5, minLatencyMs: 20, maxLatencyMs: 30, fps: 25.5 },
     ]);
     assert.equal(result.totalFramesProcessed, 6000);
     assert.equal(result.p95LatencyMs, null);

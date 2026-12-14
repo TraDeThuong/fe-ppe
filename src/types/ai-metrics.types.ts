@@ -76,6 +76,8 @@ export interface ConfusionMatrixDto {
 export interface LatencyDataPoint {
   timestamp: string;
   latencyMs: number;
+  minLatencyMs?: number | null;
+  maxLatencyMs?: number | null;
   fps: number;
   p95LatencyMs?: number | null;
   e2eAlertLatencyMs?: number | null;
@@ -90,6 +92,8 @@ export interface AiPerformanceDto {
   recall: number | null;
   f1Score: number | null;
   averageLatencyMs: number | null;
+  minLatencyMs?: number | null;
+  maxLatencyMs?: number | null;
   p95LatencyMs?: number | null;
   e2eAlertLatencyMs?: number | null;
   averageFps: number | null;
@@ -109,6 +113,7 @@ export interface AiPerformanceStatDto {
   maxLatencyMs: number;
   p95LatencyMs?: number | null;
   e2eAlertLatencyMs?: number | null;
+  e2eAlertCount?: number | null;
   totalFrames: string;
 }
 
@@ -118,6 +123,7 @@ export type AiPerformanceResponse =
 
 export interface AiPerformanceFilter {
   modelId?: string;
+  modelVersionId?: string;
   versionId?: string;
   siteId?: string;
   cameraId?: string;
@@ -136,6 +142,7 @@ export interface RecordAiPerformancePayload {
   latencyMs: number;
   p95LatencyMs?: number;
   e2eAlertLatencyMs?: number;
+  e2eAlertCount?: number;
   frameCount?: number;
 }
 
@@ -144,7 +151,7 @@ export interface RecordAiPerformancePayload {
 // ============================================================================
 
 export interface AiModelDeploySyncResultDto {
-  status: "SYNCED" | "EVENT_PUBLISHED" | "FAILED" | "SKIPPED" | string;
+  status: "SYNCED" | "DEFERRED_POLL" | "EVENT_PUBLISHED" | "FAILED" | "SKIPPED" | string;
   channel: "HTTP_AND_REDIS" | "HTTP" | "REDIS" | "NONE" | string;
   synced: boolean;
   eventName: string;

@@ -7,7 +7,10 @@ import type { AiPerformanceFilter } from "@/types";
 
 export function useAiPerformance(filter?: AiPerformanceFilter, enabled = true) {
   const params = {
+    siteId: filter?.siteId || undefined,
     cameraId: filter?.cameraId || undefined,
+    modelId: filter?.modelId || undefined,
+    modelVersionId: filter?.modelVersionId || filter?.versionId || undefined,
     startDate: filter?.startDate ?? filter?.fromDate,
     endDate: filter?.endDate ?? filter?.toDate,
   };

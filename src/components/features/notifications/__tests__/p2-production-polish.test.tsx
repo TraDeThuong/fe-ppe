@@ -196,8 +196,8 @@ describe("P2 Production Polish Guards", () => {
 
       const badge = container.querySelector('[data-testid="sandbox-dispatch-mode-badge"]');
       assert.ok(badge);
-      assert.ok(badge.textContent?.includes("Sandbox (Test"));
-      assert.equal(badge.textContent?.includes("Production 24/7"), false);
+      assert.ok(badge.textContent?.includes("Sandbox"));
+      assert.equal(badge.textContent?.includes("Tự động tạo sự cố"), false);
     } finally {
       await act(async () => {
         root.unmount();

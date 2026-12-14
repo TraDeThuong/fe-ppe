@@ -14,20 +14,17 @@ export interface EvidencePairCardProps {
 
 const VIOLATION_META: Record<
   string,
-  { short: string; titleKey: string; useAccent: boolean }
+  { titleKey: string; useAccent: boolean }
 > = {
   NO_HELMET: {
-    short: "NO_HELMET",
     titleKey: "aiTest.violations.short.NO_HELMET",
     useAccent: true,
   },
   RESTRICTED_AREA: {
-    short: "RESTRICTED",
     titleKey: "aiTest.violations.short.RESTRICTED_AREA",
     useAccent: true,
   },
   NO_VEST: {
-    short: "NO_VEST",
     titleKey: "aiTest.violations.short.NO_VEST",
     useAccent: false,
   },
@@ -45,12 +42,12 @@ export function EvidencePairCard({
   const metaConfig = VIOLATION_META[normType];
   const meta = metaConfig
     ? {
-        short: metaConfig.short,
+        short: t(metaConfig.titleKey),
         title: t(metaConfig.titleKey),
         useAccent: metaConfig.useAccent,
       }
     : {
-        short: normType || "VIOLATION",
+        short: normType.replace(/_/g, " "),
         title: item.type,
         useAccent: false,
       };
@@ -69,9 +66,9 @@ export function EvidencePairCard({
         <div className="flex min-w-0 items-center gap-1.5">
           <span
             title={meta.title}
-            className={`inline-flex shrink-0 items-center rounded-lg px-2 py-0.5 font-mono text-[10px] font-extrabold tracking-wide ${
+            className={`inline-flex shrink-0 items-center rounded-lg px-2 py-0.5 text-[10px] font-extrabold ${
               meta.useAccent
-                ? "bg-accent/15 text-accent"
+                ? "bg-amber-500/15 text-amber-800 dark:text-amber-300"
                 : "bg-primary/15 text-primary"
             }`}
           >

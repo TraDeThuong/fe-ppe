@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { toast } from "@/lib/toast";
 import {
   AlertTriangle,
@@ -49,6 +49,7 @@ type InspectorSubTab = "associations" | "violations" | "evidences";
 export interface OfflinePlayerPanelProps {
   models: ModelInfo[];
   jobs: JobSummary[];
+  backendOnline?: boolean;
   offlineJobsSupported?: boolean;
   onRefreshJobs: () => Promise<void>;
   activeJobId: string | null;
@@ -63,8 +64,10 @@ const JOB_STATUS_BADGE: Record<
   { variant: "default" | "info" | "warning" | "success" | "danger"; labelKey: string }
 > = {
   idle: { variant: "default", labelKey: "aiTest.player.status.idle" },
+  uploaded: { variant: "info", labelKey: "aiTest.player.status.uploaded" },
   queued: { variant: "info", labelKey: "aiTest.player.status.queued" },
   running: { variant: "warning", labelKey: "aiTest.player.status.running" },
+  processing: { variant: "warning", labelKey: "aiTest.player.status.running" },
   done: { variant: "success", labelKey: "aiTest.player.status.done" },
   error: { variant: "danger", labelKey: "aiTest.player.status.error" },
 };
@@ -72,6 +75,7 @@ const JOB_STATUS_BADGE: Record<
 export function OfflinePlayerPanel({
   models,
   jobs,
+  backendOnline = true,
   offlineJobsSupported = true,
   onRefreshJobs,
   activeJobId,
@@ -81,6 +85,7 @@ export function OfflinePlayerPanel({
   externalSeekTimeSec,
 }: OfflinePlayerPanelProps) {
   const { t, locale } = useLocale();
+  const idPrefix = useId().replace(/:/g, "");
   const [selectedJobId, setSelectedJobId] = useState<string | null>(activeJobId);
   const [runningJobStatus, setRunningJobStatus] = useState<JobSummary | null>(null);
 
@@ -147,7 +152,7 @@ export function OfflinePlayerPanel({
 
   // Poll job status every 800ms while a selected job is queued/running/processing
   useEffect(() => {
-    if (!selectedJobId) {
+    if (!offlineJobsSupported || !selectedJobId) {
       setRunningJobStatus(null);
       return;
     }
@@ -162,6 +167,8 @@ export function OfflinePlayerPanel({
     }
 
     let cancelled = false;
+    let inFlight = false;
+    let controller: AbortController | null = null;
     let timer: number | null = null;
     const stopTimer = () => {
       if (timer !== null) {
@@ -171,8 +178,14 @@ export function OfflinePlayerPanel({
     };
 
     const poll = async () => {
+      if (cancelled || inFlight) return;
+      inFlight = true;
+      const reqController = new AbortController();
+      controller = reqController;
       try {
-        const statusRes = await aiSandboxService.getJobStatus(selectedJobId);
+        const statusRes = await aiSandboxService.getJobStatus(selectedJobId, {
+          signal: reqController.signal,
+        });
         if (cancelled) return;
         setRunningJobStatus(statusRes);
         if (statusRes.status === "done") {
@@ -188,6 +201,8 @@ export function OfflinePlayerPanel({
         }
       } catch {
         // Ignore transient status poll error
+      } finally {
+        inFlight = false;
       }
     };
 
@@ -198,9 +213,10 @@ export function OfflinePlayerPanel({
 
     return () => {
       cancelled = true;
+      controller?.abort();
       stopTimer();
     };
-  }, [jobs, loadJobArtifacts, onRefreshJobs, selectedJobId, t]);
+  }, [jobs, loadJobArtifacts, offlineJobsSupported, onRefreshJobs, selectedJobId, t]);
 
   const handleUploadFile = async (file: File) => {
     setIsUploading(true);
@@ -334,42 +350,25 @@ export function OfflinePlayerPanel({
   ];
 
   const isRunning =
-    runningJobStatus?.status === "running" || runningJobStatus?.status === "queued";
+    runningJobStatus?.status === "running" ||
+    runningJobStatus?.status === "queued" ||
+    runningJobStatus?.status === "processing";
 
   return (
     <div className="space-y-4">
       {!offlineJobsSupported && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-accent/25 bg-accent/10 px-4 py-3 text-xs text-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-xs text-foreground">
           <div>
-            {locale === "vi-VN" ? (
-              <>
-                <strong className="font-bold text-accent">
-                  AI Engine đang chạy chế độ Production 24/7 (`app/server.py`):
-                </strong>{" "}
-                chỉ bật các API Live Stream, Models và Auto-Sync. Để dùng tab Offline Video Player (upload &amp; xử lý MP4 offline), hãy chạy sandbox{" "}
-                <code className="rounded bg-background/80 px-1.5 py-0.5 font-mono text-[11px] font-semibold">
-                  python -m test-ui.server
-                </code>
-                .
-              </>
-            ) : (
-              <>
-                <strong className="font-bold text-accent">
-                  AI Engine is running in Production 24/7 mode (`app/server.py`):
-                </strong>{" "}
-                only Live Stream, Models, and Auto-Sync APIs are enabled. To use Offline Video Player (upload &amp; process MP4 offline), start the sandbox server{" "}
-                <code className="rounded bg-background/80 px-1.5 py-0.5 font-mono text-[11px] font-semibold">
-                  python -m test-ui.server
-                </code>
-                .
-              </>
-            )}
+            <strong className="font-bold text-amber-800 dark:text-amber-300">
+              {t("aiTest.player.sandboxOnlyTitle")}:
+            </strong>{" "}
+            <span>{t("aiTest.player.sandboxOnlyDesc")}</span>
           </div>
           <span
             data-testid="offline-jobs-unsupported-badge"
-            className="shrink-0 rounded-full border border-accent/35 bg-accent/15 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-accent"
+            className="shrink-0 rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-amber-800 dark:text-amber-300"
           >
-            {locale === "vi-VN" ? "Chỉ Sandbox (Tạm khóa)" : "Sandbox Only"}
+            {t("aiTest.header.sandboxOnlyBadge")}
           </span>
         </div>
       )}
@@ -396,7 +395,7 @@ export function OfflinePlayerPanel({
                 </div>
                 <span
                   className={`absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-background ${isRunning
-                    ? "bg-primary shadow-[0_0_8px_hsl(var(--primary))]"
+                    ? "bg-primary shadow-[0_0_8px_var(--primary)]"
                     : "bg-accent"
                     }`}
                 />
@@ -417,6 +416,9 @@ export function OfflinePlayerPanel({
             {/* Khay nút thao tác chính khoét sâu (Recessed Action Bay) */}
             <div className="grid grid-cols-1 gap-2.5 rounded-2xl bg-background/80 p-2 shadow-[inset_4px_4px_8px_rgba(0,0,0,0.11),inset_-4px_-4px_8px_rgba(255,255,255,0.7)] dark:shadow-[inset_4px_4px_8px_rgba(0,0,0,0.55),inset_-3px_-3px_6px_rgba(255,255,255,0.03)] border border-black/[0.04] dark:border-white/[0.03] sm:grid-cols-2">
               <input
+                id={`${idPrefix}-offline-upload`}
+                name="offlineVideoUpload"
+                aria-label={t("aiTest.player.creator.uploadNew")}
                 ref={fileInputRef}
                 type="file"
                 accept="video/*"
@@ -431,7 +433,7 @@ export function OfflinePlayerPanel({
               {/* Nút Upload Video Mới */}
               <button
                 type="button"
-                disabled={isUploading}
+                disabled={!backendOnline || !offlineJobsSupported || isUploading}
                 onClick={() => fileInputRef.current?.click()}
                 className="group inline-flex items-center justify-center gap-2 rounded-xl bg-background px-3.5 py-2.5 text-xs font-bold text-foreground shadow-[4px_4px_8px_rgba(0,0,0,0.1),-4px_-4px_8px_rgba(255,255,255,0.75)] dark:shadow-[4px_4px_8px_rgba(0,0,0,0.45),-3px_-3px_6px_rgba(255,255,255,0.03)] hover:text-primary active:shadow-[inset_3px_3px_6px_rgba(0,0,0,0.14),inset_-3px_-3px_6px_rgba(255,255,255,0.7)] border border-white/50 dark:border-white/[0.05] transition-all duration-200 disabled:pointer-events-none disabled:opacity-45 cursor-pointer"
               >
@@ -444,7 +446,7 @@ export function OfflinePlayerPanel({
               {/* Nút Bắt đầu Phân Tích */}
               <button
                 type="button"
-                disabled={!selectedJobId || isStartingJob || isRunning}
+                disabled={!backendOnline || !offlineJobsSupported || !selectedJobId || isStartingJob || isRunning}
                 onClick={() => void handleStartJob()}
                 className="group inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-3.5 py-2.5 text-xs font-extrabold text-primary-foreground shadow-[4px_4px_10px_rgba(0,0,0,0.16),-3px_-3px_8px_rgba(255,255,255,0.7),inset_1px_1px_1px_rgba(255,255,255,0.35)] dark:shadow-[4px_4px_10px_rgba(0,0,0,0.55),-2px_-2px_6px_rgba(255,255,255,0.04)] hover:brightness-105 active:scale-[0.98] transition-all duration-200 disabled:pointer-events-none disabled:opacity-45 cursor-pointer"
               >
@@ -521,13 +523,17 @@ export function OfflinePlayerPanel({
             {/* Module Chọn Model AI Đúc Nổi */}
             <div className="space-y-2 rounded-2xl bg-background p-3.5 shadow-[6px_6px_12px_rgba(0,0,0,0.08),-6px_-6px_12px_rgba(255,255,255,0.75),inset_1px_1px_1px_rgba(255,255,255,0.5)] dark:shadow-[6px_6px_12px_rgba(0,0,0,0.45),-5px_-5px_10px_rgba(255,255,255,0.03)] border border-white/40 dark:border-white/[0.05]">
               <div className="flex items-center justify-between">
-                <label className="text-[11px] font-extrabold uppercase tracking-wider text-primary">
+                <label htmlFor={`${idPrefix}-offline-model`} className="text-[11px] font-extrabold uppercase tracking-wider text-primary">
                   {t("aiTest.player.creator.modelLabel")}
                 </label>
                 <span className="h-1.5 w-1.5 rounded-full bg-accent" />
               </div>
               <Select
+                id={`${idPrefix}-offline-model`}
+                name="offlineModel"
                 size="sm"
+                ariaLabel={t("aiTest.player.creator.modelLabel")}
+                disabled={!offlineJobsSupported}
                 options={modelOptions}
                 value={model}
                 onValueChange={setModel}
@@ -555,17 +561,19 @@ export function OfflinePlayerPanel({
               </span>
             </div>
 
-            <RefreshIconButton
-              onRefresh={() => {
-                setIsRefreshingJobs(true);
-                return onRefreshJobs().finally(() => setIsRefreshingJobs(false));
-              }}
-              isRefreshing={isRefreshingJobs}
-              title={t("aiTest.player.jobs.refreshTitle")}
-              ariaLabel={t("aiTest.player.jobs.refreshTitle")}
-              className="group inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl bg-background text-primary shadow-[4px_4px_8px_rgba(0,0,0,0.1),-4px_-4px_8px_rgba(255,255,255,0.75)] dark:shadow-[4px_4px_8px_rgba(0,0,0,0.45)] active:shadow-[inset_3px_3px_6px_rgba(0,0,0,0.14)] border border-white/50 dark:border-white/[0.05] disabled:opacity-50"
-              iconClassName="size-3.5"
-            />
+            {offlineJobsSupported && (
+              <RefreshIconButton
+                onRefresh={() => {
+                  setIsRefreshingJobs(true);
+                  return onRefreshJobs().finally(() => setIsRefreshingJobs(false));
+                }}
+                isRefreshing={isRefreshingJobs}
+                title={t("aiTest.player.jobs.refreshTitle")}
+                ariaLabel={t("aiTest.player.jobs.refreshTitle")}
+                className="group inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl bg-background text-primary shadow-[4px_4px_8px_rgba(0,0,0,0.1),-4px_-4px_8px_rgba(255,255,255,0.75)] dark:shadow-[4px_4px_8px_rgba(0,0,0,0.45)] active:shadow-[inset_3px_3px_6px_rgba(0,0,0,0.14)] border border-white/50 dark:border-white/[0.05] disabled:opacity-50"
+                iconClassName="size-3.5"
+              />
+            )}
           </div>
 
           {/* Khay chứa danh sách Jobs khoét sâu */}
@@ -595,7 +603,7 @@ export function OfflinePlayerPanel({
                     {/* Thanh chỉ thị cạnh trái */}
                     <span
                       className={`absolute inset-y-2 left-1 w-1 rounded-full transition-colors ${isSelected
-                        ? "bg-primary shadow-[0_0_8px_hsl(var(--primary))]"
+                        ? "bg-primary shadow-[0_0_8px_var(--primary)]"
                         : isJobRunning
                           ? "bg-accent animate-pulse"
                           : "bg-foreground/10 group-hover:bg-primary/40"
@@ -669,7 +677,7 @@ export function OfflinePlayerPanel({
                   </div>
                   <span
                     className={`absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-background ${activeJobId
-                        ? "bg-primary shadow-[0_0_8px_hsl(var(--primary))]"
+                        ? "bg-primary shadow-[0_0_8px_var(--primary)]"
                         : "bg-muted-foreground/40"
                       }`}
                   />

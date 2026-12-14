@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, BellRing, Clock, Gauge, TrendingDown, TrendingUp } from "lucide-react";
+import { BellRing, Gauge, TrendingDown, TrendingUp } from "lucide-react";
 import { useId } from "react";
 import { useLocale } from "@/providers/locale-provider";
 import { AnimatedNumber, useAnimatedProgress } from "@/components/ui/animated-number";
@@ -10,6 +10,8 @@ import { AiCardHelpButton } from "./ai-metrics-guide-modal";
 export interface LatencyChartCardProps {
   latencyHistory?: LatencyDataPoint[];
   avgLatencyMs?: number | null;
+  minLatencyMs?: number | null;
+  maxLatencyMs?: number | null;
   p95LatencyMs?: number | null;
   e2eAlertLatencyMs?: number | null;
   avgFps?: number | null;
@@ -62,15 +64,14 @@ export function computeLatencyStatBarWidth(
 
 export function LatencyChartCard({
   latencyHistory = [],
-  avgLatencyMs = null,
+  minLatencyMs = null,
+  maxLatencyMs = null,
   p95LatencyMs = null,
   e2eAlertLatencyMs = null,
-  avgFps = null,
   loading = false,
   onOpenGuide,
 }: LatencyChartCardProps) {
-  const { t, locale } = useLocale();
-  const isVi = locale === "vi-VN";
+  const { t } = useLocale();
   const gradientId = useId().replace(/:/g, "");
 
   const history = latencyHistory.filter(
@@ -152,13 +153,17 @@ export function LatencyChartCard({
       ? `${pathD} L ${points[points.length - 1].x} ${baselineY} L ${points[0].x} ${baselineY} Z`
       : "";
 
-  const lowestLatency = hasData
-    ? Math.min(...history.map((point) => point.latencyMs))
-    : 0;
+  const lowestLatency =
+    minLatencyMs ??
+    (hasData
+      ? Math.min(...history.map((point) => point.minLatencyMs ?? point.latencyMs))
+      : 0);
 
-  const highestLatency = hasData
-    ? Math.max(...history.map((point) => point.latencyMs))
-    : 0;
+  const highestLatency =
+    maxLatencyMs ??
+    (hasData
+      ? Math.max(...history.map((point) => point.maxLatencyMs ?? point.latencyMs))
+      : 0);
 
   const xLabelStep = points.length > 8 ? Math.ceil(points.length / 8) : 1;
   const barSweep = useAnimatedProgress(100, { enabled: !loading && hasData });
@@ -187,8 +192,8 @@ export function LatencyChartCard({
 
           <div className="h-[260px] rounded-[20px] bg-muted/40 shadow-[inset_4px_4px_10px_var(--shadow-dark),inset_-4px_-4px_10px_var(--shadow-light)]" />
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-            {[0, 1, 2, 3, 4, 5].map((idx) => (
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {[0, 1, 2, 3].map((idx) => (
               <div key={idx} className="h-28 rounded-[17px] bg-muted/40" />
             ))}
           </div>
@@ -199,22 +204,13 @@ export function LatencyChartCard({
 
   const stats = [
     {
-      label: t("aiMetrics.latencyChart.avgLatency"),
-      value: avgLatencyMs,
-      unit: "ms",
-      icon: Clock,
-      accent: false,
-      bar: "inference" as LatencyStatBarKind,
-      note: isVi ? "Độ trễ trung bình" : "Average latency",
-    },
-    {
       label: t("aiMetrics.latencyChart.p95Latency"),
       value: p95LatencyMs,
       unit: "ms",
       icon: Gauge,
       accent: false,
       bar: "inference" as LatencyStatBarKind,
-      note: isVi ? "Phân vị P95 (< 100 ms)" : "95th percentile (< 100 ms)",
+      note: t("aiMetrics.latencyChart.p95Note"),
     },
     {
       label: t("aiMetrics.latencyChart.e2eAlertLatency"),
@@ -223,38 +219,25 @@ export function LatencyChartCard({
       icon: BellRing,
       accent: true,
       bar: "e2e" as LatencyStatBarKind,
-      note: isVi ? "Cảnh báo đầu-cuối (< 2000 ms)" : "End-to-End Alert (< 2000 ms)",
+      note: t("aiMetrics.latencyChart.e2eNote"),
     },
     {
       label: t("aiMetrics.latencyChart.minLatency"),
-      value: hasData ? lowestLatency : null,
+      value: hasData || minLatencyMs !== null ? lowestLatency : null,
       unit: "ms",
       icon: TrendingDown,
       accent: false,
       bar: "inference" as LatencyStatBarKind,
-      note: isVi ? "Mức thấp nhất trong kỳ" : "Minimum latency",
+      note: t("aiMetrics.latencyChart.minNote"),
     },
     {
       label: t("aiMetrics.latencyChart.maxLatency"),
-      value: hasData ? highestLatency : null,
+      value: hasData || maxLatencyMs !== null ? highestLatency : null,
       unit: "ms",
       icon: TrendingUp,
       accent: true,
       bar: "peak" as LatencyStatBarKind,
-      note: isVi ? "Đỉnh độ trễ trong kỳ" : "Peak latency",
-    },
-    {
-      label: t("aiMetrics.latencyChart.throughput"),
-      value: avgFps,
-      unit: "FPS",
-      icon: Gauge,
-      accent: false,
-      bar: "fps" as LatencyStatBarKind,
-      note: hasData
-        ? `${observedFpsMin.toFixed(1)}–${observedFpsMax.toFixed(1)} FPS`
-        : isVi
-          ? "Thông lượng trung bình"
-          : "Average throughput",
+      note: t("aiMetrics.latencyChart.maxNote"),
     },
   ];
 
@@ -273,7 +256,7 @@ export function LatencyChartCard({
         <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px] border border-border/40 bg-surface text-primary shadow-[0_1px_0_rgba(255,255,255,0.9)_inset,4px_5px_9px_var(--shadow-dark),-4px_-4px_9px_var(--shadow-light)]">
-              <Activity className="h-5 w-5 stroke-[2.2]" />
+              <Gauge className="h-5 w-5 stroke-[2.2]" />
             </div>
 
             <div className="min-w-0">
@@ -305,20 +288,20 @@ export function LatencyChartCard({
           <div className="mb-2 flex items-center justify-between gap-3 px-1">
             <div>
               <p className="text-xs font-extrabold text-foreground">
-                {isVi ? "Biến thiên Độ trễ (ms) & Tốc độ khung hình (FPS)" : "Inference latency (ms) & Throughput (FPS)"}
+                {t("aiMetrics.latencyChart.chartHeading")}
               </p>
               <p className="mt-1 text-[10px] text-muted-foreground">
-                {isVi ? "Trục trái: ms · Trục phải: FPS" : "Left axis: ms · Right axis: FPS"}
+                {t("aiMetrics.latencyChart.chartAxesHint")}
               </p>
             </div>
 
             <div className="rounded-lg border border-primary/20 bg-primary/[0.08] px-2.5 py-1.5 text-[10px] font-extrabold text-primary shadow-[0_1px_0_rgba(255,255,255,0.7)_inset,2px_2px_4px_var(--shadow-dark)] tabular-nums">
               {hasData ? (
-                <>
-                  <AnimatedNumber value={history.length} /> {isVi ? "ngày" : "days"}
-                </>
+                <span>
+                  <AnimatedNumber value={history.length} /> {t("aiMetrics.latencyChart.daysUnit")}
+                </span>
               ) : (
-                isVi ? "Chưa có dữ liệu" : "No data"
+                t("aiMetrics.stats.statusNoData")
               )}
             </div>
           </div>
@@ -399,8 +382,8 @@ export function LatencyChartCard({
                         x={width - paddingX + 8}
                         y={y + 3}
                         textAnchor="start"
-                        fill="var(--accent)"
-                        className="text-[9px] font-semibold"
+                        fill="currentColor"
+                        className="text-[9px] font-semibold text-amber-700 dark:text-amber-300"
                       >
                         {fpsAxisVal.toFixed(0)}fps
                       </text>
@@ -465,6 +448,15 @@ export function LatencyChartCard({
                     const showXLabel =
                       index % xLabelStep === 0 || index === points.length - 1;
                     const showPointLabels = points.length <= 12;
+                    const dotsClose = Math.abs(point.y - point.fpsY) < 22;
+                    const fpsLabelY =
+                      dotsClose && point.fpsY > point.y
+                        ? Math.min(baselineY - 6, point.fpsY + 15)
+                        : Math.max(12, point.fpsY - 9);
+                    const latencyLabelY =
+                      dotsClose && point.y >= point.fpsY
+                        ? Math.min(baselineY - 6, point.y + 16)
+                        : Math.max(15, point.y - 12);
 
                     return (
                       <g key={`${point.timestamp}-${index}`}>
@@ -478,17 +470,18 @@ export function LatencyChartCard({
                           cy={point.fpsY}
                           r="4"
                           fill="var(--surface)"
-                          stroke="var(--accent)"
+                          stroke="currentColor"
+                          className="text-amber-600 dark:text-amber-300"
                           strokeWidth="2"
                         />
 
                         {showPointLabels && (
                           <text
                             x={point.x}
-                            y={Math.max(12, point.fpsY - 9)}
+                            y={fpsLabelY}
                             textAnchor="middle"
-                            fill="var(--accent)"
-                            className="text-[9px] font-bold"
+                            fill="currentColor"
+                            className="text-[9px] font-bold text-amber-700 dark:text-amber-300"
                           >
                             {point.fps.toFixed(1)}
                           </text>
@@ -522,11 +515,7 @@ export function LatencyChartCard({
                         {showPointLabels && (
                           <text
                             x={point.x}
-                            y={
-                              Math.abs(point.y - point.fpsY) < 18 && point.y >= point.fpsY
-                                ? Math.min(baselineY - 6, point.y + 16)
-                                : Math.max(15, point.y - 12)
-                            }
+                            y={latencyLabelY}
                             textAnchor="middle"
                             fill="currentColor"
                             className="text-[10px] font-bold text-foreground"
@@ -571,25 +560,25 @@ export function LatencyChartCard({
               <div className="flex items-center gap-2">
                 <span className="h-1.5 w-5 rounded-full bg-primary shadow-[0_1px_2px_var(--shadow-dark)]" />
                 <span className="text-[10px] font-semibold text-muted-foreground">
-                  {isVi ? "Độ trễ (ms)" : "Latency (ms)"}
+                  {t("aiMetrics.latencyChart.legendLatency")}
                 </span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="h-0.5 w-5 border-t-2 border-dashed border-accent" />
+                <span className="h-0.5 w-5 border-t-2 border-dashed border-amber-500 dark:border-amber-300" />
                 <span className="text-[10px] font-semibold text-muted-foreground">
-                  {isVi ? "Tốc độ (FPS)" : "Throughput (FPS)"}
+                  {t("aiMetrics.latencyChart.legendFps")}
                 </span>
               </div>
             </div>
 
             <span className="text-[10px] font-medium text-muted-foreground">
-              {isVi ? "Đơn vị: ms & FPS" : "Unit: ms & FPS"}
+              {t("aiMetrics.latencyChart.legendUnits")}
             </span>
           </div>
         </div>
 
         {/* KPI cards */}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {stats.map((stat, statIdx) => {
             const Icon = stat.icon;
             const numericStat = stat.value;
@@ -668,10 +657,10 @@ export function LatencyChartCard({
 
             <div>
               <p className="text-[11px] font-extrabold text-foreground">
-                {isVi ? "Ngưỡng SLA độ trễ mục tiêu" : "SLA latency threshold"}
+                {t("aiMetrics.latencyChart.slaFooterTitle")}
               </p>
               <p className="mt-0.5 text-[10px] text-muted-foreground">
-                {isVi ? "Thời gian phản hồi cho xử lý thời gian thực" : "Target response time"}
+                {t("aiMetrics.latencyChart.slaFooterDesc")}
               </p>
             </div>
           </div>
@@ -682,15 +671,15 @@ export function LatencyChartCard({
                 P95 &lt; 100 ms
               </p>
               <p className="text-[9px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
-                Inference SLA
+                {t("aiMetrics.latencyChart.inferenceSlaLabel")}
               </p>
             </div>
             <div className="border-l border-border/40 pl-4">
-              <p className="text-lg font-extrabold tracking-tight text-accent tabular-nums">
+              <p className="text-lg font-extrabold tracking-tight text-amber-700 dark:text-amber-300 tabular-nums">
                 E2E &lt; 2000 ms
               </p>
               <p className="text-[9px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
-                Service level objective
+                {t("aiMetrics.latencyChart.alertSlaLabel")}
               </p>
             </div>
           </div>

@@ -32,8 +32,7 @@ export function AiMetricsKpiSummary({
   onSelectStat,
   onNavigateToGovernance,
 }: AiMetricsKpiSummaryProps) {
-  const { t, locale } = useLocale();
-  const isVi = locale === "vi-VN";
+  const { t } = useLocale();
 
   const [internalSelectedStat, setInternalSelectedStat] = useState<AiMetricStatKey | null>(null);
 
@@ -67,17 +66,26 @@ export function AiMetricsKpiSummary({
     ? formatFramesCount(performance.totalFramesProcessed)
     : "—";
 
-  // Hiệu ứng chìm sâu (neumorphic sunken) khi card được chọn:
-  // - Chìm xuống dưới (translate-y-1.5)
-  // - Đổ bóng âm sâu 2 lớp (deep inset shadow)
-  // - Tuyệt đối KHÔNG có màu viền hay ring bao quanh
-  // - Khi hover vẫn giữ nguyên trạng thái chìm sâu
   const sunkenClass =
     "!translate-y-1.5 !shadow-[inset_6px_6px_14px_var(--shadow-dark),inset_-6px_-6px_14px_var(--shadow-light),inset_2px_2px_4px_rgba(0,0,0,0.18)] dark:!shadow-[inset_6px_6px_16px_rgba(0,0,0,0.7),inset_-4px_-4px_10px_rgba(255,255,255,0.03)] hover:!translate-y-1.5 hover:!shadow-[inset_6px_6px_14px_var(--shadow-dark),inset_-6px_-6px_14px_var(--shadow-light),inset_2px_2px_4px_rgba(0,0,0,0.18)]";
 
+  const renderToggleLabel = (isActive: boolean) => (
+    <span className="flex shrink-0 whitespace-nowrap items-center text-[10px] font-semibold transition-colors gap-0.5">
+      {isActive ? (
+        <span className="flex items-center text-primary font-bold gap-0.5">
+          {t("aiMetrics.stats.collapse")} <ChevronUp className="h-3 w-3" />
+        </span>
+      ) : (
+        <span className="flex items-center text-muted-foreground hover:text-foreground gap-0.5">
+          {t("aiMetrics.stats.viewDetail")} <ChevronDown className="h-3 w-3" />
+        </span>
+      )}
+    </span>
+  );
+
   return (
     <div className="space-y-4">
-      {/* Bento Grid 4 Stats Cards - 2x2 trên Mobile, 4 cột trên Desktop giống trang Roles */}
+      {/* Bento Grid 4 Stats Cards - 2x2 trên Mobile, 4 cột trên Desktop */}
       <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
         {/* 1. Độ tin cậy cảnh báo thực tế */}
         <StatsCard
@@ -87,38 +95,34 @@ export function AiMetricsKpiSummary({
           variant="soft-extruded"
           tone="primary"
           showGlow={false}
-          description={t("aiMetrics.kpi.accuracyDesc")}
           onClick={() => handleToggle("accuracy")}
           className={`transition-all duration-200 cursor-pointer ${
             activeStat === "accuracy" || activeStat === "map50" ? sunkenClass : "hover:border-primary/30"
           }`}
           footer={
-            <div className="flex flex-wrap items-center justify-between gap-1.5 w-full">
-              <span className="flex shrink-0 whitespace-nowrap items-center text-[10px] font-semibold transition-colors gap-0.5">
-                {activeStat === "accuracy" || activeStat === "map50" ? (
-                  <span className="flex items-center text-primary font-bold gap-0.5">
-                    {t("aiMetrics.stats.collapse")} <ChevronUp className="h-3 w-3" />
-                  </span>
-                ) : (
-                  <span className="flex items-center text-muted-foreground hover:text-foreground gap-0.5">
-                    {t("aiMetrics.stats.viewDetail")} <ChevronDown className="h-3 w-3" />
+            <div className="flex flex-col gap-1 w-full text-left">
+              <p className="leading-snug text-[11px] font-medium text-muted-foreground">
+                {t("aiMetrics.kpi.accuracyDesc")}
+              </p>
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 w-full">
+                {renderToggleLabel(activeStat === "accuracy" || activeStat === "map50")}
+                {alertQuality && (
+                  <span className="font-mono text-[10px] font-semibold text-muted-foreground tabular-nums">
+                    {alertQuality.reviewedCount > 0 ? (
+                      <>
+                        {t("aiMetrics.kpi.trueShort")}:{" "}
+                        <strong className="text-foreground">{alertQuality.confirmedCount}</strong> ·{" "}
+                        {t("aiMetrics.kpi.falseShort")}:{" "}
+                        <strong className="text-foreground">{alertQuality.falseAlarmCount}</strong>
+                      </>
+                    ) : alertQuality.totalAlerts > 0 ? (
+                      <span>
+                        {t("aiMetrics.kpi.pendingShort", { count: alertQuality.totalAlerts })}
+                      </span>
+                    ) : null}
                   </span>
                 )}
-              </span>
-              {alertQuality && (
-                <span className="truncate font-mono text-[10px] font-semibold text-muted-foreground">
-                  {alertQuality.reviewedCount > 0 ? (
-                    <>
-                      {isVi ? "Đúng" : "True"}:{" "}
-                      <strong className="text-foreground">{alertQuality.confirmedCount}</strong> ·{" "}
-                      {isVi ? "Nhầm" : "False"}:{" "}
-                      <strong className="text-foreground">{alertQuality.falseAlarmCount}</strong>
-                    </>
-                  ) : alertQuality.totalAlerts > 0 ? (
-                    <>{alertQuality.totalAlerts} {isVi ? "chờ duyệt" : "pending"}</>
-                  ) : null}
-                </span>
-              )}
+              </div>
             </div>
           }
         />
@@ -131,28 +135,21 @@ export function AiMetricsKpiSummary({
           variant="soft-extruded"
           tone="primary"
           showGlow={false}
-          description={t("aiMetrics.kpi.latencyDesc")}
           onClick={() => handleToggle("latency")}
           className={`transition-all duration-200 cursor-pointer ${
             activeStat === "latency" ? sunkenClass : "hover:border-primary/30"
           }`}
           footer={
-            <div className="flex flex-wrap items-center justify-between gap-1.5 w-full">
-              <span className="flex shrink-0 whitespace-nowrap items-center text-[10px] font-semibold transition-colors gap-0.5">
-                {activeStat === "latency" ? (
-                  <span className="flex items-center text-primary font-bold gap-0.5">
-                    {t("aiMetrics.stats.collapse")} <ChevronUp className="h-3 w-3" />
-                  </span>
-                ) : (
-                  <span className="flex items-center text-muted-foreground hover:text-foreground gap-0.5">
-                    {t("aiMetrics.stats.viewDetail")} <ChevronDown className="h-3 w-3" />
-                  </span>
-                )}
-              </span>
-              <span className="truncate font-mono text-[10px] font-semibold text-muted-foreground">
-                P95: <strong className="text-foreground">{loading ? "..." : p95Formatted}</strong> · E2E:{" "}
-                <strong className="text-foreground">{loading ? "..." : e2eFormatted}</strong>
-              </span>
+            <div className="flex flex-col gap-1 w-full text-left">
+              <p className="leading-snug text-[11px] font-medium text-muted-foreground">
+                {t("aiMetrics.kpi.latencyDesc")}
+              </p>
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 w-full">
+                {renderToggleLabel(activeStat === "latency")}
+                <span className="font-mono text-[10px] font-semibold text-muted-foreground tabular-nums">
+                  P95: <strong className="text-foreground">{loading ? "..." : p95Formatted}</strong>
+                </span>
+              </div>
             </div>
           }
         />
@@ -165,24 +162,21 @@ export function AiMetricsKpiSummary({
           variant="soft-extruded"
           tone="primary"
           showGlow={false}
-          description={t("aiMetrics.kpi.fpsDesc")}
           onClick={() => handleToggle("fps")}
           className={`transition-all duration-200 cursor-pointer ${
             activeStat === "fps" ? sunkenClass : "hover:border-primary/30"
           }`}
           footer={
-            <div className="flex flex-wrap items-center justify-between gap-1.5 w-full">
-              <span className="flex shrink-0 whitespace-nowrap items-center text-[10px] font-semibold transition-colors gap-0.5">
-                {activeStat === "fps" ? (
-                  <span className="flex items-center text-primary font-bold gap-0.5">
-                    {t("aiMetrics.stats.collapse")} <ChevronUp className="h-3 w-3" />
-                  </span>
-                ) : (
-                  <span className="flex items-center text-muted-foreground hover:text-foreground gap-0.5">
-                    {t("aiMetrics.stats.viewDetail")} <ChevronDown className="h-3 w-3" />
-                  </span>
-                )}
-              </span>
+            <div className="flex flex-col gap-1 w-full text-left">
+              <p className="leading-snug text-[11px] font-medium text-muted-foreground">
+                {t("aiMetrics.kpi.fpsDesc")}
+              </p>
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 w-full">
+                {renderToggleLabel(activeStat === "fps")}
+                <span className="font-mono text-[10px] font-semibold text-muted-foreground tabular-nums">
+                  E2E: <strong className="text-foreground">{loading ? "..." : e2eFormatted}</strong>
+                </span>
+              </div>
             </div>
           }
         />
@@ -195,24 +189,18 @@ export function AiMetricsKpiSummary({
           variant="soft-extruded"
           tone="primary"
           showGlow={false}
-          description={t("aiMetrics.kpi.samplesDesc")}
           onClick={() => handleToggle("samples")}
           className={`transition-all duration-200 cursor-pointer ${
             activeStat === "samples" ? sunkenClass : "hover:border-primary/30"
           }`}
           footer={
-            <div className="flex flex-wrap items-center justify-between gap-1.5 w-full">
-              <span className="flex shrink-0 whitespace-nowrap items-center text-[10px] font-semibold transition-colors gap-0.5">
-                {activeStat === "samples" ? (
-                  <span className="flex items-center text-primary font-bold gap-0.5">
-                    {t("aiMetrics.stats.collapse")} <ChevronUp className="h-3 w-3" />
-                  </span>
-                ) : (
-                  <span className="flex items-center text-muted-foreground hover:text-foreground gap-0.5">
-                    {t("aiMetrics.stats.viewDetail")} <ChevronDown className="h-3 w-3" />
-                  </span>
-                )}
-              </span>
+            <div className="flex flex-col gap-1 w-full text-left">
+              <p className="leading-snug text-[11px] font-medium text-muted-foreground">
+                {t("aiMetrics.kpi.samplesDesc")}
+              </p>
+              <div className="flex items-center justify-between gap-2 w-full">
+                {renderToggleLabel(activeStat === "samples")}
+              </div>
             </div>
           }
         />

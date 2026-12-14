@@ -260,19 +260,19 @@ export function buildGuideContent(
           : "An inventory of all registered AI model versions: check framework, input size and weight path, then deploy to switch the AI service to that version.",
         howToRead: [
           {
-            term: isVi ? "Đã chọn trong Registry (DEPLOYED)" : "Selected in Registry (DEPLOYED)",
+            term: isVi ? "Đang hoạt động" : "Active / Deployed",
             meaning: isVi
               ? "Phiên bản được chọn trong Registry cho mô hình tương ứng."
               : "The version selected in the Registry for that model.",
           },
           {
-            term: "STAGING / CANDIDATE (DEVELOPMENT)",
+            term: isVi ? "Thử nghiệm / Ứng viên" : "Staging / Candidate",
             meaning: isVi
               ? "Phiên bản mới đã đăng ký và sẵn sàng kiểm thử/so sánh trước khi đưa ra thực tế."
               : "Candidate versions staged for evaluation prior to promotion.",
           },
           {
-            term: isVi ? "Lưu trữ (ARCHIVED)" : "Archived (ARCHIVED)",
+            term: isVi ? "Lưu trữ" : "Archived",
             meaning: isVi
               ? "Các phiên bản cũ trước đây, được giữ lại để đối chiếu hoặc quay lui khi cần."
               : "Older versions retained for history or rollback.",

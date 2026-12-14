@@ -101,8 +101,10 @@ function createAiTestService(studio = false) {
   const catalog = studio ? AI_SANDBOX_API_PATH : "/api/ai-test";
 
   return {
-    async getModels(): Promise<ModelInfo[]> {
-      const raw = await requestJson<unknown>(`${catalog}/models`);
+    async getModels(options?: { signal?: AbortSignal }): Promise<ModelInfo[]> {
+      const raw = await requestJson<unknown>(`${catalog}/models`, {
+        signal: options?.signal,
+      });
       const list = Array.isArray(raw)
         ? raw
         : typeof raw === "object" && raw !== null && Array.isArray((raw as { models?: unknown }).models)
@@ -131,8 +133,10 @@ function createAiTestService(studio = false) {
         .filter((m): m is ModelInfo => m !== null);
     },
 
-    async listJobs(): Promise<JobSummary[]> {
-      const raw = await requestJson<JobSummary[] | { jobs?: JobSummary[] }>(`${catalog}/jobs`);
+    async listJobs(options?: { signal?: AbortSignal }): Promise<JobSummary[]> {
+      const raw = await requestJson<JobSummary[] | { jobs?: JobSummary[] }>(`${catalog}/jobs`, {
+        signal: options?.signal,
+      });
       if (Array.isArray(raw)) return raw;
       return Array.isArray(raw?.jobs) ? raw.jobs : [];
     },
@@ -170,8 +174,10 @@ function createAiTestService(studio = false) {
       );
     },
 
-    async getJobStatus(jobId: string): Promise<JobSummary> {
-      return requestJson<JobSummary>(`${jobs}/${encodeURIComponent(jobId)}/status`);
+    async getJobStatus(jobId: string, options?: { signal?: AbortSignal }): Promise<JobSummary> {
+      return requestJson<JobSummary>(`${jobs}/${encodeURIComponent(jobId)}/status`, {
+        signal: options?.signal,
+      });
     },
 
     async getJobMeta(jobId: string): Promise<JobMeta> {
@@ -216,9 +222,10 @@ function createAiTestService(studio = false) {
       );
     },
 
-    async getLiveStats(cameraId: string): Promise<LiveStatsResponse> {
+    async getLiveStats(cameraId: string, options?: { signal?: AbortSignal }): Promise<LiveStatsResponse> {
       return requestJson<LiveStatsResponse>(
         `${live}/${encodeURIComponent(cameraId)}/stats`,
+        { signal: options?.signal },
       );
     },
 
@@ -229,11 +236,13 @@ function createAiTestService(studio = false) {
       );
     },
 
-    async listLiveSessionsWithMeta(): Promise<{
+    async listLiveSessionsWithMeta(options?: { signal?: AbortSignal }): Promise<{
       sessions: LiveSessionInfo[];
       maxSessions: number | null;
     }> {
-      const response = await authorizedFetch(`${live}/sessions`);
+      const response = await authorizedFetch(`${live}/sessions`, {
+        signal: options?.signal,
+      });
       const headerVal = response.headers.get("X-Live-Max-Sessions");
       const parsedMax = headerVal ? Number(headerVal) : NaN;
       const maxSessions =
@@ -247,15 +256,17 @@ function createAiTestService(studio = false) {
       return { sessions, maxSessions };
     },
 
-    async listLiveSessions(): Promise<LiveSessionInfo[]> {
-      const { sessions } = await this.listLiveSessionsWithMeta();
+    async listLiveSessions(options?: { signal?: AbortSignal }): Promise<LiveSessionInfo[]> {
+      const { sessions } = await this.listLiveSessionsWithMeta(options);
       return sessions;
     },
 
-    async getLiveRuntimeConfig(): Promise<LiveRuntimeConfigResponse> {
+    async getLiveRuntimeConfig(options?: {
+      signal?: AbortSignal;
+    }): Promise<LiveRuntimeConfigResponse> {
       const data = await requestJson<
         LiveRuntimeConfigResponse & { supported?: boolean }
-      >(`${live}/config`);
+      >(`${live}/config`, { signal: options?.signal });
       if (data && data.supported === false) {
         throw new AiServiceHttpError(
           404,

@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   AiTestHeader,
   EvidenceGalleryPanel,
@@ -24,6 +25,12 @@ import type {
   ModelInfo,
 } from "@/types/ai-test.types";
 
+const AI_TEST_KEYS = {
+  models: ["ai-test", "models"] as const,
+  liveConfig: ["ai-test", "live-config"] as const,
+  jobs: ["ai-test", "jobs"] as const,
+};
+
 export default function AiModelTestContent() {
   const { status, user } = useAuth();
   if (status !== "authenticated" || !user) {
@@ -40,17 +47,7 @@ export default function AiModelTestContent() {
 function AiSandboxStudio() {
   const { t } = useLocale();
   const [activeTab, setActiveTab] = useState<AiTestViewTab>("live");
-
-  const [backendOnline, setBackendOnline] = useState<boolean>(true);
-  const [backendError, setBackendError] = useState<string | null>(null);
-  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [liveRefreshNonce, setLiveRefreshNonce] = useState<number>(0);
-  const [offlineJobsSupported, setOfflineJobsSupported] = useState<boolean>(true);
-  const [maxSessions, setMaxSessions] = useState<number | null>(null);
-  const [dispatchEnabled, setDispatchEnabled] = useState<boolean>(false);
-
-  const [models, setModels] = useState<ModelInfo[]>([]);
-  const [jobs, setJobs] = useState<JobSummary[]>([]);
 
   const [activeLiveCameraId, setActiveLiveCameraId] = useState<string | null>(null);
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
@@ -73,69 +70,82 @@ function AiSandboxStudio() {
     index: 0,
   });
 
-  const refreshMetadata = useCallback(async () => {
-    setIsRefreshing(true);
-    try {
-      const [modelsRes, runtimeRes] = await Promise.allSettled([
-        aiSandboxService.getModels(),
-        aiSandboxService.getLiveRuntimeConfig(),
-      ]);
+  const modelsQuery = useQuery<ModelInfo[]>({
+    queryKey: AI_TEST_KEYS.models,
+    queryFn: ({ signal }) => aiSandboxService.getModels({ signal }),
+    staleTime: 30_000,
+    retry: false,
+  });
 
-      if (modelsRes.status === "rejected") {
-        setBackendOnline(false);
-        setBackendError(
-          modelsRes.reason instanceof Error
-            ? modelsRes.reason.message
-            : t("aiTest.errors.connectFailed"),
-        );
-        return;
-      }
-
-      setModels(modelsRes.value);
-      setBackendOnline(true);
-      setBackendError(null);
-
-      if (runtimeRes.status === "fulfilled") {
-        setMaxSessions(runtimeRes.value.max_sessions);
-        setDispatchEnabled(Boolean(runtimeRes.value.dispatch_enabled));
-      } else {
-        setDispatchEnabled(false);
-      }
-
-      if (activeTab === "player" && offlineJobsSupported) {
-        try {
-          const fetchedJobs = await aiSandboxService.listJobs();
-          setJobs(fetchedJobs);
-          setOfflineJobsSupported(true);
-        } catch (err) {
-          setJobs([]);
-          if (isAiEndpointNotFoundError(err)) {
-            setOfflineJobsSupported(false);
-          }
+  const liveConfigQuery = useQuery({
+    queryKey: AI_TEST_KEYS.liveConfig,
+    queryFn: async ({ signal }) => {
+      try {
+        return await aiSandboxService.getLiveRuntimeConfig({ signal });
+      } catch (err) {
+        if (isAiEndpointNotFoundError(err)) {
+          // Proxy trả { supported: false } khi sandbox cũ chưa có /live/config
+          return {
+            supported: false,
+            offline_jobs_supported: true,
+            max_sessions: null as unknown as number,
+            active_sessions: 0,
+            dispatch_enabled: false,
+            auto_sync_enabled: false,
+            sync_interval_s: 30,
+          };
         }
+        throw err;
       }
-    } finally {
-      setIsRefreshing(false);
-    }
-  }, [activeTab, offlineJobsSupported, t]);
+    },
+    enabled: modelsQuery.isSuccess,
+    staleTime: 30_000,
+    retry: false,
+  });
 
-  useEffect(() => {
-    void refreshMetadata();
-  }, [refreshMetadata]);
+  const backendOnline = !modelsQuery.isError;
+  const backendError = modelsQuery.isError
+    ? modelsQuery.error instanceof Error
+      ? modelsQuery.error.message
+      : t("aiTest.errors.connectFailed")
+    : null;
+  const models = modelsQuery.data ?? [];
+  const maxSessions =
+    typeof liveConfigQuery.data?.max_sessions === "number"
+      ? liveConfigQuery.data.max_sessions
+      : null;
+  const dispatchEnabled = Boolean(liveConfigQuery.data?.dispatch_enabled);
+  const offlineJobsSupported = liveConfigQuery.data
+    ? liveConfigQuery.data.offline_jobs_supported !== false
+    : true;
+
+  const jobsQuery = useQuery<JobSummary[]>({
+    queryKey: AI_TEST_KEYS.jobs,
+    queryFn: ({ signal }) => aiSandboxService.listJobs({ signal }),
+    enabled: modelsQuery.isSuccess && activeTab === "player" && offlineJobsSupported,
+    staleTime: 15_000,
+    retry: false,
+  });
+
+  const jobs = jobsQuery.data ?? [];
+  const isRefreshing =
+    modelsQuery.isFetching ||
+    liveConfigQuery.isFetching ||
+    (activeTab === "player" && offlineJobsSupported && jobsQuery.isFetching);
+
+  const refreshMetadata = useCallback(async () => {
+    setLiveRefreshNonce((prev) => prev + 1);
+    await Promise.all([
+      modelsQuery.refetch(),
+      liveConfigQuery.refetch(),
+      ...(activeTab === "player" && offlineJobsSupported ? [jobsQuery.refetch()] : []),
+    ]);
+  }, [activeTab, jobsQuery, liveConfigQuery, modelsQuery, offlineJobsSupported]);
 
   const refreshJobsOnly = useCallback(async () => {
     if (!offlineJobsSupported) return;
-    try {
-      const fetchedJobs = await aiSandboxService.listJobs();
-      setJobs(fetchedJobs);
-      setBackendOnline(true);
-      setBackendError(null);
-    } catch (err) {
-      if (isAiEndpointNotFoundError(err)) {
-        setOfflineJobsSupported(false);
-      }
-    }
-  }, [offlineJobsSupported]);
+    await jobsQuery.refetch();
+  }, [jobsQuery, offlineJobsSupported]);
 
   const combinedEvidences = useMemo<EvidenceItem[]>(
     () => [...liveEvidences, ...jobEvidences],
@@ -169,13 +179,13 @@ function AiSandboxStudio() {
         galleryCount={combinedEvidences.length}
         isRefreshing={isRefreshing}
         onRefreshAll={() => {
-          setLiveRefreshNonce((prev) => prev + 1);
           void refreshMetadata();
         }}
       />
 
       <section className={activeTab === "live" ? "block" : "hidden"}>
         <LiveStreamPanel
+          isActive={activeTab === "live"}
           models={models}
           maxSessions={maxSessions}
           dispatchEnabled={dispatchEnabled}
@@ -193,6 +203,7 @@ function AiSandboxStudio() {
         <OfflinePlayerPanel
           models={models}
           jobs={jobs}
+          backendOnline={backendOnline}
           offlineJobsSupported={offlineJobsSupported}
           onRefreshJobs={refreshJobsOnly}
           activeJobId={activeJobId}

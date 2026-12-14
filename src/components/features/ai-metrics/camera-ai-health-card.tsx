@@ -33,8 +33,7 @@ export function CameraAiHealthCard({
   className = "",
   onOpenGuide,
 }: CameraAiHealthCardProps) {
-  const { t, locale } = useLocale();
-  const isVi = locale === "vi-VN";
+  const { t } = useLocale();
   const [filterMode, setFilterMode] = useState<HealthFilterMode>("all");
 
   const shellShadow =
@@ -44,24 +43,37 @@ export function CameraAiHealthCard({
     switch (status) {
       case "healthy":
         return {
-          label: isVi ? "Ổn định" : "Healthy",
+          label: t("aiMetrics.cameraHealth.statusHealthy"),
           className: "border-primary/30 bg-primary/10 text-primary",
         };
       case "warning":
         return {
-          label: isVi ? "Chậm / Báo nhầm" : "Degraded",
-          className: "border-accent/30 bg-accent/10 text-accent",
+          label: t("aiMetrics.cameraHealth.statusWarning"),
+          className: "border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-300",
         };
       case "critical":
         return {
-          label: isVi ? "Quá tải SLA" : "SLA Breach",
-          className: "border-accent/45 bg-accent/15 text-accent",
+          label: t("aiMetrics.cameraHealth.statusCritical"),
+          className: "border-danger/40 bg-danger/15 text-danger dark:text-red-300",
         };
       default:
         return {
-          label: isVi ? "Chưa có Telemetry" : "No Telemetry",
+          label: t("aiMetrics.cameraHealth.statusNoTelemetry"),
           className: "border-border/40 bg-muted/50 text-muted-foreground",
         };
+    }
+  };
+
+  const localizeCameraStatus = (status?: string) => {
+    switch ((status || "").toUpperCase()) {
+      case "ONLINE":
+        return t("aiMetrics.cameraHealth.cameraOnline");
+      case "OFFLINE":
+        return t("aiMetrics.cameraHealth.cameraOffline");
+      case "MAINTENANCE":
+        return t("aiMetrics.cameraHealth.cameraMaintenance");
+      default:
+        return status || "";
     }
   };
 
@@ -100,7 +112,7 @@ export function CameraAiHealthCard({
     return (
       <section
         aria-busy="true"
-        className={`relative flex flex-col justify-between overflow-hidden rounded-[26px] border border-border/40 bg-surface p-4 sm:p-5 min-h-[460px] lg:h-[590px] ${shellShadow} ${className}`}
+        className={`relative flex flex-col justify-between overflow-hidden rounded-[26px] border border-border/40 bg-surface p-4 sm:p-5 min-h-[420px] lg:min-h-[540px] lg:max-h-[640px] ${shellShadow} ${className}`}
       >
         <div className="flex animate-pulse items-center gap-3 shrink-0">
           <div className="h-11 w-11 rounded-2xl bg-muted/70" />
@@ -118,7 +130,7 @@ export function CameraAiHealthCard({
 
   return (
     <section
-      className={`relative isolate flex flex-col justify-between overflow-hidden rounded-[26px] border border-border/40 bg-surface p-4 sm:p-5 min-h-[460px] max-h-[680px] sm:h-[590px] sm:max-h-none ${shellShadow} ${className}`}
+      className={`relative isolate flex flex-col justify-between overflow-hidden rounded-[26px] border border-border/40 bg-surface p-4 sm:p-5 min-h-[420px] lg:min-h-[540px] lg:max-h-[640px] ${shellShadow} ${className}`}
     >
       <div
         aria-hidden="true"
@@ -127,14 +139,14 @@ export function CameraAiHealthCard({
 
       {/* Header */}
       <header className="shrink-0 space-y-2.5">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px] border border-border/40 bg-surface text-primary shadow-[0_1px_0_rgba(255,255,255,0.9)_inset,4px_5px_9px_var(--shadow-dark),-4px_-4px_9px_var(--shadow-light)]">
               <Camera className="h-5 w-5 stroke-[2.2]" />
             </div>
 
             <div className="min-w-0">
-              <h4 className="truncate text-sm font-extrabold tracking-[-0.025em] text-foreground sm:text-[15px]">
+              <h4 className="text-sm font-extrabold leading-snug tracking-[-0.025em] text-foreground sm:text-[15px]">
                 {t("aiMetrics.cameraHealth.title")}
               </h4>
               <p className="mt-1 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
@@ -150,7 +162,7 @@ export function CameraAiHealthCard({
                 <AnimatedNumber value={telemetryCount} />/{items.length}
               </span>
               <span className="text-[11px] font-medium text-muted-foreground">
-                {isVi ? "có số liệu" : "active"}
+                {t("aiMetrics.cameraHealth.activeCountLabel")}
               </span>
             </div>
             {onOpenGuide && <AiCardHelpButton onClick={onOpenGuide} />}
@@ -160,12 +172,12 @@ export function CameraAiHealthCard({
         {/* Filter pills */}
         {items.length > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1 rounded-xl border border-border/35 bg-surface/80 p-0.5 shadow-[inset_1px_1px_3px_var(--shadow-dark)]">
+            <div className="flex flex-wrap items-center gap-1 rounded-xl border border-border/35 bg-surface/80 p-0.5 shadow-[inset_1px_1px_3px_var(--shadow-dark)]">
               {(
                 [
-                  { key: "all", label: `${isVi ? "Tất cả" : "All"} (${items.length})` },
-                  { key: "active_telemetry", label: `${isVi ? "Có Telemetry" : "With Telemetry"} (${telemetryCount})` },
-                  { key: "attention", label: `${isVi ? "Cần chú ý" : "Attention"} (${attentionCount})` },
+                  { key: "all", label: `${t("aiMetrics.cameraHealth.filterAll")} (${items.length})` },
+                  { key: "active_telemetry", label: `${t("aiMetrics.cameraHealth.filterTelemetry")} (${telemetryCount})` },
+                  { key: "attention", label: `${t("aiMetrics.cameraHealth.filterAttention")} (${attentionCount})` },
                 ] as const
               ).map((tab) => (
                 <button
@@ -189,7 +201,7 @@ export function CameraAiHealthCard({
                 onClick={() => onSelectCamera("")}
                 className="text-[11px] font-bold text-primary hover:underline"
               >
-                {isVi ? "Bỏ lọc camera" : "Clear camera filter"}
+                {t("aiMetrics.cameraHealth.clearFilter")}
               </button>
             )}
           </div>
@@ -208,9 +220,7 @@ export function CameraAiHealthCard({
                 {t("aiMetrics.cameraHealth.noData")}
               </p>
               <p className="text-xs text-muted-foreground">
-                {isVi
-                  ? "Khi có camera ONLINE chạy luồng AI, thông số FPS, độ trễ và tỷ lệ báo nhầm của từng camera sẽ tự động cập nhật tại đây."
-                  : "Once ONLINE cameras stream through the AI Engine, per-camera FPS, latency, and alert reliability will appear here."}
+                {t("aiMetrics.cameraHealth.noDataDesc")}
               </p>
             </div>
           </div>
@@ -218,7 +228,7 @@ export function CameraAiHealthCard({
           <div className="flex flex-1 flex-col items-center justify-center gap-2 px-4 text-center">
             <Filter className="h-6 w-6 text-muted-foreground/60" />
             <p className="text-xs font-semibold text-muted-foreground">
-              {isVi ? "Không có camera nào khớp bộ lọc hiện tại." : "No cameras match the active filter."}
+              {t("aiMetrics.cameraHealth.noMatch")}
             </p>
           </div>
         ) : (
@@ -231,10 +241,23 @@ export function CameraAiHealthCard({
               return (
                 <article
                   key={cam.cameraId}
+                  role={onSelectCamera ? "button" : undefined}
+                  tabIndex={onSelectCamera ? 0 : undefined}
+                  aria-pressed={onSelectCamera ? isSelected : undefined}
                   onClick={() =>
                     onSelectCamera?.(isSelected ? "" : cam.cameraId)
                   }
-                  className={`rounded-2xl border bg-surface p-3 transition-all ${
+                  onKeyDown={
+                    onSelectCamera
+                      ? (e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            onSelectCamera(isSelected ? "" : cam.cameraId);
+                          }
+                        }
+                      : undefined
+                  }
+                  className={`rounded-2xl border bg-surface p-3 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
                     onSelectCamera ? "cursor-pointer" : ""
                   } ${
                     isSelected
@@ -251,6 +274,11 @@ export function CameraAiHealthCard({
                         <span className="truncate text-xs font-bold text-foreground">
                           {cam.cameraName}
                         </span>
+                        {cam.isArchived && (
+                          <span className="inline-flex items-center rounded-full border border-border/50 bg-muted/60 px-1.5 py-0.5 text-[9px] font-bold text-muted-foreground">
+                            {t("aiMetrics.cameraHealth.archivedBadge")}
+                          </span>
+                        )}
                         {cam.cameraStatus && (
                           <span
                             className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] font-bold ${
@@ -264,7 +292,7 @@ export function CameraAiHealthCard({
                                 isOnline ? "bg-primary" : "bg-muted-foreground/50"
                               }`}
                             />
-                            {cam.cameraStatus}
+                            {localizeCameraStatus(cam.cameraStatus)}
                           </span>
                         )}
                       </div>
@@ -282,7 +310,7 @@ export function CameraAiHealthCard({
                     <div>
                       <p className="flex items-center gap-1 text-[10px] text-muted-foreground">
                         <Gauge className="h-3 w-3 text-primary" />
-                        <span>Latency</span>
+                        <span>{t("aiMetrics.cameraHealth.metricLatency")}</span>
                       </p>
                       <p className="text-xs font-extrabold tabular-nums text-foreground">
                         {cam.avgLatencyMs !== null ? `${cam.avgLatencyMs.toFixed(1)} ms` : "--"}
@@ -291,7 +319,7 @@ export function CameraAiHealthCard({
 
                     <div>
                       <p className="flex items-center gap-1 text-[10px] text-muted-foreground">
-                        <Activity className="h-3 w-3 text-accent" />
+                        <Activity className="h-3 w-3 text-amber-600 dark:text-amber-300" />
                         <span>FPS</span>
                       </p>
                       <p className="text-xs font-extrabold tabular-nums text-foreground">
@@ -301,7 +329,7 @@ export function CameraAiHealthCard({
 
                     <div>
                       <p className="text-[10px] text-muted-foreground">
-                        {isVi ? "Frames" : "Frames"}
+                        {t("aiMetrics.cameraHealth.metricFrames")}
                       </p>
                       <p className="text-xs font-extrabold tabular-nums text-foreground">
                         {formatCompactFrames(cam.totalFrames)}
@@ -311,18 +339,14 @@ export function CameraAiHealthCard({
                     <div>
                       <p className="flex items-center gap-1 text-[10px] text-muted-foreground">
                         {cam.falseAlarmRate !== null && cam.falseAlarmRate >= 15 ? (
-                          <TriangleAlert className="h-3 w-3 text-accent" />
+                          <TriangleAlert className="h-3 w-3 text-amber-600 dark:text-amber-300" />
                         ) : (
                           <CheckCircle2 className="h-3 w-3 text-primary" />
                         )}
-                        <span>{isVi ? "Báo nhầm" : "False"}</span>
+                        <span>{t("aiMetrics.cameraHealth.metricFalseAlarm")}</span>
                       </p>
                       <p className="text-xs font-extrabold tabular-nums text-foreground">
-                        {cam.falseAlarmRate !== null
-                          ? `${cam.falseAlarmRate.toFixed(1)}%`
-                          : cam.totalViolations > 0
-                            ? `${cam.totalViolations} ${isVi ? "ca" : "alerts"}`
-                            : "--"}
+                        {cam.falseAlarmRate !== null ? `${cam.falseAlarmRate.toFixed(1)}%` : "--"}
                       </p>
                     </div>
                   </div>
@@ -338,20 +362,18 @@ export function CameraAiHealthCard({
         <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
           <span className="inline-flex items-center gap-1">
             <span className="h-2 w-2 rounded-full bg-primary" />
-            {isVi ? "Ổn định (≤40ms, ≥25 FPS)" : "Healthy (≤40ms, ≥25 FPS)"}
+            {t("aiMetrics.cameraHealth.legendHealthy")}
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="h-2 w-2 rounded-full bg-accent" />
-            {isVi ? "Chậm / Báo nhầm ≥15%" : "Degraded / ≥15% false"}
+            <span className="h-2 w-2 rounded-full bg-amber-500" />
+            {t("aiMetrics.cameraHealth.legendDegraded")}
           </span>
         </div>
 
         <span className="text-[10px] font-semibold text-muted-foreground">
           {onSelectCamera
-            ? isVi
-              ? "Bấm vào camera để lọc"
-              : "Click camera to filter"
-            : "AI ENGINE"}
+            ? t("aiMetrics.cameraHealth.clickToFilter")
+            : t("aiMetrics.cameraHealth.engineTag")}
         </span>
       </footer>
     </section>

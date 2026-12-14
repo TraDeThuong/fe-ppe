@@ -90,9 +90,9 @@ export interface DashboardKpiDto {
   activeModel: {
     name: string;
     version: string;
-    latencyMs: number;
-    fps: number;
-  };
+    latencyMs: number | null;
+    fps: number | null;
+  } | null;
 }
 
 export interface HourlyRiskItemDto {

@@ -99,7 +99,10 @@ export const aiMetricsService = {
    * Lấy tổng hợp chỉ số hiệu năng AI, độ trễ, và ma trận nhầm lẫn từ Backend
    */
   async getAiPerformance(
-    params: Pick<AiPerformanceFilter, "cameraId" | "startDate" | "endDate"> = {},
+    params: Pick<
+      AiPerformanceFilter,
+      "siteId" | "cameraId" | "modelId" | "modelVersionId" | "startDate" | "endDate"
+    > = {},
     signal?: AbortSignal,
   ): Promise<AiPerformanceResponse> {
     const response = await apiClient.get<unknown>("/statistics/ai-performance", {
@@ -182,20 +185,11 @@ export const aiMetricsService = {
    * GET /api/v1/ai-models/:id
    * Lấy chi tiết mô hình AI kèm tất cả phiên bản
    */
-  async getAiModelById(id: string): Promise<AiModelDto> {
-    const res = await apiClient.get<unknown>(`/ai-models/${id}`);
+  async getAiModelById(id: string, options?: { signal?: AbortSignal }): Promise<AiModelDto> {
+    const res = await apiClient.get<unknown>(`/ai-models/${id}`, {
+      signal: options?.signal,
+    });
     return unwrapData<AiModelDto>(res);
-  },
-
-  /**
-   * GET /api/v1/ai-models/versions/:versionId
-   * Lấy chi tiết phiên bản mô hình
-   */
-  async getModelVersionById(versionId: string): Promise<AiModelVersionDto> {
-    const res = await apiClient.get<unknown>(
-      `/ai-models/versions/${versionId}`
-    );
-    return unwrapData<AiModelVersionDto>(res);
   },
 
   /**

@@ -1,7 +1,7 @@
 "use client";
 import { Table, TableToolbar, TableContent, TablePagination, TableRefresh } from "@/components/ui/table";
 
-import { CheckCircle2, Layers, Plus, Rocket } from "lucide-react";
+import { CheckCircle2, Eye, Layers, Plus, Rocket } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLocale } from "@/providers/locale-provider";
 import type { AiModelDto, AiModelVersionDto } from "@/types";
@@ -10,6 +10,7 @@ import { AiCardHelpButton } from "./ai-metrics-guide-modal";
 export interface ModelGovernanceTableProps {
   models: AiModelDto[];
   onDeploy?: (modelId: string, version: AiModelVersionDto) => void;
+  onViewDetail?: (modelId: string) => void;
   onAddVersion?: (modelId: string) => void;
   onRefresh?: () => void;
   onOpenGuide?: () => void;
@@ -23,6 +24,7 @@ export interface ModelGovernanceTableProps {
 export function ModelGovernanceTable({
   models,
   onDeploy,
+  onViewDetail,
   onAddVersion,
   onRefresh,
   onOpenGuide,
@@ -33,7 +35,6 @@ export function ModelGovernanceTable({
   fetching = false,
 }: ModelGovernanceTableProps) {
   const { t, locale } = useLocale();
-  const isVi = locale === "vi-VN";
 
   // Flatten versions from models
   const allVersions = models.flatMap((m) =>
@@ -105,9 +106,7 @@ export function ModelGovernanceTable({
       {canReadModels && modelsWithoutVersions.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border/30 bg-surface-elevated/40 px-3 py-2.5 text-xs">
           <span className="font-semibold text-muted-foreground">
-            {isVi
-              ? `Mô hình chưa có phiên bản (${modelsWithoutVersions.length}):`
-              : `Models without versions (${modelsWithoutVersions.length}):`}
+            {t("aiMetrics.governance.modelsWithoutVersions", { count: modelsWithoutVersions.length })}:
           </span>
           {modelsWithoutVersions.map((m) => (
             <div
@@ -118,6 +117,16 @@ export function ModelGovernanceTable({
               <span className="font-mono text-[11px] text-muted-foreground">
                 ({m.code})
               </span>
+              {onViewDetail && (
+                <button
+                  type="button"
+                  onClick={() => onViewDetail(m.id)}
+                  className="ml-1 inline-flex items-center gap-1 rounded-md bg-muted/60 px-1.5 py-0.5 text-[11px] font-semibold text-foreground transition hover:bg-muted"
+                >
+                  <Eye className="h-3 w-3" />
+                  <span>{t("aiMetrics.governance.viewDetailBtn")}</span>
+                </button>
+              )}
               {canDeploy && onAddVersion && (
                 <button
                   type="button"
@@ -125,7 +134,7 @@ export function ModelGovernanceTable({
                   className="ml-1 inline-flex items-center gap-0.5 rounded-md bg-primary/10 px-1.5 py-0.5 text-[11px] font-semibold text-primary transition hover:bg-primary/20"
                 >
                   <Plus className="h-3 w-3" />
-                  <span>{isVi ? "Thêm Version" : "Add Version"}</span>
+                  <span>{t("aiMetrics.actions.newVersion")}</span>
                 </button>
               )}
             </div>
@@ -151,11 +160,11 @@ export function ModelGovernanceTable({
             enableSorting: true,
             cell: ({ row }) => {
               const v = row.original;
-              return <div className={""}>
+              return <div className="min-w-0 max-w-[260px]">
                 <div className="font-bold text-foreground">{v.version}</div>
-                <div className="text-[11px] text-muted-foreground">
-                  {v.modelName}
-                  {v.modelPath ? ` · ${v.modelPath}` : ""}
+                <div className="text-[11px] text-muted-foreground break-words">
+                  <span>{v.modelName}</span>
+                  {v.modelPath ? <span className="block break-all">{v.modelPath}</span> : null}
                 </div>
               </div>;
             }
@@ -203,46 +212,58 @@ export function ModelGovernanceTable({
               const isActive = v.status === "DEPLOYED" || v.status === "ACTIVE";
               const isModelInactive =
                 v.modelStatus === "INACTIVE" || v.modelStatus === "DEPRECATED";
-              // ARCHIVED = version từng DEPLOYED, BE tự chuyển khi deploy version khác
-              // → vẫn cho deploy lại để rollback (BE không chặn theo trạng thái version).
               const isArchived = v.status === "ARCHIVED";
               const isVersionRetired =
                 v.status === "DEPRECATED" || v.status === "RETIRED";
+              const hasWeightPath = Boolean(v.modelPath?.trim());
               const canDeployRow =
                 !isActive && !isModelInactive && !isVersionRetired && canDeploy && Boolean(onDeploy);
 
-              return <div className={"text-right"}>
-                {canDeployRow && onDeploy ? (
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    onClick={() => onDeploy(v.modelId, v)}
-                    title={
-                      isArchived
-                        ? locale === "vi-VN"
-                          ? "Khôi phục (rollback) về phiên bản đã lưu trữ này"
-                          : "Roll back to this archived version"
-                        : undefined
-                    }
-                    className="gap-1.5 text-xs"
-                  >
-                    <Rocket className="h-3.5 w-3.5" />
-                    <span>{t("aiMetrics.governance.deployBtn")}</span>
-                  </Button>
-                ) : (
-                  <span className="text-muted-foreground text-xs italic">
-                    {isActive
-                      ? t("aiMetrics.governance.activeBadge")
-                      : isModelInactive || isVersionRetired
-                        ? locale === "vi-VN"
-                          ? "Ngưng sử dụng"
-                          : "Retired"
-                        : locale === "vi-VN"
-                          ? "Sẵn sàng"
-                          : "Ready"}
-                  </span>
-                )}
-              </div>;
+              return (
+                <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+                  {onViewDetail && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => onViewDetail(v.modelId)}
+                      className="gap-1 px-2.5 text-xs whitespace-nowrap"
+                    >
+                      <Eye className="h-3.5 w-3.5 shrink-0" />
+                      <span>{t("aiMetrics.governance.viewDetailBtn")}</span>
+                    </Button>
+                  )}
+
+                  {canDeployRow && onDeploy ? (
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      disabled={!hasWeightPath}
+                      onClick={() => onDeploy(v.modelId, v)}
+                      title={
+                        !hasWeightPath
+                          ? t("aiMetrics.governance.missingWeightPathTitle")
+                          : isArchived
+                            ? t("aiMetrics.governance.rollbackTitle")
+                            : undefined
+                      }
+                      className="gap-1.5 px-2.5 text-xs whitespace-nowrap"
+                    >
+                      <Rocket className="h-3.5 w-3.5" />
+                      <span>{t("aiMetrics.governance.deployBtn")}</span>
+                    </Button>
+                  ) : (
+                    <span className="text-muted-foreground text-xs italic">
+                      {isActive
+                        ? t("aiMetrics.governance.activeBadge")
+                        : isModelInactive || isVersionRetired
+                          ? t("aiMetrics.governance.retiredLabel")
+                          : !canDeploy
+                            ? t("aiMetrics.governance.viewOnlyLabel")
+                            : "—"}
+                    </span>
+                  )}
+                </div>
+              );
             }
           }]}
           loading={loading}
