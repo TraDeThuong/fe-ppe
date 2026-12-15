@@ -173,7 +173,7 @@ export function SiteStatsDetailPanel({
         {/* 1. Tactical Micro-Grid Background */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-[0.035] dark:opacity-[0.055] [background-image:radial-gradient(hsl(var(--primary))_1px,transparent_1px)] [background-size:16px_16px] [mask-image:radial-gradient(ellipse_at_top_left,black_30%,transparent_80%)]"
+          className="pointer-events-none absolute inset-0 opacity-[0.035] dark:opacity-[0.055] [background-image:radial-gradient(var(--primary)_1px,transparent_1px)] [background-size:16px_16px] [mask-image:radial-gradient(ellipse_at_top_left,black_30%,transparent_80%)]"
         />
 
         {/* 2. Top Specular Laser Rim (Primary <-> Accent) */}
@@ -255,7 +255,7 @@ export function SiteStatsDetailPanel({
               <button
                 type="button"
                 onClick={() => onManageZones(headerTargetSite, "zones")}
-                className="inline-flex h-8 sm:h-9 items-center gap-1.5 rounded-full border border-primary/30 bg-background px-3.5 text-[11px] sm:text-xs font-extrabold text-primary shadow-[3px_3px_7px_var(--shadow-dark),-3px_-3px_7px_var(--shadow-light)] transition-all hover:-translate-y-0.5 hover:border-transparent hover:bg-gradient-to-r hover:from-primary hover:to-accent hover:text-primary-foreground hover:shadow-[0_4px_14px_hsl(var(--primary)/0.35)] cursor-pointer"
+                className="inline-flex h-8 sm:h-9 items-center gap-1.5 rounded-full border border-primary/30 bg-background px-3.5 text-[11px] sm:text-xs font-extrabold text-primary shadow-[3px_3px_7px_var(--shadow-dark),-3px_-3px_7px_var(--shadow-light)] transition-all hover:-translate-y-0.5 hover:border-transparent hover:bg-gradient-to-r hover:from-primary hover:to-accent hover:text-primary-foreground hover:shadow-[0_4px_14px_rgba(var(--primary-rgb),0.35)] cursor-pointer"
               >
                 <Layers className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">

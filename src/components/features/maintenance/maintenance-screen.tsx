@@ -176,13 +176,23 @@ export function MaintenanceScreen({
           </div>
 
           {/* Title & Message */}
-          <h1
-            className={`font-black tracking-tight text-foreground ${
-              isMobilePreview ? "text-base line-clamp-2" : "text-xl sm:text-2xl"
-            }`}
-          >
-            {title}
-          </h1>
+          {isPreview ? (
+            <h2
+              className={`font-black tracking-tight text-foreground ${
+                isMobilePreview ? "text-base line-clamp-2" : "text-xl sm:text-2xl"
+              }`}
+            >
+              {title}
+            </h2>
+          ) : (
+            <h1
+              className={`font-black tracking-tight text-foreground ${
+                isMobilePreview ? "text-base line-clamp-2" : "text-xl sm:text-2xl"
+              }`}
+            >
+              {title}
+            </h1>
+          )}
 
           <p
             className={`leading-relaxed text-muted-foreground ${

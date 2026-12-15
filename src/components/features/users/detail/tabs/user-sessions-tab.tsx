@@ -164,7 +164,7 @@ export function UserSessionsTab({ user }: UserSessionsTabProps) {
                     >
                       <Laptop size={17} strokeWidth={2.2} />
                       {session.isCurrent && (
-                        <span className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-primary shadow-[0_0_6px_hsl(var(--primary))]" />
+                        <span className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-primary shadow-[0_0_6px_var(--primary)]" />
                       )}
                     </div>
 

@@ -73,7 +73,7 @@ export function AuditKpiSummary({
           {/* 1. Tactical Micro-Grid Background */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 opacity-[0.04] dark:opacity-[0.06] [background-image:radial-gradient(hsl(var(--primary))_1px,transparent_1px)] [background-size:16px_16px] [mask-image:radial-gradient(ellipse_at_top,black_35%,transparent_80%)]"
+            className="pointer-events-none absolute inset-0 opacity-[0.04] dark:opacity-[0.06] [background-image:radial-gradient(var(--primary)_1px,transparent_1px)] [background-size:16px_16px] [mask-image:radial-gradient(ellipse_at_top,black_35%,transparent_80%)]"
           />
 
           {/* 2. Top Specular Laser Rim (Primary -> Accent) */}
@@ -98,7 +98,7 @@ export function AuditKpiSummary({
               {/* Live Radar Beacon */}
               <span className="relative flex h-2.5 w-2.5 items-center justify-center">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-75" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-gradient-to-r from-primary to-accent shadow-[0_0_8px_hsl(var(--primary))]" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-gradient-to-r from-primary to-accent shadow-[0_0_8px_var(--primary)]" />
               </span>
 
               <span className="text-[10px] sm:text-[11px] font-black uppercase tracking-[0.18em] text-foreground/85">
@@ -124,7 +124,7 @@ export function AuditKpiSummary({
               onClick={() => handleToggle("totalLogs")}
               aria-expanded={activeStat === "totalLogs"}
               className={`group relative flex flex-col justify-between overflow-hidden rounded-[20px] p-4 sm:p-5 text-left transition-all duration-300 cursor-pointer ${activeStat === "totalLogs"
-                  ? "border border-primary/40 bg-background shadow-[inset_5px_5px_12px_var(--shadow-dark),inset_-5px_-5px_12px_var(--shadow-light),0_0_20px_hsl(var(--primary)/0.12)]"
+                  ? "border border-primary/40 bg-background shadow-[inset_5px_5px_12px_var(--shadow-dark),inset_-5px_-5px_12px_var(--shadow-light),0_0_20px_rgba(var(--primary-rgb),0.12)]"
                   : "border border-white/75 bg-background shadow-[5px_5px_12px_var(--shadow-dark),-5px_-5px_12px_var(--shadow-light)] hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-[7px_9px_16px_var(--shadow-dark),-7px_-7px_16px_var(--shadow-light)] dark:border-white/10"
                 }`}
             >
@@ -147,7 +147,7 @@ export function AuditKpiSummary({
                   {loading ? (
                     <Skeleton className="my-2.5 h-10 w-32 rounded-xl" />
                   ) : (
-                    <div className="mt-2 font-mono text-3xl sm:text-4xl font-black tracking-tight tabular-nums text-primary drop-shadow-[0_1px_1px_rgba(255,255,255,0.6)] dark:drop-shadow-[0_2px_6px_hsl(var(--primary)/0.3)]">
+                    <div className="mt-2 font-mono text-3xl sm:text-4xl font-black tracking-tight tabular-nums text-primary drop-shadow-[0_1px_1px_rgba(255,255,255,0.6)] dark:drop-shadow-[0_2px_6px_rgba(var(--primary-rgb),0.3)]">
                       <AnimatedNumber value={total} />
                     </div>
                   )}
@@ -176,7 +176,7 @@ export function AuditKpiSummary({
 
                 <span
                   className={`inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold transition-all ${activeStat === "totalLogs"
-                      ? "bg-gradient-to-r from-primary to-accent text-primary-foreground shadow-[0_2px_8px_hsl(var(--primary)/0.35)]"
+                      ? "bg-gradient-to-r from-primary to-accent text-primary-foreground shadow-[0_2px_8px_rgba(var(--primary-rgb),0.35)]"
                       : "bg-background text-primary shadow-[2px_2px_4px_var(--shadow-dark),-2px_-2px_4px_var(--shadow-light)] group-hover:bg-primary/10"
                     }`}
                 >
@@ -201,7 +201,7 @@ export function AuditKpiSummary({
               onClick={() => handleToggle("configChanges")}
               aria-expanded={activeStat === "configChanges"}
               className={`group relative flex flex-col justify-between overflow-hidden rounded-[20px] p-4 sm:p-5 text-left transition-all duration-300 cursor-pointer ${activeStat === "configChanges"
-                  ? "border border-primary/40 bg-background shadow-[inset_5px_5px_12px_var(--shadow-dark),inset_-5px_-5px_12px_var(--shadow-light),0_0_20px_hsl(var(--primary)/0.12)]"
+                  ? "border border-primary/40 bg-background shadow-[inset_5px_5px_12px_var(--shadow-dark),inset_-5px_-5px_12px_var(--shadow-light),0_0_20px_rgba(var(--primary-rgb),0.12)]"
                   : "border border-white/75 bg-background shadow-[5px_5px_12px_var(--shadow-dark),-5px_-5px_12px_var(--shadow-light)] hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-[7px_9px_16px_var(--shadow-dark),-7px_-7px_16px_var(--shadow-light)] dark:border-white/10"
                 }`}
             >
@@ -258,7 +258,7 @@ export function AuditKpiSummary({
 
                 <span
                   className={`inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold transition-all ${activeStat === "configChanges"
-                      ? "bg-gradient-to-r from-primary to-accent text-primary-foreground shadow-[0_2px_8px_hsl(var(--primary)/0.35)]"
+                      ? "bg-gradient-to-r from-primary to-accent text-primary-foreground shadow-[0_2px_8px_rgba(var(--primary-rgb),0.35)]"
                       : "bg-background text-primary shadow-[2px_2px_4px_var(--shadow-dark),-2px_-2px_4px_var(--shadow-light)] group-hover:bg-primary/10"
                     }`}
                 >

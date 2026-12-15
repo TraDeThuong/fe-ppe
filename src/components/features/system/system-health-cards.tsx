@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useContext, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -17,6 +17,8 @@ import {
   XCircle,
 } from "lucide-react";
 import { NM } from "@/components/features/ai-test/nm-styles";
+import { hasRouteAccess } from "@/config/navigation";
+import { AuthContext } from "@/contexts/AuthContext";
 import { useMaintenanceStatus } from "@/hooks/maintenance";
 import { useRefreshFeedback } from "@/hooks/use-refresh-feedback";
 import {
@@ -41,6 +43,7 @@ import {
   ServiceDiagnosticDrawer,
   countHealthServices,
   filterHealthServices,
+  getLocalizedServiceName,
   resolveHealthFilter,
   useControllableState,
   useSupportReportCopy,
@@ -101,7 +104,7 @@ const STATUS_META: Record<
 
 function getLatencyWidthPercent(svc: ServiceHealthItem): number {
   if (svc.status === "DOWN") return 0;
-  return Math.min(100, Math.max(10, Math.round((svc.latencyMs / 350) * 100)));
+  return Math.min(100, Math.max(10, Math.round((svc.latencyMs / 800) * 100)));
 }
 
 export function SystemHealthCards({
@@ -118,7 +121,11 @@ export function SystemHealthCards({
 }: SystemHealthCardsProps) {
   const { t, locale } = useLocale();
   const isVi = locale === "vi-VN";
-  const { data: maintenance } = useMaintenanceStatus();
+  const authCtx = useContext(AuthContext);
+  const { data: maintenance } = useMaintenanceStatus({
+    disableEventListener: true,
+    refetchInterval: false,
+  });
 
   const [rawFilter, setFilter] = useControllableState<SystemHealthFilter>(
     filterProp,
@@ -359,15 +366,23 @@ export function SystemHealthCards({
             </button>
           )}
 
-          {isAdmin && primaryIssueGuidance.actionHref && (
-            <Link
-              href={primaryIssueGuidance.actionHref}
-              className={`inline-flex items-center gap-1.5 rounded-full bg-background px-3 py-1 text-[11px] font-bold text-foreground transition-all hover:text-primary ${NM.tactileBtn}`}
-            >
-              <Wrench className="size-3 text-primary" />
-              <span>{primaryIssueGuidance.actionLabel}</span>
-            </Link>
-          )}
+          {isAdmin &&
+            primaryIssueGuidance.actionHref &&
+            (authCtx
+              ? hasRouteAccess(
+                  primaryIssueGuidance.actionHref,
+                  authCtx.user?.permissions,
+                  authCtx.user?.role,
+                )
+              : isAdmin) && (
+              <Link
+                href={primaryIssueGuidance.actionHref}
+                className={`inline-flex items-center gap-1.5 rounded-full bg-background px-3 py-1 text-[11px] font-bold text-foreground transition-all hover:text-primary ${NM.tactileBtn}`}
+              >
+                <Wrench className="size-3 text-primary" />
+                <span>{primaryIssueGuidance.actionLabel}</span>
+              </Link>
+            )}
         </div>
       </div>
     )}
@@ -530,7 +545,7 @@ export function SystemHealthCards({
                           isSelected ? "text-primary" : "text-foreground"
                         }`}
                       >
-                        {svc.name}
+                        {getLocalizedServiceName(svc, locale)}
                       </span>
                     </div>
 

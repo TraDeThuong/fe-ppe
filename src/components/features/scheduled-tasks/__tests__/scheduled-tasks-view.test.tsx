@@ -89,7 +89,8 @@ describe("Scheduled Tasks views", () => {
 
     const menuTriggers = html.match(/aria-haspopup="menu"/g) ?? [];
     assert.equal(menuTriggers.length, SAMPLE_JOBS.length);
-    assert.match(html, /02:00 hàng ngày \(UTC\+7\) từ API/);
+    assert.match(html, /02:00 h[àa]ng ngày \(UTC\+7\)/);
+    assert.doesNotMatch(html, /02:00 hàng ngày \(UTC\+7\) từ API/);
     assert.doesNotMatch(html, /min-w-56 flex-wrap/);
     assert.match(html, /Cần làm mới trước khi thử lại\./);
     assert.match(html, /data-clickable=""/);
@@ -143,14 +144,49 @@ describe("Scheduled Tasks views", () => {
       />
     );
 
-    assert.match(html, /Dọn audit log cũ/);
+    assert.match(html, /Dọn nhật ký kiểm toán cũ/);
     assert.match(html, /0 2 \* \* \*/);
     assert.match(html, /Vừa chạy \(145ms\)/);
     assert.match(html, /Trùng lịch/);
-    assert.match(html, /02:00 hàng ngày \(UTC\+7\) từ API/);
-    assert.match(html, /disabled=""[^>]*aria-label="Chỉnh sửa: Dọn audit log cũ"/);
+    assert.match(html, /02:00 h[àa]ng ngày \(UTC\+7\)/);
+    assert.doesNotMatch(html, /02:00 hàng ngày \(UTC\+7\) từ API/);
+    assert.match(html, /disabled=""[^>]*aria-label="Chỉnh sửa: Dọn nhật ký kiểm toán cũ"/);
     assert.match(html, /Cần làm mới trước khi thử lại\./);
     assert.match(html, /disabled=""[^>]*aria-label="Chạy ngay: cleanup-audit-logs"/);
+
+    const sevenJobs: CronJobItem[] = [
+      ...enabledJobs,
+      {
+        name: "aggregate-daily-statistics",
+        cron: "0 1 * * *",
+        description: "VI fallback from BE",
+        isEnabled: true,
+      },
+      {
+        name: "cleanup-media-orphan-files",
+        cron: "0 4 * * 0",
+        description: "VI fallback from BE",
+        isEnabled: true,
+      },
+    ];
+    const extendedHtml = render(
+      <CronJobTable
+        jobs={sevenJobs}
+        allJobs={sevenJobs}
+        loading={false}
+        fetching={false}
+        error={null}
+        filtered={false}
+        canManage={false}
+        blockedJobs={new Set()}
+        onRetry={() => {}}
+        onTrigger={() => {}}
+        onToggle={() => {}}
+        onEdit={() => {}}
+      />
+    );
+    assert.match(extendedHtml, /aggregate-daily-statistics/);
+    assert.match(extendedHtml, /cleanup-media-orphan-files/);
   });
 
   it("CronJobCardGrid handles loading, error retry, and filtered empty states", () => {

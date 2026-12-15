@@ -89,8 +89,8 @@ describe("SystemHealthMatrix (table view)", () => {
     const html = render(
       <SystemHealthMatrix healthReport={REPORT} onRefresh={() => {}} filter="ISSUES" search="" />,
     );
-    assert.ok(html.includes("MinIO S3 Object Storage"));
-    assert.ok(!html.includes("Traefik Reverse Proxy"));
+    assert.ok(html.includes("Lưu trữ đối tượng MinIO S3") || html.includes("MinIO S3 Object Storage"));
+    assert.equal(html.includes("traefik-gateway"), false);
   });
 });
 
@@ -100,8 +100,8 @@ describe("SystemHealthCards (cards view)", () => {
       <SystemHealthCards healthReport={REPORT} onRefresh={() => {}} filter="ALL" search="traefik" />,
     );
     assert.ok(html.includes('type="search"'));
-    assert.ok(html.includes("Traefik Reverse Proxy"));
-    assert.ok(!html.includes(">Identity &amp; Core Auth<"));
+    assert.ok(html.includes("Cổng định tuyến Traefik") || html.includes("Traefik Reverse Proxy"));
+    assert.equal(html.includes("identity-service"), false);
   });
 });
 

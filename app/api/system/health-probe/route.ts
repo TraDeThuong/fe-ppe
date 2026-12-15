@@ -5,6 +5,30 @@ import { verifyProbeCaller } from "@/lib/system-probe-auth";
 type ProbeTargetKey = "ai" | "traefik" | "minio";
 type FailureKind = "CONNECTION_REFUSED" | "TIMEOUT" | "HTTP_ERROR" | "PAYLOAD_UNHEALTHY" | "UNKNOWN";
 
+function resolveMinioHealthUrl(): string {
+  if (process.env.MINIO_HEALTH_URL) {
+    return process.env.MINIO_HEALTH_URL;
+  }
+
+  const gatewayCandidate =
+    process.env.API_GATEWAY_URL || process.env.NEXT_PUBLIC_API_URL || "";
+  if (/^https?:\/\//i.test(gatewayCandidate)) {
+    try {
+      const parsed = new URL(gatewayCandidate);
+      const isPlaceholderPort =
+        parsed.port === "9999" ||
+        parsed.origin.endsWith(":9999");
+      if (!isPlaceholderPort) {
+        return `${parsed.origin}/minio/health/live`;
+      }
+    } catch {
+      // Ignore malformed gateway URL and fall back to local MinIO
+    }
+  }
+
+  return "http://127.0.0.1:9000/minio/health/live";
+}
+
 function resolveProbeUrl(target: ProbeTargetKey): string {
   const aiBase = (
     process.env.AI_ENGINE_URL || "http://127.0.0.1:8000"
@@ -16,10 +40,7 @@ function resolveProbeUrl(target: ProbeTargetKey): string {
     case "traefik":
       return process.env.TRAEFIK_PING_URL || "http://127.0.0.1:8080/ping";
     case "minio":
-      return (
-        process.env.MINIO_HEALTH_URL ||
-        "http://127.0.0.1:9000/minio/health/live"
-      );
+      return resolveMinioHealthUrl();
   }
 }
 

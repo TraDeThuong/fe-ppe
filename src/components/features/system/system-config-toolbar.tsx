@@ -37,10 +37,10 @@ export function SystemConfigToolbar({
   ];
 
   return (
-    <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
+    <div className="flex flex-wrap items-center justify-between gap-2.5">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
         {/* Search Input */}
-        <div className="relative flex-1 max-w-md">
+        <div className="relative min-w-[200px] flex-1 sm:max-w-md">
           <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <input
             type="text"

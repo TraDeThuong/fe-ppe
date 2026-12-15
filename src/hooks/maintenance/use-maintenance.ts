@@ -21,7 +21,8 @@ import { maintenanceQueryKeys } from "./maintenance.query-keys";
  */
 export function useMaintenanceStatus(options?: {
   enabled?: boolean;
-  refetchInterval?: number;
+  refetchInterval?: number | false;
+  disableEventListener?: boolean;
 }) {
   const queryClient = useQueryClient();
 
@@ -30,8 +31,12 @@ export function useMaintenanceStatus(options?: {
     queryFn: () => maintenanceService.getPublicStatus(),
     retry: (failureCount, error) =>
       error instanceof ApiError && error.status >= 500 && failureCount < 2,
-    refetchInterval: (query) =>
-      options?.refetchInterval ?? (query.state.status === "error" ? 10_000 : 30_000),
+    refetchInterval:
+      options?.refetchInterval === false
+        ? false
+        : (query) =>
+            options?.refetchInterval ??
+            (query.state.status === "error" ? 10_000 : 30_000),
     refetchOnWindowFocus: (query) => query.state.status === "error",
     refetchOnMount: false,
     refetchOnReconnect: true,
@@ -40,6 +45,8 @@ export function useMaintenanceStatus(options?: {
   });
 
   useEffect(() => {
+    if (options?.disableEventListener) return;
+
     const handleActive = () => {
       void queryClient.invalidateQueries({
         queryKey: maintenanceQueryKeys.all,
@@ -50,7 +57,7 @@ export function useMaintenanceStatus(options?: {
     return () => {
       unsubscribe();
     };
-  }, [queryClient]);
+  }, [queryClient, options?.disableEventListener]);
 
   return query;
 }

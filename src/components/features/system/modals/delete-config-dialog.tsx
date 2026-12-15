@@ -25,10 +25,12 @@ export function DeleteConfigDialog({
   const { t, locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
   const [confirmKey, setConfirmKey] = useState("");
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (open) {
       setConfirmKey("");
+      setError(null);
     }
   }, [open, config]);
 
@@ -37,8 +39,19 @@ export function DeleteConfigDialog({
 
   const handleConfirm = async () => {
     if (!config || !isMatch) return;
-    await onConfirm(config.key);
-    onOpenChange(false);
+    setError(null);
+    try {
+      await onConfirm(config.key);
+      onOpenChange(false);
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : isVietnamese
+            ? "Không thể xóa cấu hình lúc này."
+            : "Failed to delete configuration.";
+      setError(msg);
+    }
   };
 
   return (
@@ -76,6 +89,11 @@ export function DeleteConfigDialog({
       }
     >
       <div className="space-y-3.5">
+        {error && (
+          <div className="rounded-xl border border-danger/30 bg-danger/10 p-3 text-xs text-danger">
+            {error}
+          </div>
+        )}
         <div className="space-y-1 rounded-xl border border-danger/30 bg-danger/10 p-3 text-center">
           <p className="text-xs text-muted-foreground">
             {isVietnamese ? "Mã cấu hình sẽ bị xóa vĩnh viễn:" : "Configuration key will be permanently deleted:"}

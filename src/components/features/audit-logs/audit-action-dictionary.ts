@@ -199,6 +199,14 @@ export const AUDIT_ACTION_DICTIONARY: AuditActionMeta[] = [
     category: "rbac",
   },
   {
+    code: "CREATE_USER",
+    labelVi: "Tạo người dùng mới",
+    labelEn: "Create User",
+    descriptionVi: "Quản trị viên tạo mới một tài khoản nhân sự trong hệ thống.",
+    descriptionEn: "Administrator created a new staff user account.",
+    category: "rbac",
+  },
+  {
     code: "DELETE_USER",
     labelVi: "Vô hiệu hóa người dùng",
     labelEn: "Deactivate User",
@@ -221,6 +229,14 @@ export const AUDIT_ACTION_DICTIONARY: AuditActionMeta[] = [
     descriptionVi: "Quản trị viên cấp lại mật khẩu mới cho tài khoản nhân sự (ví dụ khi quên mật khẩu hoặc bị khóa).",
     descriptionEn: "Administrator reset the password for a user account.",
     category: "rbac",
+  },
+  {
+    code: "UPDATE_PASSWORD",
+    labelVi: "Đổi mật khẩu",
+    labelEn: "Update Password",
+    descriptionVi: "Người dùng tự thay đổi mật khẩu đăng nhập của tài khoản.",
+    descriptionEn: "User updated their own account password.",
+    category: "auth",
   },
   {
     code: "DELETE_USER_DEVICE",
@@ -281,6 +297,30 @@ export const AUDIT_ACTION_DICTIONARY: AuditActionMeta[] = [
     category: "system",
   },
   {
+    code: "EXPORT_AUDIT_LOGS",
+    labelVi: "Xuất nhật ký kiểm toán",
+    labelEn: "Export Audit Logs",
+    descriptionVi: "Quản trị viên xuất dữ liệu nhật ký kiểm toán ra tệp CSV hoặc JSON.",
+    descriptionEn: "Administrator exported audit log records to CSV or JSON.",
+    category: "system",
+  },
+  {
+    code: "AGGREGATE_DAILY_STATISTICS",
+    labelVi: "Tổng hợp thống kê theo ngày",
+    labelEn: "Aggregate Daily Statistics",
+    descriptionVi: "Hệ thống đồng bộ và kết chuyển số liệu thống kê tuân thủ an toàn hằng ngày.",
+    descriptionEn: "Scheduled task rolled up daily safety compliance metrics across reporting tables.",
+    category: "system",
+  },
+  {
+    code: "CLEANUP_MEDIA_ORPHAN_FILES",
+    labelVi: "Dọn dẹp tệp media mồ côi",
+    labelEn: "Cleanup Orphan Media Files",
+    descriptionVi: "Hệ thống dọn dẹp các tệp tải lên chưa xác nhận quá hạn và tệp đã xóa mềm vượt quá thời gian lưu giữ.",
+    descriptionEn: "Scheduled task purged expired unconfirmed uploads and overdue soft-deleted media objects.",
+    category: "system",
+  },
+  {
     code: "ENABLE_MAINTENANCE",
     labelVi: "Bật chế độ bảo trì",
     labelEn: "Enable Maintenance Mode",
@@ -308,7 +348,7 @@ export const AUDIT_ACTION_DICTIONARY: AuditActionMeta[] = [
   // ── Tích hợp & Thông báo (Integration) ──
   {
     code: "CREATE_API_KEY",
-    labelVi: "Tạo khóa API (API Key)",
+    labelVi: "Tạo khóa API",
     labelEn: "Create API Key",
     descriptionVi: "Cấp mới một API Key cho ứng dụng hoặc đối tác bên ngoài kết nối vào hệ thống.",
     descriptionEn: "Generated a new API key for external system integration.",

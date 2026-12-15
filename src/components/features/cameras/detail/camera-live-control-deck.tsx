@@ -177,7 +177,7 @@ export const CameraLiveControlDeck = memo(function CameraLiveControlDeck({
               <span
                 className={`absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-background ${
                   isRunning
-                    ? "bg-primary shadow-[0_0_8px_hsl(var(--primary))]"
+                    ? "bg-primary shadow-[0_0_8px_var(--primary)]"
                     : "bg-muted-foreground/40"
                 }`}
               />

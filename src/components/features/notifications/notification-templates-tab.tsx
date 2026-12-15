@@ -333,7 +333,7 @@ export function NotificationTemplatesTab({
             {/* Extruded Neumorphic Medallion */}
             <div className="relative flex size-11 shrink-0 items-center justify-center rounded-2xl border border-white/70 bg-gradient-to-br from-surface-elevated to-surface shadow-[5px_5px_12px_var(--shadow-dark),-5px_-5px_12px_var(--shadow-light)] dark:border-white/10 dark:from-card dark:to-background sm:size-12">
               <div className="absolute inset-1 rounded-xl bg-gradient-to-br from-primary/15 to-accent/10" />
-              <FileText className="relative size-5 text-primary drop-shadow-[0_2px_6px_hsl(var(--primary)/0.35)]" />
+              <FileText className="relative size-5 text-primary drop-shadow-[0_2px_6px_rgba(var(--primary-rgb),0.35)]" />
             </div>
 
             <div>
@@ -391,7 +391,7 @@ export function NotificationTemplatesTab({
                 variant="primary"
                 size="sm"
                 onClick={onCreateTemplate}
-                className="flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-primary to-primary/90 px-4 text-xs font-bold text-primary-foreground shadow-[0_4px_14px_hsl(var(--primary)/0.35)] transition-all hover:brightness-110 active:scale-[0.98]"
+                className="flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-primary to-primary/90 px-4 text-xs font-bold text-primary-foreground shadow-[0_4px_14px_rgba(var(--primary-rgb),0.35)] transition-all hover:brightness-110 active:scale-[0.98]"
               >
                 <Plus className="size-4" />
                 <span>
@@ -411,7 +411,7 @@ export function NotificationTemplatesTab({
               onClick={() => setSelectedType("ALL")}
               className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all duration-200 ${
                 selectedType === "ALL"
-                  ? "bg-gradient-to-r from-primary to-primary/90 text-primary-foreground shadow-[3px_3px_8px_var(--shadow-dark),0_2px_10px_hsl(var(--primary)/0.3)]"
+                  ? "bg-gradient-to-r from-primary to-primary/90 text-primary-foreground shadow-[3px_3px_8px_var(--shadow-dark),0_2px_10px_rgba(var(--primary-rgb),0.3)]"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
@@ -426,7 +426,7 @@ export function NotificationTemplatesTab({
               onClick={() => setSelectedType("SYSTEM")}
               className={`flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all duration-200 ${
                 selectedType === "SYSTEM"
-                  ? "bg-gradient-to-r from-primary to-primary/90 text-primary-foreground shadow-[3px_3px_8px_var(--shadow-dark),0_2px_10px_hsl(var(--primary)/0.3)]"
+                  ? "bg-gradient-to-r from-primary to-primary/90 text-primary-foreground shadow-[3px_3px_8px_var(--shadow-dark),0_2px_10px_rgba(var(--primary-rgb),0.3)]"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
@@ -440,7 +440,7 @@ export function NotificationTemplatesTab({
               onClick={() => setSelectedType("CUSTOM")}
               className={`flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all duration-200 ${
                 selectedType === "CUSTOM"
-                  ? "bg-gradient-to-r from-primary to-primary/90 text-primary-foreground shadow-[3px_3px_8px_var(--shadow-dark),0_2px_10px_hsl(var(--primary)/0.3)]"
+                  ? "bg-gradient-to-r from-primary to-primary/90 text-primary-foreground shadow-[3px_3px_8px_var(--shadow-dark),0_2px_10px_rgba(var(--primary-rgb),0.3)]"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >

@@ -78,7 +78,7 @@ export function AuthLayoutClient({ children }: { children: React.ReactNode }) {
     enabled: Boolean(user),
   });
 
-  const isBypassed = isMaintenanceBypassed(user);
+  const isBypassed = isMaintenanceBypassed(user, maintenanceStatus);
   // Chỉ khóa toàn màn hình khi hệ thống ở chế độ bảo trì toàn diện (MAINTENANCE),
   // KHÔNG khóa user thường khi đang ở chế độ READ_ONLY (BE vẫn cho phép xem dữ liệu GET).
   const isFullMaintenance = isFullMaintenanceMode(maintenanceStatus);

@@ -194,9 +194,6 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
           // Bỏ qua lỗi parse payload SSE và luôn invalidate query bên dưới
         }
         void queryClient.invalidateQueries({ queryKey: authKeys.config() });
-        void queryClient.invalidateQueries({
-          queryKey: systemQueryKeys.featureFlags(),
-        });
         void queryClient.invalidateQueries({ queryKey: systemQueryKeys.all });
       }
     };

@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Plus, Settings } from "lucide-react";
+import { Eye, EyeOff, Lock, Plus, Settings } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
+import { isSensitiveSystemConfig } from "@/lib/system-config";
 import { useLocale } from "@/providers/locale-provider";
 import type { CreateSystemConfigPayload, SystemConfigCategory } from "@/types";
 
@@ -29,7 +30,12 @@ export function CreateConfigModal({
   const [valueStr, setValueStr] = useState("");
   const [description, setDescription] = useState("");
   const [isPublic, setIsPublic] = useState(false);
+  const [showSecret, setShowSecret] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const isSecurityLocked =
+    category === "SECURITY" || isSensitiveSystemConfig(key);
+  const isSensitiveConfig = isSecurityLocked;
 
   useEffect(() => {
     if (!open) {
@@ -39,6 +45,7 @@ export function CreateConfigModal({
       setValueStr("");
       setDescription("");
       setIsPublic(false);
+      setShowSecret(false);
       setError(null);
     }
   }, [open]);
@@ -58,13 +65,13 @@ export function CreateConfigModal({
 
     const trimmedKey = key.trim();
     if (!trimmedKey) {
-      setError(isVietnamese ? "Vui lòng nhập khóa cấu hình (Key)." : "Please enter config key.");
+      setError(isVietnamese ? "Vui lòng nhập khóa cấu hình." : "Please enter config key.");
       return;
     }
     if (trimmedKey.length < 2 || trimmedKey.length > 100) {
       setError(
         isVietnamese
-          ? "Khóa cấu hình (Key) phải có độ dài từ 2 đến 100 ký tự."
+          ? "Khóa cấu hình phải có độ dài từ 2 đến 100 ký tự."
           : "Config key must be between 2 and 100 characters.",
       );
       return;
@@ -116,7 +123,7 @@ export function CreateConfigModal({
         category,
         value: parsedValue,
         description: description.trim() || undefined,
-        isPublic,
+        isPublic: isSecurityLocked ? false : isPublic,
       });
       onOpenChange(false);
       setKey("");
@@ -180,7 +187,13 @@ export function CreateConfigModal({
             minLength={2}
             maxLength={100}
             value={key}
-            onChange={(e) => setKey(e.target.value)}
+            onChange={(e) => {
+              const nextKey = e.target.value;
+              setKey(nextKey);
+              if (isSensitiveSystemConfig(nextKey)) {
+                setIsPublic(false);
+              }
+            }}
             placeholder={isVietnamese ? "ví dụ: app.maintenance_mode" : "e.g.: app.maintenance_mode"}
             className="w-full rounded-xl border border-border/40 bg-surface px-3 py-2 text-sm text-foreground shadow-[inset_2px_2px_4px_rgba(0,0,0,0.06)] focus:border-primary focus:outline-none dark:shadow-[inset_2px_2px_4px_rgba(0,0,0,0.3)]"
           />
@@ -193,7 +206,13 @@ export function CreateConfigModal({
             </label>
             <select
               value={category}
-              onChange={(e) => setCategory(e.target.value as SystemConfigCategory)}
+              onChange={(e) => {
+                const nextCategory = e.target.value as SystemConfigCategory;
+                setCategory(nextCategory);
+                if (nextCategory === "SECURITY") {
+                  setIsPublic(false);
+                }
+              }}
               className="w-full rounded-xl border border-border/40 bg-surface px-3 py-2 text-sm text-foreground shadow-[inset_2px_2px_4px_rgba(0,0,0,0.06)] focus:border-primary focus:outline-none dark:shadow-[inset_2px_2px_4px_rgba(0,0,0,0.3)]"
             >
               <option value="GENERAL">GENERAL</option>
@@ -205,7 +224,7 @@ export function CreateConfigModal({
 
           <div>
             <label className="block text-xs font-semibold text-foreground mb-1.5">
-              {isVietnamese ? "Kiểu dữ liệu (Type)" : "Data Type"}
+              {isVietnamese ? "Kiểu dữ liệu" : "Data Type"}
             </label>
             <select
               value={valueType}
@@ -237,6 +256,26 @@ export function CreateConfigModal({
               <option value="true">true</option>
               <option value="false">false</option>
             </select>
+          ) : isSensitiveConfig && valueType === "string" ? (
+            <div className="relative">
+              <input
+                type={showSecret ? "text" : "password"}
+                required
+                autoComplete="new-password"
+                value={valueStr}
+                onChange={(e) => setValueStr(e.target.value)}
+                placeholder={isVietnamese ? "Nhập giá trị bảo mật..." : "Enter secret value..."}
+                className="w-full font-mono rounded-xl border border-border/40 bg-surface pl-3 pr-10 py-2 text-sm text-foreground shadow-[inset_2px_2px_4px_rgba(0,0,0,0.06)] focus:border-primary focus:outline-none dark:shadow-[inset_2px_2px_4px_rgba(0,0,0,0.3)]"
+              />
+              <button
+                type="button"
+                onClick={() => setShowSecret((prev) => !prev)}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground transition"
+                aria-label={showSecret ? t("system.configs.hideSecret") : t("system.configs.revealSecret")}
+              >
+                {showSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
           ) : (
             <textarea
               required
@@ -263,17 +302,31 @@ export function CreateConfigModal({
           />
         </div>
 
-        <div className="flex items-center gap-2 pt-1">
-          <input
-            type="checkbox"
-            id="create-isPublic"
-            checked={isPublic}
-            onChange={(e) => setIsPublic(e.target.checked)}
-            className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
-          />
-          <label htmlFor="create-isPublic" className="text-xs text-foreground cursor-pointer">
-            {t("system.modals.publicLabel")}
-          </label>
+        <div className="space-y-1 pt-1">
+          <div className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              id="create-isPublic"
+              checked={isSecurityLocked ? false : isPublic}
+              disabled={isSecurityLocked}
+              onChange={(e) => setIsPublic(e.target.checked)}
+              className="h-4 w-4 rounded border-border text-primary focus:ring-primary disabled:opacity-50"
+            />
+            <label
+              htmlFor="create-isPublic"
+              className={`inline-flex items-center gap-1.5 text-xs ${
+                isSecurityLocked ? "text-muted-foreground cursor-not-allowed" : "text-foreground cursor-pointer"
+              }`}
+            >
+              {isSecurityLocked && <Lock className="h-3 w-3 shrink-0" />}
+              <span>{t("system.modals.publicLabel")}</span>
+            </label>
+          </div>
+          {isSecurityLocked && (
+            <p className="pl-6 text-[11px] text-muted-foreground">
+              {t("system.configs.securityPrivateLocked")}
+            </p>
+          )}
         </div>
       </form>
     </Modal>

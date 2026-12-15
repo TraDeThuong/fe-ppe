@@ -210,7 +210,11 @@ export { isAdminRole };
 
 export function isMaintenanceBypassed(
   user?: { role?: string | null; permissions?: readonly string[] } | null,
+  maintenanceStatus?: { canBypass?: boolean } | null,
 ): boolean {
+  if (typeof maintenanceStatus?.canBypass === "boolean") {
+    return maintenanceStatus.canBypass;
+  }
   if (!user) return false;
   return Boolean(
     isAdminRole(user.role) ||

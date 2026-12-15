@@ -53,7 +53,7 @@ export function CronToggleConfirmDialog({
     >
       <div className="space-y-3 text-xs sm:text-sm">
         {isDisabling && job.name.startsWith("cleanup-") && (
-          <div className="flex items-start gap-2.5 rounded-xl border border-warning/30 bg-warning/10 p-3 text-warning-foreground dark:text-warning">
+          <div className="flex items-start gap-2.5 rounded-xl border border-warning/30 bg-warning/10 p-3 text-warning">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" />
             <p className="min-w-0 flex-1 text-xs leading-relaxed break-words">
               {t("cron.cleanupImpact")}

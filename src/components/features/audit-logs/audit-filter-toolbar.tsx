@@ -77,8 +77,8 @@ export function AuditFilterToolbar({
 
   const statuses = [
     { value: "", label: t("audit.toolbar.statusAll") },
-    { value: "SUCCESS", label: isVietnamese ? "Thành công (SUCCESS)" : "SUCCESS" },
-    { value: "FAILED", label: isVietnamese ? "Thất bại (FAILED)" : "FAILED" },
+    { value: "SUCCESS", label: isVietnamese ? "Thành công" : "Success" },
+    { value: "FAILED", label: isVietnamese ? "Thất bại" : "Failed" },
   ];
 
   const actionEntries = actionDistribution ? Object.entries(actionDistribution) : [];
@@ -94,6 +94,8 @@ export function AuditFilterToolbar({
         <div className="relative flex-1 sm:max-w-sm">
           <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input
+            id="audit-filter-search"
+            name="search"
             type="text"
             value={search}
             maxLength={AUDIT_SEARCH_MAX_LENGTH}
@@ -147,6 +149,8 @@ export function AuditFilterToolbar({
         <div className="relative flex w-full sm:w-auto items-center">
           <Filter className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-muted-foreground" />
           <select
+            id="audit-filter-action"
+            name="action"
             value={action}
             onChange={(e) => onActionChange(e.target.value)}
             aria-label={t("audit.table.action")}
@@ -182,6 +186,8 @@ export function AuditFilterToolbar({
 
         {/* Status Select */}
         <select
+          id="audit-filter-status"
+          name="status"
           value={status}
           onChange={(e) => onStatusChange(e.target.value as AuditLogStatus | "")}
           aria-label={t("audit.table.status")}
@@ -199,6 +205,8 @@ export function AuditFilterToolbar({
           <div className="flex h-9 w-full sm:w-auto items-center gap-1.5 rounded-xl border border-border/40 bg-surface px-2.5 shadow-[inset_2px_2px_4px_rgba(0,0,0,0.06)] dark:shadow-[inset_2px_2px_4px_rgba(0,0,0,0.3)]">
             <Calendar className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
             <input
+              id="audit-filter-start-date"
+              name="startDate"
               type="date"
               value={startDate}
               max={endDate || undefined}
@@ -210,6 +218,8 @@ export function AuditFilterToolbar({
             />
             <span className="text-xs text-muted-foreground">–</span>
             <input
+              id="audit-filter-end-date"
+              name="endDate"
               type="date"
               value={endDate}
               min={startDate || undefined}

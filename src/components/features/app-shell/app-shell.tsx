@@ -23,13 +23,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
-  const { data: maintenanceStatus } = useMaintenanceStatus();
+  const { data: maintenanceStatus } = useMaintenanceStatus({
+    disableEventListener: true,
+    refetchInterval: false,
+  });
 
-  const isBypassed = isMaintenanceBypassed(user);
+  const isBypassed = isMaintenanceBypassed(user, maintenanceStatus);
   const isMaintenanceActive = Boolean(maintenanceStatus?.enabled);
   const isFullMaintenance = isFullMaintenanceMode(maintenanceStatus);
   const canManageMaintenance = Boolean(
     isAdminRole(user?.role) || user?.permissions?.includes("MAINTENANCE_MANAGE"),
+  );
+  const canAccessMaintenance = hasRouteAccess(
+    "/maintenance",
+    user?.permissions ?? [],
+    user?.role,
   );
   const maintenanceLocked = isFullMaintenance && canManageMaintenance;
   const isReadOnlyMode = isMaintenanceActive && maintenanceStatus?.status === "READ_ONLY";
@@ -79,7 +87,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* Main content */}
         <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
           {((isMaintenanceActive && isBypassed) || isReadOnlyMode) && (
-            <MaintenanceAdminBanner />
+            <MaintenanceAdminBanner
+              mode={maintenanceStatus?.status}
+              canAccessMaintenance={canAccessMaintenance}
+            />
           )}
           <AppHeader maintenanceLocked={maintenanceLocked} />
 

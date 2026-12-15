@@ -7,10 +7,12 @@
  * - Ngăn kéo chẩn đoán (playbook) khi bấm vào một dịch vụ.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, Copy, Search, X } from "lucide-react";
 import { NM } from "@/components/features/ai-test/nm-styles";
+import { hasRouteAccess } from "@/config/navigation";
+import { AuthContext } from "@/contexts/AuthContext";
 import {
   buildSystemHealthSupportReport,
   formatServiceLatencyLabel,
@@ -18,6 +20,69 @@ import {
 } from "@/lib/system-health-guidance";
 import { useLocale } from "@/providers/locale-provider";
 import type { ServiceHealthItem, SystemHealthReport } from "@/types";
+
+const LOCALIZED_SERVICE_NAMES: Record<
+  string,
+  { vi: string; en: string }
+> = {
+  "identity-service": {
+    vi: "Dịch vụ Định danh & Xác thực",
+    en: "Identity & Core Auth",
+  },
+  "camera-service": {
+    vi: "Dịch vụ Camera & Luồng RTSP",
+    en: "Camera & RTSP Streams",
+  },
+  "site-service": {
+    vi: "Dịch vụ Công trường & Khu vực",
+    en: "Sites & Spatial Layout",
+  },
+  "incident-service": {
+    vi: "Dịch vụ Sự cố & Minh chứng",
+    en: "Incidents & Evidence Hub",
+  },
+  "media-service": {
+    vi: "Dịch vụ Lưu trữ & Ảnh chụp",
+    en: "Media & Snapshot Storage",
+  },
+  "reporting-service": {
+    vi: "Dịch vụ Báo cáo & Thống kê",
+    en: "Reporting & Safety Analytics",
+  },
+  "notification-service": {
+    vi: "Dịch vụ Thông báo & Thời gian thực",
+    en: "Notification & Realtime Hub",
+  },
+  "ai-service": {
+    vi: "Bộ máy Suy luận AI YOLO",
+    en: "AI YOLO Inference Engine",
+  },
+  "postgres-db": {
+    vi: "Cơ sở dữ liệu PostgreSQL",
+    en: "PostgreSQL Database",
+  },
+  "redis-cache": {
+    vi: "Bộ nhớ đệm & Pub/Sub Redis",
+    en: "Redis Cache & Pub/Sub",
+  },
+  "minio-storage": {
+    vi: "Lưu trữ đối tượng MinIO S3",
+    en: "MinIO S3 Object Storage",
+  },
+  "traefik-gateway": {
+    vi: "Cổng định tuyến Traefik",
+    en: "Traefik Reverse Proxy",
+  },
+};
+
+export function getLocalizedServiceName(
+  svc: Pick<ServiceHealthItem, "serviceCode" | "name">,
+  locale: string,
+): string {
+  const mapped = LOCALIZED_SERVICE_NAMES[svc.serviceCode];
+  if (!mapped) return svc.name;
+  return locale === "vi-VN" ? mapped.vi : mapped.en;
+}
 
 // ── Bộ lọc ────────────────────────────────────────────────────────────
 
@@ -173,21 +238,32 @@ export function ServiceDiagnosticDrawer({
   onClose,
   className = "",
 }: ServiceDiagnosticDrawerProps) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const authCtx = useContext(AuthContext);
+  const localizedName = getLocalizedServiceName(selectedService, locale);
+  const canOpenActionHref =
+    Boolean(selectedGuidance.actionHref) &&
+    (authCtx
+      ? hasRouteAccess(
+          selectedGuidance.actionHref!,
+          authCtx.user?.permissions,
+          authCtx.user?.role,
+        )
+      : isAdmin);
 
   return (
     <div
       role="region"
-      aria-label={selectedService.name}
+      aria-label={localizedName}
       className={`space-y-3 rounded-[20px] bg-background p-4 text-xs ${NM.recessed} ${className}`}
     >
       {/* Header ngăn kéo */}
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
-            <span className="size-2 rounded-full bg-primary shadow-[0_0_8px_hsl(var(--primary))]" />
+            <span className="size-2 rounded-full bg-primary shadow-[0_0_8px_var(--primary)]" />
             <p className="truncate text-sm font-black text-foreground">
-              {selectedService.name}
+              {localizedName}
             </p>
           </div>
           {isAdmin && (
@@ -300,7 +376,7 @@ export function ServiceDiagnosticDrawer({
             </button>
           )}
 
-          {isAdmin && selectedGuidance.actionHref && (
+          {isAdmin && selectedGuidance.actionHref && canOpenActionHref && (
             <Link
               href={selectedGuidance.actionHref}
               className={`inline-flex items-center gap-1.5 rounded-full bg-background px-3 py-1.5 text-[11px] font-bold text-primary transition-all ${NM.tactileBtn}`}

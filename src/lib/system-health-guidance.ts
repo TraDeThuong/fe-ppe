@@ -127,6 +127,38 @@ const SERVICE_PLAYBOOKS: Record<string, ServicePlaybook> = {
     actionHref: "/incidents",
     actionLabel: { vi: "Kiểm tra Sự cố", en: "Check Incidents" },
   },
+  "redis-cache": {
+    impact: {
+      vi: "Bộ nhớ đệm, giới hạn tốc độ API, khóa tác vụ định kỳ và đồng bộ trạng thái bảo trì Pub/Sub bị suy giảm.",
+      en: "Cache lookups, API rate limiting, cron distributed locks, and Pub/Sub maintenance sync are degraded.",
+    },
+    stillWorks: {
+      vi: "Các API đọc/ghi chính qua PostgreSQL vẫn hoạt động ở chế độ dự phòng không qua cache.",
+      en: "Core PostgreSQL read/write flows remain available in no-cache fallback mode.",
+    },
+    userActions: {
+      vi: [
+        "Thử bấm Kiểm tra lại sau 30 giây nếu hệ thống đang khởi động lại Redis.",
+        "Sao chép báo cáo gửi IT nếu cảnh báo bảo trì hoặc trạng thái đồng bộ không cập nhật.",
+      ],
+      en: [
+        "Click Recheck after 30 seconds if Redis is restarting.",
+        "Copy and send the IT report if maintenance status or live sync stops updating.",
+      ],
+    },
+    adminChecks: {
+      vi: [
+        "Kiểm tra container `app_redis` (`:6379`) và kết nối từ các microservice (`REDIS_URL`).",
+        "Xác nhận bộ nhớ Redis (`maxmemory`) và cấu hình kênh Pub/Sub bảo trì.",
+      ],
+      en: [
+        "Inspect the `app_redis` (`:6379`) container and microservice `REDIS_URL` connectivity.",
+        "Check Redis memory usage (`maxmemory`) and maintenance Pub/Sub channels.",
+      ],
+    },
+    actionHref: "/maintenance",
+    actionLabel: { vi: "Kiểm tra Bảo trì", en: "Open Maintenance" },
+  },
   "postgres-db": {
     impact: {
       vi: "Cơ sở dữ liệu chính gián đoạn — hệ thống không thể đọc hoặc lưu thông tin tài khoản, camera và sự cố.",
@@ -309,7 +341,7 @@ const DEFAULT_PLAYBOOK: ServicePlaybook = {
 export function formatServiceLatencyLabel(svc: ServiceHealthItem): string {
   if (svc.status === "DOWN") {
     const kind = svc.details?.failureKind as ServiceProbeFailureKind | undefined;
-    if (kind === "TIMEOUT" || svc.latencyMs >= 2000) return "Timeout";
+    if (kind === "TIMEOUT" || svc.latencyMs >= 3000) return "Timeout";
     return "--";
   }
   return `${svc.latencyMs}ms`;
@@ -329,8 +361,8 @@ export function explainProbeFailure(
   }
   if (svc.status === "DEGRADED") {
     return isVi
-      ? `Phản hồi chậm (${svc.latencyMs}ms ≥ ${String(svc.details?.thresholdMs ?? 250)}ms). Hệ thống vẫn dùng được nhưng có thể tải chậm.`
-      : `High latency (${svc.latencyMs}ms >= ${String(svc.details?.thresholdMs ?? 250)}ms). Usable, though responses may feel slow.`;
+      ? `Phản hồi chậm (${svc.latencyMs}ms ≥ ${String(svc.details?.thresholdMs ?? 800)}ms). Hệ thống vẫn dùng được nhưng có thể tải chậm.`
+      : `High latency (${svc.latencyMs}ms >= ${String(svc.details?.thresholdMs ?? 800)}ms). Usable, though responses may feel slow.`;
   }
 
   const kind = svc.details?.failureKind as ServiceProbeFailureKind | undefined;
@@ -344,8 +376,8 @@ export function explainProbeFailure(
         : `Cannot reach port :${svc.port} (service process is stopped or not listening).`;
     case "TIMEOUT":
       return isVi
-        ? `Quá thời gian chờ phản hồi (> 2 giây) tại cổng :${svc.port} — dịch vụ có thể đang quá tải hoặc treo.`
-        : `Health probe timed out (> 2s) on port :${svc.port} — service may be overloaded or stalled.`;
+        ? `Quá thời gian chờ phản hồi (> 3 giây) tại cổng :${svc.port} — dịch vụ có thể đang quá tải hoặc treo.`
+        : `Health probe timed out (> 3s) on port :${svc.port} — service may be overloaded or stalled.`;
     case "HTTP_ERROR":
       return isVi
         ? `Dịch vụ có phản hồi nhưng trả mã lỗi (${rawReason || "HTTP error"}).`

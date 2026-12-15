@@ -16,8 +16,9 @@ import { Button } from "@/components/ui/button";
 import { TableError } from "@/components/ui/table";
 import {
   calculateNextRun,
-  getCronScheduleLabel,
   detectCronConflicts,
+  getCronJobDescription,
+  getCronScheduleLabel,
 } from "@/lib/cron";
 import { useLocale } from "@/providers/locale-provider";
 import {
@@ -194,7 +195,7 @@ export function CronJobCardGrid({
 
                 {/* Description */}
                 <p className="text-xs leading-relaxed text-muted-foreground line-clamp-2 min-h-[2.25rem]">
-                  {job.description}
+                  {getCronJobDescription(job, t)}
                 </p>
 
                 {blocked && (
@@ -260,7 +261,7 @@ export function CronJobCardGrid({
                         {t("cron.table.lastRun")}
                       </span>
                       <div className="sm:flex sm:justify-end">
-                        <CronLastRunBadge execution={execution} t={t} />
+                        <CronLastRunBadge execution={execution} t={t} locale={locale} />
                       </div>
                     </div>
                   </div>

@@ -210,9 +210,17 @@ export function WebhooksTab({
                 size="sm"
                 variant="primary"
                 onClick={async () => {
-                  await navigator.clipboard.writeText(createdSecret.secret);
-                  setCopiedSecret(true);
-                  toast.success(isVi ? "Đã sao chép secret" : "Copied secret");
+                  try {
+                    await navigator.clipboard.writeText(createdSecret.secret);
+                    setCopiedSecret(true);
+                    toast.success(isVi ? "Đã sao chép secret" : "Copied secret");
+                  } catch {
+                    toast.error(
+                      isVi
+                        ? "Không thể sao chép tự động. Vui lòng bôi đen và sao chép thủ công."
+                        : "Unable to copy automatically. Please copy the secret manually.",
+                    );
+                  }
                 }}
               >
                 {copiedSecret ? (

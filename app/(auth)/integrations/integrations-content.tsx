@@ -2,15 +2,16 @@
 
 import { useEffect, useMemo } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { KeyRound, ShieldAlert, Terminal, Webhook } from "lucide-react";
+import { KeyRound, ShieldAlert, Webhook } from "lucide-react";
 import { PageHeader } from "@/components/features/app-shell/page-header";
+import { PageSkeleton } from "@/components/features/app-shell/page-skeleton";
 import {
   ApiKeysTab,
   IntegrationKpiSummary,
-  JobTriggerPlayground,
   WebhooksTab,
 } from "@/components/features/integrations";
 import { RefreshButton } from "@/components/ui/refresh-action";
+import { useAuth } from "@/contexts/AuthContext";
 import { usePublicConfig } from "@/hooks/auth";
 import { useApiKeys, useIntegrationMutations, useWebhooks } from "@/hooks/integration";
 import { useFeatureFlags } from "@/hooks/system/use-feature-flags";
@@ -22,7 +23,7 @@ import {
 } from "@/lib/system-config";
 import { useLocale } from "@/providers/locale-provider";
 
-export type IntegrationTab = "api-keys" | "webhooks" | "playground";
+export type IntegrationTab = "api-keys" | "webhooks";
 
 export default function IntegrationsContent() {
   const { t, locale } = useLocale();
@@ -30,6 +31,7 @@ export default function IntegrationsContent() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const { status: authStatus } = useAuth();
   const can = useCan();
 
   const canReadApiKeys = can("API_KEY_READ");
@@ -40,15 +42,13 @@ export default function IntegrationsContent() {
 
   const hasApiKeysTab = canReadApiKeys || canManageApiKeys;
   const hasWebhooksTab = canReadWebhooks || canManageWebhooks;
-  const canAccessPlayground = hasApiKeysTab || hasWebhooksTab;
 
   const allowedTabs = useMemo<IntegrationTab[]>(() => {
     const tabs: IntegrationTab[] = [];
     if (hasApiKeysTab) tabs.push("api-keys");
     if (hasWebhooksTab) tabs.push("webhooks");
-    if (canAccessPlayground) tabs.push("playground");
     return tabs;
-  }, [hasApiKeysTab, hasWebhooksTab, canAccessPlayground]);
+  }, [hasApiKeysTab, hasWebhooksTab]);
 
   const defaultTab: IntegrationTab = allowedTabs[0] ?? "api-keys";
   const tabParam = searchParams.get("tab") as IntegrationTab | null;
@@ -78,11 +78,11 @@ export default function IntegrationsContent() {
     });
   };
 
-  const apiKeysQuery = useApiKeys(canReadApiKeys);
-  const webhooksQuery = useWebhooks(canReadWebhooks);
+  const apiKeysQuery = useApiKeys(authStatus === "authenticated" && canReadApiKeys);
+  const webhooksQuery = useWebhooks(authStatus === "authenticated" && canReadWebhooks);
   const { data: publicConfig } = usePublicConfig();
   const { data: featureFlags = [] } = useFeatureFlags({
-    enabled: canReadSystemConfig,
+    enabled: authStatus === "authenticated" && canReadSystemConfig,
   });
   const mutations = useIntegrationMutations();
 
@@ -123,10 +123,13 @@ export default function IntegrationsContent() {
     mutations.updateWebhook.isPending ||
     mutations.deleteWebhook.isPending ||
     mutations.testPingWebhook.isPending ||
-    mutations.retryDelivery.isPending ||
-    mutations.triggerDemoJob.isPending;
+    mutations.retryDelivery.isPending;
 
   const isRefreshing = apiKeysQuery.isFetching || webhooksQuery.isFetching;
+
+  if (authStatus === "loading") {
+    return <PageSkeleton variant="table" />;
+  }
 
   return (
     <div className="space-y-6 pb-16">
@@ -136,7 +139,7 @@ export default function IntegrationsContent() {
         description={
           isVi
             ? "Cấp phát khóa API có phạm vi quyền hạn, đăng ký Webhook nhận sự kiện thời gian thực và theo dõi nhật ký gửi."
-            : "Issue scoped API keys, configure HMAC-signed webhooks, inspect delivery logs and test callback triggers."
+            : "Issue scoped API keys, configure HMAC-signed webhooks, and inspect delivery logs."
         }
         badge={isVi ? "Developer Gateway" : "Developer Gateway"}
         breadcrumbs={breadcrumbs}
@@ -220,23 +223,6 @@ export default function IntegrationsContent() {
                 <span>Webhooks ({webhooks.length})</span>
               </button>
             )}
-
-            {canAccessPlayground && (
-              <button
-                type="button"
-                onClick={() => handleTabChange("playground")}
-                className={`inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition ${
-                  activeTab === "playground"
-                    ? "bg-background text-primary shadow-nm-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <Terminal className="h-3.5 w-3.5" />
-                <span>
-                  {isVi ? "Kiểm thử Trigger Job" : "Job Trigger Playground"}
-                </span>
-              </button>
-            )}
           </div>
 
           {activeTab === "api-keys" && hasApiKeysTab && (
@@ -277,15 +263,6 @@ export default function IntegrationsContent() {
                   webhookId,
                 });
               }}
-            />
-          )}
-
-          {activeTab === "playground" && canAccessPlayground && (
-            <JobTriggerPlayground
-              loading={mutations.triggerDemoJob.isPending}
-              onTrigger={(apiKey, payload) =>
-                mutations.triggerDemoJob.mutateAsync({ apiKey, payload })
-              }
             />
           )}
         </>

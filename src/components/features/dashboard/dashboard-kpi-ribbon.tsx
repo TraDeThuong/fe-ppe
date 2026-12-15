@@ -578,7 +578,7 @@ export function DashboardKpiRibbon({
               >
                 <span className="relative flex size-1.5">
                   <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-40" />
-                  <span className="relative inline-flex size-1.5 rounded-full bg-primary shadow-[0_0_6px_hsl(var(--primary))]" />
+                  <span className="relative inline-flex size-1.5 rounded-full bg-primary shadow-[0_0_6px_var(--primary)]" />
                 </span>
                 <span className="text-[9px] font-extrabold uppercase tracking-wider text-primary">
                   {t("dashboard.kpi.operational")}

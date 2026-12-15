@@ -82,7 +82,7 @@ export function CronStatsDetailPanel({
       {/* Precision Corner Micro-Indicators */}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute top-3 left-3 h-1 w-1 rounded-full bg-primary/40 shadow-[0_0_6px_hsl(var(--primary))]"
+        className="pointer-events-none absolute top-3 left-3 h-1 w-1 rounded-full bg-primary/40 shadow-[0_0_6px_var(--primary)]"
       />
       <span
         aria-hidden="true"
@@ -101,7 +101,7 @@ export function CronStatsDetailPanel({
           {/* Extruded Neumorphic Medallion Icon */}
           <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/70 bg-gradient-to-br from-surface-elevated to-surface shadow-[5px_5px_12px_var(--shadow-dark),-5px_-5px_12px_var(--shadow-light)] dark:border-white/10 dark:from-card dark:to-background">
             <div className="absolute inset-1 rounded-xl bg-gradient-to-br from-primary/15 to-accent/10" />
-            <div className="relative text-primary drop-shadow-[0_2px_6px_hsl(var(--primary)/0.35)]">
+            <div className="relative text-primary drop-shadow-[0_2px_6px_rgba(var(--primary-rgb),0.35)]">
               {activeStat === "total" && <CalendarClock className="h-5 w-5" />}
               {activeStat === "enabled" && <CirclePlay className="h-5 w-5" />}
               {activeStat === "disabled" && <CirclePause className="h-5 w-5 text-accent-foreground" />}
@@ -228,7 +228,7 @@ export function CronStatsDetailPanel({
                   <span
                     className={`h-1.5 w-1.5 rounded-full ${
                       metric.accent
-                        ? "bg-primary shadow-[0_0_6px_hsl(var(--primary))]"
+                        ? "bg-primary shadow-[0_0_6px_var(--primary)]"
                         : "bg-accent"
                     }`}
                   />
@@ -251,7 +251,7 @@ export function CronStatsDetailPanel({
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-surface shadow-[inset_2px_2px_4px_var(--shadow-dark),inset_-2px_-2px_4px_var(--shadow-light)] p-[2px]">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-primary via-primary to-accent transition-all duration-700 shadow-[0_0_8px_hsl(var(--primary)/0.5)]"
+                className="h-full rounded-full bg-gradient-to-r from-primary via-primary to-accent transition-all duration-700 shadow-[0_0_8px_rgba(var(--primary-rgb),0.5)]"
                 style={{ width: `${enabledRatio}%` }}
               />
             </div>

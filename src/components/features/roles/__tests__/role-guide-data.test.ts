@@ -49,19 +49,14 @@ describe("role guide route capabilities", () => {
     assert.equal(allowed.get("/incidents"), "review");
   });
 
-  it("keeps system, scheduled tasks, and integration permissions independent", () => {
+  it("keeps system and scheduled tasks permissions independent", () => {
     const system = getCapabilities(["SYSTEM_CONFIG_READ", "CRON_JOB_MANAGE"]);
     assert.equal(system.get("/system"), "read");
     assert.equal(system.get("/scheduled-tasks"), "none");
-    assert.equal(system.get("/integrations"), "none");
 
-    const integrations = getCapabilities(["WEBHOOK_READ", "CRON_JOB_READ", "CRON_JOB_MANAGE"]);
-    assert.equal(integrations.get("/system"), "none");
-    assert.equal(integrations.get("/integrations"), "read");
-    assert.equal(integrations.get("/scheduled-tasks"), "manage");
-
-    assert.equal(getCapabilities(["API_KEY_READ", "API_KEY_MANAGE"]).get("/integrations"), "manage");
-    assert.equal(getCapabilities(["WEBHOOK_MANAGE"]).get("/integrations"), "none");
+    const scheduled = getCapabilities(["CRON_JOB_READ", "CRON_JOB_MANAGE"]);
+    assert.equal(scheduled.get("/system"), "none");
+    assert.equal(scheduled.get("/scheduled-tasks"), "manage");
   });
 
   it("uses the same normalized admin role as the navigation guard", () => {

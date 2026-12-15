@@ -12,7 +12,6 @@ import {
   type CreateWebhookPayload,
   type ListDeliveriesQuery,
   type ToggleApiKeyPayload,
-  type TriggerDemoJobPayload,
   type UpdateWebhookPayload,
 } from "@/types";
 import { integrationQueryKeys } from "./integration.query-keys";
@@ -149,20 +148,7 @@ export function useIntegrationMutations() {
     onError: syncWebhooksDisabledOnError,
   });
 
-  const triggerDemoJob = useMutation({
-    mutationFn: ({
-      apiKey,
-      payload,
-    }: {
-      apiKey: string;
-      payload: TriggerDemoJobPayload;
-    }) => integrationService.triggerDemoJob(apiKey, payload),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: integrationQueryKeys.all });
-    },
-  });
-
-  return {
+    return {
     createApiKey,
     toggleApiKey,
     deleteApiKey,
@@ -171,7 +157,6 @@ export function useIntegrationMutations() {
     deleteWebhook,
     testPingWebhook,
     retryDelivery,
-    triggerDemoJob,
   };
 }
 

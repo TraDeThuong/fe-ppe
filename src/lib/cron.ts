@@ -125,9 +125,17 @@ export function formatCronSchedule(schedule: CronJobScheduleDto, t: Translate): 
 }
 
 export function getCronScheduleLabel(job: CronJobItem, t: Translate): string {
-  if (job.scheduleLabel?.trim()) return job.scheduleLabel;
   const schedule = getCronJobSchedule(job);
   return schedule ? formatCronSchedule(schedule, t) : t("cron.schedule.custom");
+}
+
+export function getCronJobDescription(
+  job: Pick<CronJobItem, "name" | "description">,
+  t: Translate,
+): string {
+  const key = `cron.descriptions.${job.name}`;
+  const localized = t(key);
+  return localized && localized !== key ? localized : job.description;
 }
 
 export function getCronHourOptions(saved?: CronJobScheduleDto | null): number[] {
@@ -365,6 +373,8 @@ const KNOWN_CRON_JOBS = new Set<string>([
   "cleanup-expired-tokens",
   "daily-summary-digest",
   "weekly-summary-digest",
+  "aggregate-daily-statistics",
+  "cleanup-media-orphan-files",
 ]);
 
 export function isCronExecutionAudit(item: Pick<AuditLogItem, "action">): boolean {

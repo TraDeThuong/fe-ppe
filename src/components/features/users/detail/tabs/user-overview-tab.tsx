@@ -182,7 +182,7 @@ export function UserOverviewTab({
                   <span
                     className={`size-1.5 rounded-full ${
                       is2FA
-                        ? "bg-primary shadow-[0_0_6px_hsl(var(--primary))]"
+                        ? "bg-primary shadow-[0_0_6px_var(--primary)]"
                         : "bg-muted-foreground/50"
                     }`}
                   />

@@ -62,3 +62,30 @@ export function isFeatureFlagEnabled(value: unknown): boolean {
   }
   return Boolean(value);
 }
+
+export const REDACTED_CONFIG_PLACEHOLDER = "[REDACTED]";
+
+export const SENSITIVE_CONFIG_KEY_PATTERN =
+  /(secret|password|token|api[_-]?key|private[_-]?key|credential|webhook|signing|smtp|passphrase)/i;
+
+export function isRedactedConfigValue(value: unknown): boolean {
+  return typeof value === "string" && value.trim() === REDACTED_CONFIG_PLACEHOLDER;
+}
+
+export function isSensitiveSystemConfig(
+  configOrKey:
+    | { key?: string; category?: string; value?: unknown }
+    | string
+    | null
+    | undefined,
+): boolean {
+  if (!configOrKey) return false;
+  if (typeof configOrKey === "string") {
+    return SENSITIVE_CONFIG_KEY_PATTERN.test(configOrKey);
+  }
+  return (
+    configOrKey.category === "SECURITY" ||
+    SENSITIVE_CONFIG_KEY_PATTERN.test(String(configOrKey.key || "")) ||
+    isRedactedConfigValue(configOrKey.value)
+  );
+}

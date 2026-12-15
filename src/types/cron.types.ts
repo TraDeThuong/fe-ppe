@@ -3,7 +3,9 @@ export type CronJobName =
   | "cleanup-unconfirmed-uploads"
   | "cleanup-expired-tokens"
   | "daily-summary-digest"
-  | "weekly-summary-digest";
+  | "weekly-summary-digest"
+  | "aggregate-daily-statistics"
+  | "cleanup-media-orphan-files";
 
 export type CronJobScheduleDto =
   | { frequency: "HOURLY"; everyHours: number; minute: number }

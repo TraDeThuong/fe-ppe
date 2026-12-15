@@ -11,7 +11,6 @@ import {
   ShieldAlert,
   ShieldCheck,
   Users,
-  Webhook,
   Wrench,
 } from "lucide-react";
 import { hasRouteAccess, isAdminRole } from "@/config/navigation";
@@ -271,19 +270,6 @@ const SYSTEM_ROUTE_SPECS: readonly RouteCapabilitySpec[] = [
     readDescEn: "View scheduled tasks and their status.",
     noneDescVi: "Chưa được cấp quyền CRON_JOB_READ để xem tác vụ định kỳ.",
     noneDescEn: "Missing CRON_JOB_READ permission to view scheduled tasks.",
-  },
-  {
-    route: "/integrations",
-    icon: Webhook,
-    titleVi: "Tích hợp API Keys & Webhooks",
-    titleEn: "API Keys & Webhooks Integration",
-    managePerms: ["API_KEY_MANAGE", "WEBHOOK_MANAGE"],
-    fullDescVi: "Quản lý khóa API hoặc cấu hình webhook theo quyền được cấp.",
-    fullDescEn: "Manage API keys or configure webhooks according to granted permissions.",
-    readDescVi: "Xem khóa API hoặc webhook theo quyền được cấp.",
-    readDescEn: "View API keys or webhooks according to granted permissions.",
-    noneDescVi: "Cần quyền API_KEY_READ hoặc WEBHOOK_READ để truy cập trang tích hợp.",
-    noneDescEn: "Missing API_KEY_READ or WEBHOOK_READ permission to access integrations.",
   },
   {
     route: "/maintenance",

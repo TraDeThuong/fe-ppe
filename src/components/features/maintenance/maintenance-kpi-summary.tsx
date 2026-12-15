@@ -401,7 +401,7 @@ export function MaintenanceKpiSummary({
               <div className="flex flex-col justify-center gap-1.5 rounded-2xl border border-white/70 bg-background px-3.5 py-2.5 shadow-[3px_3px_7px_var(--shadow-dark),-3px_-3px_7px_var(--shadow-light)] dark:border-white/10">
                 <div className="flex items-center justify-between gap-1.5 text-[10px] font-black uppercase tracking-wider text-muted-foreground">
                   <span className="flex items-center gap-1.5 truncate">
-                    <span className="flex h-5 w-5 items-center justify-center rounded-md bg-background text-accent shadow-[inset_1.5px_1.5px_3px_var(--shadow-dark),inset_-1.5px_-1.5px_3px_var(--shadow-light)]">
+                    <span className="flex h-5 w-5 items-center justify-center rounded-md bg-background text-warning shadow-[inset_1.5px_1.5px_3px_var(--shadow-dark),inset_-1.5px_-1.5px_3px_var(--shadow-light)]">
                       <Globe2 className="h-3 w-3 shrink-0" />
                     </span>
                     <span className="truncate">
@@ -409,7 +409,7 @@ export function MaintenanceKpiSummary({
                     </span>
                   </span>
                   {bypassIps.length > 0 && (
-                    <span className="rounded-full bg-background px-2 py-0.5 font-mono text-[10px] font-black text-accent shadow-[inset_1.5px_1.5px_3px_var(--shadow-dark),inset_-1.5px_-1.5px_3px_var(--shadow-light)]">
+                    <span className="rounded-full bg-background px-2 py-0.5 font-mono text-[10px] font-black text-warning shadow-[inset_1.5px_1.5px_3px_var(--shadow-dark),inset_-1.5px_-1.5px_3px_var(--shadow-light)]">
                       {bypassIps.length}
                     </span>
                   )}

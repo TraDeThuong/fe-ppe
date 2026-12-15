@@ -120,6 +120,8 @@ function useComputeSidebarBadges(): SidebarBadgesMap {
 
   const maintenanceQuery = useMaintenanceStatus({
     enabled: canMaintenance && isDesktopSidebar,
+    disableEventListener: true,
+    refetchInterval: false,
   });
 
   const cronJobsQuery = useCronJobs(canCron && isDesktopSidebar);

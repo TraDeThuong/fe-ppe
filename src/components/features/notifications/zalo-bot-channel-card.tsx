@@ -474,7 +474,7 @@ export function ZaloBotChannelCard({ className = "" }: { className?: string }) {
           >
             <span
               className={`size-1.5 rounded-full ${
-                linked && zaloPref.enabled ? "bg-primary shadow-[0_0_5px_hsl(var(--primary))]" : "bg-muted-foreground/40"
+                linked && zaloPref.enabled ? "bg-primary shadow-[0_0_5px_var(--primary)]" : "bg-muted-foreground/40"
               }`}
             />
           </span>

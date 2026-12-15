@@ -149,7 +149,7 @@ export function NotificationPreferencesCard({
       {/* Precision Corner Micro-Indicators */}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute top-3.5 left-3.5 h-1 w-1 rounded-full bg-primary/40 shadow-[0_0_6px_hsl(var(--primary))]"
+        className="pointer-events-none absolute top-3.5 left-3.5 h-1 w-1 rounded-full bg-primary/40 shadow-[0_0_6px_var(--primary)]"
       />
       <span
         aria-hidden="true"
@@ -169,7 +169,7 @@ export function NotificationPreferencesCard({
         {/* Extruded Neumorphic Medallion */}
         <div className="relative flex size-11 sm:size-12 shrink-0 items-center justify-center rounded-2xl border border-white/70 bg-gradient-to-br from-surface-elevated to-surface shadow-[5px_5px_12px_var(--shadow-dark),-5px_-5px_12px_var(--shadow-light)] dark:border-white/10 dark:from-card dark:to-background">
           <div className="absolute inset-1 rounded-xl bg-gradient-to-br from-primary/15 to-accent/10" />
-          <SlidersHorizontal className="relative size-5 text-primary drop-shadow-[0_2px_6px_hsl(var(--primary)/0.35)]" />
+          <SlidersHorizontal className="relative size-5 text-primary drop-shadow-[0_2px_6px_rgba(var(--primary-rgb),0.35)]" />
         </div>
 
         <div className="min-w-0 flex-1">
@@ -235,7 +235,7 @@ export function NotificationPreferencesCard({
           <div className="flex items-center gap-3">
             <div className="flex size-10 shrink-0 items-center justify-center rounded-2xl border border-white/70 bg-surface text-primary shadow-[4px_4px_10px_var(--shadow-dark),-4px_-4px_10px_var(--shadow-light)] dark:border-white/10 dark:bg-card">
               {soundEnabled ? (
-                <Volume2 className="size-5 drop-shadow-[0_0_6px_hsl(var(--primary)/0.4)]" />
+                <Volume2 className="size-5 drop-shadow-[0_0_6px_rgba(var(--primary-rgb),0.4)]" />
               ) : (
                 <VolumeX className="size-5 text-muted-foreground" />
               )}
@@ -252,7 +252,7 @@ export function NotificationPreferencesCard({
                   <span
                     className={`relative inline-flex h-2 w-2 rounded-full ${
                       soundEnabled
-                        ? "bg-primary shadow-[0_0_8px_hsl(var(--primary))]"
+                        ? "bg-primary shadow-[0_0_8px_var(--primary)]"
                         : "bg-accent border border-primary/20"
                     }`}
                   />
@@ -293,7 +293,7 @@ export function NotificationPreferencesCard({
               >
                 <span
                   className={`size-1.5 rounded-full transition-colors ${
-                    soundEnabled ? "bg-primary shadow-[0_0_5px_hsl(var(--primary))]" : "bg-muted-foreground/40"
+                    soundEnabled ? "bg-primary shadow-[0_0_5px_var(--primary)]" : "bg-muted-foreground/40"
                   }`}
                 />
               </span>
@@ -329,7 +329,7 @@ export function NotificationPreferencesCard({
               type="button"
               disabled={!soundEnabled}
               onClick={() => playPreset("critical", soundVolume)}
-              className="flex-1 rounded-2xl border border-primary/30 bg-surface py-2.5 px-3 text-xs font-bold text-primary shadow-[4px_4px_10px_var(--shadow-dark),-4px_-4px_10px_var(--shadow-light)] hover:bg-primary hover:text-primary-foreground hover:shadow-[0_4px_14px_hsl(var(--primary)/0.35)] transition-all flex items-center justify-center gap-1.5 disabled:opacity-40 active:shadow-[inset_3px_3px_6px_var(--shadow-dark)]"
+              className="flex-1 rounded-2xl border border-primary/30 bg-surface py-2.5 px-3 text-xs font-bold text-primary shadow-[4px_4px_10px_var(--shadow-dark),-4px_-4px_10px_var(--shadow-light)] hover:bg-primary hover:text-primary-foreground hover:shadow-[0_4px_14px_rgba(var(--primary-rgb),0.35)] transition-all flex items-center justify-center gap-1.5 disabled:opacity-40 active:shadow-[inset_3px_3px_6px_var(--shadow-dark)]"
             >
               <Volume2 className="size-3.5" />
               <span>{isVietnamese ? "Thử Còi Khẩn cấp" : "Test Siren"}</span>
@@ -362,7 +362,7 @@ export function NotificationPreferencesCard({
             <div className="rounded-2xl border border-primary/30 bg-surface/95 p-3 shadow-[4px_4px_10px_var(--shadow-dark),-4px_-4px_10px_var(--shadow-light)] dark:bg-card/90 space-y-2">
               <div className="flex items-center justify-between gap-1">
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <span className="size-2 shrink-0 rounded-full bg-primary shadow-[0_0_6px_hsl(var(--primary))]" />
+                  <span className="size-2 shrink-0 rounded-full bg-primary shadow-[0_0_6px_var(--primary)]" />
                   <span className="text-xs font-bold text-primary truncate">
                     {isVietnamese ? "Khẩn cấp (CRITICAL)" : "CRITICAL"}
                   </span>
@@ -598,7 +598,7 @@ export function NotificationPreferencesCard({
               >
                 <span
                   className={`size-1.5 rounded-full ${
-                    inAppPref.enabled ? "bg-primary shadow-[0_0_5px_hsl(var(--primary))]" : "bg-muted-foreground/40"
+                    inAppPref.enabled ? "bg-primary shadow-[0_0_5px_var(--primary)]" : "bg-muted-foreground/40"
                   }`}
                 />
               </span>
@@ -674,7 +674,7 @@ export function NotificationPreferencesCard({
               >
                 <span
                   className={`size-1.5 rounded-full ${
-                    emailPref.enabled ? "bg-primary shadow-[0_0_5px_hsl(var(--primary))]" : "bg-muted-foreground/40"
+                    emailPref.enabled ? "bg-primary shadow-[0_0_5px_var(--primary)]" : "bg-muted-foreground/40"
                   }`}
                 />
               </span>

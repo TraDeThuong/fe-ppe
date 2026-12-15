@@ -126,7 +126,7 @@ export function CameraLiveTelemetry({
             <span className="text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground">
               Display / AI FPS
             </span>
-            <span className="h-2 w-2 rounded-full bg-primary shadow-[0_0_8px_hsl(var(--primary))]" />
+            <span className="h-2 w-2 rounded-full bg-primary shadow-[0_0_8px_var(--primary)]" />
           </div>
 
           <div className="mt-2.5 flex items-baseline gap-1.5 font-mono">

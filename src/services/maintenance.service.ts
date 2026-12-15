@@ -31,6 +31,7 @@ export const maintenanceService = {
       message: "",
       startAt: null,
       estimatedEndAt: null,
+      canBypass: true,
     };
   },
 

@@ -148,7 +148,7 @@ export function CameraStudioHeader({
                     isLiveRunning
                       ? "animate-pulse bg-accent shadow-[0_0_8px_hsl(var(--accent))]"
                       : engineOnline
-                        ? "bg-primary shadow-[0_0_8px_hsl(var(--primary))]"
+                        ? "bg-primary shadow-[0_0_8px_var(--primary)]"
                         : "bg-muted-foreground/50"
                   }`}
                 />

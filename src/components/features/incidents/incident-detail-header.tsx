@@ -151,7 +151,7 @@ export function IncidentDetailHeader({
               <div
                 className={`relative flex h-full w-full items-center justify-center rounded-2xl ${NM.extruded}`}
               >
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-primary via-primary to-accent text-primary-foreground shadow-[inset_0_1px_1px_rgba(255,255,255,0.45),0_6px_14px_-2px_hsl(var(--primary)/0.45)]">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-primary via-primary to-accent text-primary-foreground shadow-[inset_0_1px_1px_rgba(255,255,255,0.45),0_6px_14px_-2px_rgba(var(--primary-rgb),0.45)]">
                   <ShieldAlert className="size-5 drop-shadow-sm" />
                 </div>
               </div>
@@ -165,7 +165,7 @@ export function IncidentDetailHeader({
                 )}
                 <span
                   className={`relative h-2 w-2 rounded-full ${isConnected
-                      ? "bg-primary shadow-[0_0_8px_hsl(var(--primary))]"
+                      ? "bg-primary shadow-[0_0_8px_var(--primary)]"
                       : "bg-amber-500"
                     }`}
                 />
@@ -274,7 +274,7 @@ export function IncidentDetailHeader({
                 <button
                   type="button"
                   onClick={onReview}
-                  className="group/cta relative inline-flex h-11 sm:h-12 shrink-0 cursor-pointer items-center gap-3 overflow-hidden rounded-2xl bg-gradient-to-br from-primary via-primary to-primary/85 pl-2.5 pr-5 text-xs font-extrabold uppercase tracking-wider text-primary-foreground shadow-[0_8px_20px_-4px_hsl(var(--primary)/0.55),inset_0_1.5px_1px_rgba(255,255,255,0.45)] transition-all duration-300 hover:brightness-110 active:scale-[0.98]"
+                  className="group/cta relative inline-flex h-11 sm:h-12 shrink-0 cursor-pointer items-center gap-3 overflow-hidden rounded-2xl bg-gradient-to-br from-primary via-primary to-primary/85 pl-2.5 pr-5 text-xs font-extrabold uppercase tracking-wider text-primary-foreground shadow-[0_8px_20px_-4px_rgba(var(--primary-rgb),0.55),inset_0_1.5px_1px_rgba(255,255,255,0.45)] transition-all duration-300 hover:brightness-110 active:scale-[0.98]"
                 >
                   <span
                     aria-hidden="true"
@@ -294,7 +294,7 @@ export function IncidentDetailHeader({
                 <button
                   type="button"
                   onClick={onAssign}
-                  className="group/cta relative inline-flex h-11 sm:h-12 shrink-0 cursor-pointer items-center gap-3 overflow-hidden rounded-2xl bg-gradient-to-br from-primary via-primary to-primary/85 pl-2.5 pr-5 text-xs font-extrabold uppercase tracking-wider text-primary-foreground shadow-[0_8px_20px_-4px_hsl(var(--primary)/0.55),inset_0_1.5px_1px_rgba(255,255,255,0.45)] transition-all duration-300 hover:brightness-110 active:scale-[0.98]"
+                  className="group/cta relative inline-flex h-11 sm:h-12 shrink-0 cursor-pointer items-center gap-3 overflow-hidden rounded-2xl bg-gradient-to-br from-primary via-primary to-primary/85 pl-2.5 pr-5 text-xs font-extrabold uppercase tracking-wider text-primary-foreground shadow-[0_8px_20px_-4px_rgba(var(--primary-rgb),0.55),inset_0_1.5px_1px_rgba(255,255,255,0.45)] transition-all duration-300 hover:brightness-110 active:scale-[0.98]"
                 >
                   <span
                     aria-hidden="true"

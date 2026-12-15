@@ -136,7 +136,7 @@ export function AssignmentConsoleHeader({
                 <span
                   className={`h-2 w-2 rounded-full ${
                     isConnected
-                      ? "bg-primary shadow-[0_0_8px_hsl(var(--primary))]"
+                      ? "bg-primary shadow-[0_0_8px_var(--primary)]"
                       : "bg-amber-500"
                   }`}
                 />
