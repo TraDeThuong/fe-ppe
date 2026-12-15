@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronRight, LogOut, Moon, ShieldCheck, Sun, SunMoon } from "lucide-react";
@@ -11,6 +12,7 @@ import { useLocale } from "@/providers/locale-provider";
 import { useTheme, type Theme } from "@/providers/theme-provider";
 import { useSidebarBadges } from "@/hooks/app-shell";
 import { formatBadgeCount } from "@/lib/sidebar-badges";
+import { getUserInitials } from "@/lib/user-initials";
 import {
   NAV_GROUPS,
   NAV_ITEMS,
@@ -60,8 +62,14 @@ export function MobileMoreSheet({
     { value: "system", label: isVietnamese ? "Tự động" : "Auto", icon: SunMoon },
   ];
 
+  const [avatarFailed, setAvatarFailed] = useState(false);
+
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [user?.avatarUrl]);
+
   const displayName = user?.fullName || user?.email || "";
-  const initials = (user?.fullName || user?.email || "U").trim().slice(0, 2).toUpperCase();
+  const initials = getUserInitials(user?.fullName, user?.email);
   // Cùng quy tắc với UserMenu: vai trò tự tạo hiển thị đúng tên vai trò.
   const roleLabel = user
     ? ROLE_LABELS[user.role]
@@ -73,9 +81,14 @@ export function MobileMoreSheet({
   const accountContent = (
     <>
       <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary text-sm font-bold text-primary-foreground">
-        {user?.avatarUrl ? (
+        {user?.avatarUrl && !avatarFailed ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={user.avatarUrl} alt="" className="size-full object-cover" />
+          <img
+            src={user.avatarUrl}
+            alt=""
+            onError={() => setAvatarFailed(true)}
+            className="size-full object-cover"
+          />
         ) : (
           initials
         )}

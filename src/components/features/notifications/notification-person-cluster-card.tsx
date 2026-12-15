@@ -75,7 +75,7 @@ export function NotificationPersonClusterCard({
   const { t, locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
   const can = useCan();
-  const canArchive = Boolean(onArchive) && can("NOTIFICATION_UPDATE");
+  const canArchive = Boolean(onArchive) && can("NOTIFICATION_READ");
   const [expanded, setExpanded] = useState(false);
 
   const primary = cluster.primary;
@@ -301,20 +301,18 @@ export function NotificationPersonClusterCard({
             return (
               <div
                 key={member.id}
-                role="button"
-                tabIndex={0}
-                onClick={() => onSelect?.(member, cluster)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    onSelect?.(member, cluster);
-                  }
-                }}
-                className={`flex cursor-pointer items-center justify-between gap-2 px-3.5 py-2 text-xs transition-colors ${
+                className={`relative flex items-center justify-between gap-2 px-3.5 py-2 text-xs transition-colors ${
                   memberSelected ? "bg-primary/10 text-foreground" : "hover:bg-muted/20"
                 }`}
               >
-                <div className="flex min-w-0 items-center gap-2">
+                <button
+                  type="button"
+                  aria-label={parsed.violationLabel || parsed.cleanTitle}
+                  aria-pressed={memberSelected}
+                  onClick={() => onSelect?.(member, cluster)}
+                  className="absolute inset-0 z-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary/30"
+                />
+                <div className="relative z-10 pointer-events-none flex min-w-0 items-center gap-2">
                   <span
                     className={`size-1.5 shrink-0 rounded-full ${
                       memberUnread ? "bg-primary" : "bg-muted-foreground/35"
@@ -332,8 +330,7 @@ export function NotificationPersonClusterCard({
                 </div>
 
                 <div
-                  className="flex shrink-0 items-center gap-1.5"
-                  onClick={(e) => e.stopPropagation()}
+                  className="relative z-10 flex shrink-0 items-center gap-1.5"
                 >
                   {isMemberDeleted ? (
                     <span className="inline-flex items-center gap-1 rounded-md border border-warning/35 bg-warning/10 px-2 py-0.5 text-[10px] font-semibold text-warning">

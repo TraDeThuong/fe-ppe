@@ -6,6 +6,9 @@ import {
   useQueryClient,
   type UseQueryOptions,
 } from "@tanstack/react-query";
+import { useContext } from "react";
+import { AuthContext } from "@/contexts/AuthContext";
+import { useCan } from "@/hooks/use-can";
 import {
   handleMutationError,
   type MutationHookOptions,
@@ -35,11 +38,20 @@ type ZaloStatusQueryOptions = Omit<
  * Được làm mới tự động qua SSE notification:zalo_linked / notification:zalo_unlinked (RealtimeProvider).
  */
 export function useZaloStatus(options?: ZaloStatusQueryOptions) {
+  const auth = useContext(AuthContext);
+  const can = useCan();
+  const isAuthenticated = auth?.status === "authenticated";
+  const canRead = can("NOTIFICATION_READ");
+
   return useQuery({
     queryKey: notificationKeys.zaloStatus(),
     queryFn: () => notificationService.getZaloStatus(),
     staleTime: 60 * 1000,
     ...options,
+    enabled:
+      isAuthenticated &&
+      canRead &&
+      (options?.enabled !== undefined ? options.enabled : true),
   });
 }
 
@@ -115,12 +127,21 @@ export function useSendZaloTest(
 // ----------------------------------------------------------------------------
 
 export function useZaloAdminInfo(options?: { enabled?: boolean }) {
+  const auth = useContext(AuthContext);
+  const can = useCan();
+  const isAuthenticated = auth?.status === "authenticated";
+  const canManage = can("NOTIFICATION_TEMPLATE_MANAGE");
+
   return useQuery<ZaloAdminBotInfoDto, ApiError>({
     queryKey: notificationKeys.zaloAdminInfo(),
     queryFn: () => notificationService.getZaloAdminInfo(),
     staleTime: 60 * 1000,
     retry: false,
     ...options,
+    enabled:
+      isAuthenticated &&
+      canManage &&
+      (options?.enabled !== undefined ? options.enabled : true),
   });
 }
 

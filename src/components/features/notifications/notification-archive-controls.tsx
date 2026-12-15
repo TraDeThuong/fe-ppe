@@ -18,7 +18,7 @@ import { NotificationSkeleton } from "./notification-skeleton";
 export function NotificationArchiveButton() {
   const { t, number } = useLocale();
   const can = useCan();
-  const canArchive = can("NOTIFICATION_UPDATE");
+  const canArchive = can("NOTIFICATION_READ");
   const { move } = useNotificationArchiveActions();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [hasError, setHasError] = useState(false);

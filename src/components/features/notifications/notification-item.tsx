@@ -64,7 +64,7 @@ export function NotificationItem({
 
   const isUnread = !isNotificationRead(notification);
   const isArchived = Boolean(notification.archivedAt);
-  const canArchive = !isArchived && Boolean(onArchive) && can("NOTIFICATION_UPDATE");
+  const canArchive = !isArchived && Boolean(onArchive) && can("NOTIFICATION_READ");
   const isIncidentDeleted =
     Boolean(notification.incidentId) && incidentStatus === "deleted";
   const suppressEvidencePreview =
@@ -93,24 +93,10 @@ export function NotificationItem({
 
   return (
     <article
-      role={isInteractive ? "button" : undefined}
-      tabIndex={isInteractive ? 0 : undefined}
-      aria-pressed={isInteractive ? selected : undefined}
-      onClick={isInteractive ? () => onSelect?.(notification) : undefined}
-      onKeyDown={
-        isInteractive
-          ? (e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                onSelect?.(notification);
-              }
-            }
-          : undefined
-      }
       className={[
         "group relative flex overflow-hidden rounded-2xl border transition-all duration-200",
         isInteractive
-          ? "cursor-pointer px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-primary/30 sm:px-3"
+          ? "cursor-pointer px-2.5 py-2 sm:px-3"
           : "px-3 py-2.5 sm:px-3.5",
         cardSurfaceClass,
         className,
@@ -118,17 +104,26 @@ export function NotificationItem({
         .filter(Boolean)
         .join(" ")}
     >
+      {isInteractive && (
+        <button
+          type="button"
+          aria-label={parsed.cleanTitle}
+          aria-pressed={selected}
+          onClick={() => onSelect?.(notification)}
+          className="absolute inset-0 z-0 cursor-pointer rounded-2xl focus:outline-none focus:ring-2 focus:ring-primary/30"
+        />
+      )}
       {/* Left Severity Accent Bar */}
       <span
         aria-hidden="true"
-        className={`mr-2.5 w-1 shrink-0 rounded-full transition-opacity ${sevConfig.accentBarClass} ${
+        className={`relative z-10 pointer-events-none mr-2.5 w-1 shrink-0 rounded-full transition-opacity ${sevConfig.accentBarClass} ${
           isUnread || selected ? "opacity-100" : "opacity-45 group-hover:opacity-80"
         }`}
       />
 
       {isInteractive ? (
         /* Compact Master-Detail Card (full details live in NotificationDetailPanel on the right) */
-        <div className="min-w-0 flex-1 space-y-1">
+        <div className="relative z-10 pointer-events-none min-w-0 flex-1 space-y-1">
           {/* Row 1: Unread dot + Severity + Relative time */}
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-1.5">
@@ -154,7 +149,7 @@ export function NotificationItem({
               )}
             </div>
 
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="pointer-events-auto flex shrink-0 items-center gap-1.5">
               {timeString && (
                 <time
                   dateTime={timestamp ? new Date(timestamp).toISOString() : undefined}

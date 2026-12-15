@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { useDebounce } from "@/hooks/use-debounce";
 import {
   AlertTriangle,
   Archive,
@@ -258,9 +259,30 @@ export function NotificationMobileInbox({
   const { t, locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
   const can = useCan();
-  const canArchive = can("NOTIFICATION_UPDATE");
+  const canArchive = can("NOTIFICATION_READ");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [searchDraft, setSearchDraft] = useState(filter.search || "");
+  const debouncedSearch = useDebounce(searchDraft, 300);
+  const latestFilterRef = useRef(filter);
+  const latestOnFilterChangeRef = useRef(onFilterChange);
+  const prevFilterSearchRef = useRef(filter.search);
+  latestFilterRef.current = filter;
+  latestOnFilterChangeRef.current = onFilterChange;
+
+  useEffect(() => {
+    if (prevFilterSearchRef.current !== filter.search && filter.search === "") {
+      setSearchDraft("");
+    }
+    prevFilterSearchRef.current = filter.search;
+  }, [filter.search]);
+
+  useEffect(() => {
+    const current = latestFilterRef.current;
+    if (debouncedSearch !== current.search) {
+      latestOnFilterChangeRef.current({ ...current, search: debouncedSearch });
+    }
+  }, [debouncedSearch]);
 
   const tabLabels: Record<NotificationTabKey, string> = {
     inbox: isVietnamese ? "Hộp thư" : "Inbox",
@@ -372,18 +394,23 @@ export function NotificationMobileInbox({
             aria-hidden="true"
           />
           <input
+            id="mobile-notifications-search"
+            name="search"
             type="search"
             enterKeyHint="search"
-            value={filter.search}
-            onChange={(event) => onFilterChange({ ...filter, search: event.target.value })}
+            value={searchDraft}
+            onChange={(event) => setSearchDraft(event.target.value)}
             placeholder={isVietnamese ? "Tìm thông báo…" : "Search notifications…"}
             aria-label={isVietnamese ? "Tìm thông báo" : "Search notifications"}
             className="h-11 w-full rounded-full border border-border/80 bg-background pl-10 pr-11 text-base text-foreground placeholder:text-muted-foreground/70 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 [&::-webkit-search-cancel-button]:hidden"
           />
-          {filter.search && (
+          {searchDraft && (
             <button
               type="button"
-              onClick={() => onFilterChange({ ...filter, search: "" })}
+              onClick={() => {
+                setSearchDraft("");
+                onFilterChange({ ...filter, search: "" });
+              }}
               aria-label={isVietnamese ? "Xóa tìm kiếm" : "Clear search"}
               className="absolute right-1 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground"
             >

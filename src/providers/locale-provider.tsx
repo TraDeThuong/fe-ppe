@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Suspense,
   createContext,
   useContext,
   useEffect,
@@ -8,6 +9,8 @@ import {
   useMemo,
   useState,
 } from "react";
+import { usePathname } from "next/navigation";
+import { getMobileRouteMeta } from "@/config/navigation";
 import { usePublicConfig } from "@/hooks/auth/use-public-config";
 import { setClientCookie } from "@/lib/cookie";
 import { getConfig, SYSTEM_CONFIG_KEYS } from "@/lib/system-config";
@@ -57,6 +60,26 @@ const defaultLocaleValue: LocaleContextValue = {
 };
 
 const LocaleContext = createContext<LocaleContextValue>(defaultLocaleValue);
+
+function DocumentTitleSync({ locale }: { locale: Locale }) {
+  const pathname = usePathname();
+
+  useEffect(() => {
+    const dict = dictionaries[locale];
+    const appName = dict["app.name"] ?? "Smart PPE Monitoring";
+    const meta = getMobileRouteMeta(pathname);
+    const routeLabel = meta.title
+      ? locale === "vi-VN"
+        ? meta.title.vi
+        : meta.title.en
+      : meta.navItem
+        ? (dict[meta.navItem.i18nKey] ?? dictionaries[DEFAULT_LOCALE][meta.navItem.i18nKey])
+        : undefined;
+    document.title = routeLabel ? `${routeLabel} · ${appName}` : appName;
+  }, [locale, pathname]);
+
+  return null;
+}
 
 export function LocaleProvider({ children }: { children: React.ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(DEFAULT_LOCALE);
@@ -108,7 +131,14 @@ export function LocaleProvider({ children }: { children: React.ReactNode }) {
     };
   }, [locale]);
 
-  return <LocaleContext value={value}>{children}</LocaleContext>;
+  return (
+    <LocaleContext value={value}>
+      <Suspense fallback={null}>
+        <DocumentTitleSync locale={locale} />
+      </Suspense>
+      {children}
+    </LocaleContext>
+  );
 }
 
 export function useLocale(): LocaleContextValue {

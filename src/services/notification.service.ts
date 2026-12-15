@@ -349,19 +349,6 @@ export const notificationService = {
   },
 
   /**
-   * GET /api/v1/notifications/templates/:code
-   * Lấy thông tin chi tiết một mẫu thông báo theo mã code.
-   */
-  async getTemplateByCode(
-    code: string,
-  ): Promise<NotificationTemplateItemDto> {
-    const res = (await apiClient.get(
-      `/notifications/templates/${code}`,
-    )) as NotificationTemplateItemDto;
-    return sanitizeTemplateItem(res);
-  },
-
-  /**
    * POST /api/v1/notifications/templates
    * Tạo mẫu thông báo mới (yêu cầu quyền NOTIFICATION_TEMPLATE_MANAGE).
    */

@@ -25,6 +25,8 @@ export interface MeDto {
   siteIds?: string[];
   permissions: string[];
   isActive: boolean;
+  emailVerifiedAt?: string | null;
+  hasPassword?: boolean;
   twoFactorEnabled: boolean;
   mustChangePassword?: boolean;
   /** Chuỗi ISO date nhận qua JSON (Date trên DTO backend) */
@@ -258,6 +260,7 @@ export interface ChangePasswordPayload {
 /** Nguồn: auth.validation.ts:105-112 (POST /auth/avatar/upload-url) */
 export interface AvatarUploadUrlPayload {
   contentType: "image/jpeg" | "image/png" | "image/webp" | "image/gif";
+  fileSize?: number;
 }
 
 /** Nguồn: auth.dto.ts:76-81 (POST /auth/avatar/upload-url) */

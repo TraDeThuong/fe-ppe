@@ -184,7 +184,6 @@ export function useDisable2FA(
     ...restOptions,
     mutationFn: (payload: Disable2FAPayload) => authService.disable2FA(payload),
     onSuccess: async (...args) => {
-      const [data] = args;
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: authKeys.me() }),
         queryClient.invalidateQueries({ queryKey: authKeys.sessions() }),
@@ -198,11 +197,10 @@ export function useDisable2FA(
       }
 
       toast.success(
-        data.message ||
-          pickLocaleText(
-            "Đã tắt xác thực hai yếu tố thành công!",
-            "Two-factor authentication disabled!",
-          ),
+        pickLocaleText(
+          "Đã tắt xác thực hai yếu tố thành công!",
+          "Two-factor authentication disabled!",
+        ),
       );
       await onSuccess?.(...args);
     },

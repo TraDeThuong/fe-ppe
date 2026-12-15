@@ -46,7 +46,6 @@ import {
   TEMPLATE_CATEGORY_STYLES,
   type MergedNotificationTemplate,
 } from "./notification-template-helpers";
-import type { SoundPreset } from "@/services/sound.service";
 import type { NotificationChannel, PreviewTemplateResponse } from "@/types";
 
 export interface NotificationTemplateDetailPanelProps {
@@ -139,7 +138,6 @@ export function NotificationTemplateDetailPanel({
   const [name, setName] = useState("");
   const [status, setStatus] = useState<"ACTIVE" | "INACTIVE">("ACTIVE");
   const [channel, setChannel] = useState<NotificationChannel>("IN_APP");
-  const [soundPreset, setSoundPreset] = useState<SoundPreset>("info");
   const [subjectTemplate, setSubjectTemplate] = useState("");
   const [contentTemplate, setContentTemplate] = useState("");
   const [description, setDescription] = useState("");
@@ -178,7 +176,7 @@ export function NotificationTemplateDetailPanel({
   useEffect(() => {
     if (!template) return;
 
-    const sampleVars = buildSampleVariables(template);
+    const sampleVars = buildSampleVariables(template, isVietnamese);
     setVariablesText(JSON.stringify(sampleVars, null, 2));
     setVariablesJsonError(null);
     setBackendPreview(null);
@@ -186,7 +184,6 @@ export function NotificationTemplateDetailPanel({
     setName(template.name || "");
     setStatus(template.status || "ACTIVE");
     setChannel(template.channel || "IN_APP");
-    setSoundPreset(template.soundPreset || "info");
     setSubjectTemplate(template.subjectTemplate || "");
     setContentTemplate(template.contentTemplate || "");
     setDescription(template.description || "");
@@ -378,7 +375,6 @@ export function NotificationTemplateDetailPanel({
     setName(template.name || "");
     setStatus(template.status || "ACTIVE");
     setChannel(template.channel || "IN_APP");
-    setSoundPreset(template.soundPreset || "info");
     setSubjectTemplate(template.subjectTemplate || "");
     setContentTemplate(template.contentTemplate || "");
     setDescription(template.description || "");
@@ -989,12 +985,14 @@ export function NotificationTemplateDetailPanel({
 
             <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
               <div>
-                <label className="mb-1.5 block text-xs font-bold text-foreground">
+                <label htmlFor="inline-tpl-name" className="mb-1.5 block text-xs font-bold text-foreground">
                   {isVietnamese
                     ? "Tên hiển thị mẫu *"
                     : "Template Display Name *"}
                 </label>
                 <input
+                  id="inline-tpl-name"
+                  name="templateName"
                   type="text"
                   required
                   value={name}
@@ -1004,10 +1002,12 @@ export function NotificationTemplateDetailPanel({
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-bold text-foreground">
+                <label htmlFor="inline-tpl-status" className="mb-1.5 block text-xs font-bold text-foreground">
                   {isVietnamese ? "Trạng thái kích hoạt" : "Template Status"}
                 </label>
                 <select
+                  id="inline-tpl-status"
+                  name="templateStatus"
                   value={status}
                   onChange={(e) =>
                     setStatus(e.target.value as "ACTIVE" | "INACTIVE")
@@ -1016,104 +1016,53 @@ export function NotificationTemplateDetailPanel({
                 >
                   <option value="ACTIVE">
                     {isVietnamese
-                      ? "KÍCH HOẠT (ACTIVE) — Sẵn sàng phát"
-                      : "ACTIVE — Ready to send"}
+                      ? "Kích hoạt — Sẵn sàng phát"
+                      : "Active — Ready to send"}
                   </option>
                   <option value="INACTIVE">
                     {isVietnamese
-                      ? "TẠM NGỪNG (INACTIVE) — Chặn gửi"
-                      : "INACTIVE — Muted"}
-                  </option>
-                </select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-              <div>
-                <label className="mb-1.5 block text-xs font-bold text-foreground">
-                  {isVietnamese ? "Kênh truyền phát" : "Delivery Channel"}
-                </label>
-                <select
-                  value={channel}
-                  onChange={(e) =>
-                    setChannel(e.target.value as NotificationChannel)
-                  }
-                  className="w-full rounded-xl bg-background/85 px-3.5 py-2.5 text-xs font-bold text-foreground shadow-nm-inset outline-none focus:ring-2 focus:ring-primary/30"
-                >
-                  <option value="IN_APP">
-                    {isVietnamese
-                      ? "In-App Web (Trực tiếp)"
-                      : "In-App Web (Direct)"}
-                  </option>
-                  <option value="EMAIL">
-                    {isVietnamese ? "Thư điện tử (Email)" : "Email"}
-                  </option>
-                  <option value="WEBHOOK">
-                    {isVietnamese ? "Webhook (ERP / Bot)" : "Webhook (ERP / Bot)"}
-                  </option>
-                  <option value="ZALO_BOT">Zalo Bot</option>
-                </select>
-              </div>
-
-              <div>
-                <div className="mb-1.5 flex items-center justify-between">
-                  <label className="text-xs font-bold text-foreground">
-                    {isVietnamese
-                      ? "Âm thanh cảnh báo"
-                      : "Audio Alert Cue"}
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => playPreset(soundPreset)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-surface px-2 py-0.5 text-[10px] font-extrabold text-primary shadow-nm-sm active:scale-95 active:shadow-nm-inset"
-                  >
-                    <Volume2 className="size-3" />
-                    <span>{isVietnamese ? "Nghe thử" : "Test"}</span>
-                  </button>
-                </div>
-                <select
-                  value={soundPreset}
-                  onChange={(e) => {
-                    const val = e.target.value as SoundPreset;
-                    setSoundPreset(val);
-                    playPreset(val);
-                  }}
-                  className="w-full rounded-xl bg-background/85 px-3.5 py-2.5 text-xs font-bold text-foreground shadow-nm-inset outline-none focus:ring-2 focus:ring-primary/30"
-                >
-                  <option value="critical">
-                    {isVietnamese
-                      ? "Còi khẩn cấp (Siren)"
-                      : "Emergency Siren"}
-                  </option>
-                  <option value="warning">
-                    {isVietnamese
-                      ? "Chuông tam âm (Warning)"
-                      : "Tri-tone Chime"}
-                  </option>
-                  <option value="info">
-                    {isVietnamese ? "Giọt nước (Glass Pop)" : "Glass Pop"}
-                  </option>
-                  <option value="success">
-                    {isVietnamese
-                      ? "Hợp âm (Success Chord)"
-                      : "Success Chord"}
-                  </option>
-                  <option value="radio">
-                    {isVietnamese
-                      ? "Bộ đàm (Radio Chirp)"
-                      : "Dispatch Radio"}
+                      ? "Tạm ngừng — Chặn gửi"
+                      : "Inactive — Muted"}
                   </option>
                 </select>
               </div>
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-bold text-foreground">
+              <label htmlFor="inline-tpl-channel" className="mb-1.5 block text-xs font-bold text-foreground">
+                {isVietnamese ? "Kênh truyền phát" : "Delivery Channel"}
+              </label>
+              <select
+                id="inline-tpl-channel"
+                name="templateChannel"
+                value={channel}
+                onChange={(e) =>
+                  setChannel(e.target.value as NotificationChannel)
+                }
+                className="w-full rounded-xl bg-background/85 px-3.5 py-2.5 text-xs font-bold text-foreground shadow-nm-inset outline-none focus:ring-2 focus:ring-primary/30"
+              >
+                <option value="IN_APP">
+                  {isVietnamese ? "Thông báo trên Web" : "In-App Web"}
+                </option>
+                <option value="EMAIL">
+                  {isVietnamese ? "Thư điện tử" : "Email"}
+                </option>
+                <option value="WEBHOOK">
+                  {isVietnamese ? "Webhook hệ thống" : "Webhook"}
+                </option>
+                <option value="ZALO_BOT">Zalo Bot</option>
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="inline-tpl-subject" className="mb-1.5 block text-xs font-bold text-foreground">
                 {isVietnamese
-                  ? "Tiêu đề khuôn mẫu (Subject Template)"
+                  ? "Tiêu đề khuôn mẫu"
                   : "Subject Template"}
               </label>
               <input
+                id="inline-tpl-subject"
+                name="templateSubject"
                 type="text"
                 value={subjectTemplate}
                 onChange={(e) => setSubjectTemplate(e.target.value)}
@@ -1128,7 +1077,7 @@ export function NotificationTemplateDetailPanel({
 
             <div>
               <div className="mb-1.5 flex items-center justify-between">
-                <label className="text-xs font-bold text-foreground">
+                <label htmlFor="inline-tpl-content" className="text-xs font-bold text-foreground">
                   {isVietnamese
                     ? "Nội dung khuôn mẫu *"
                     : "Content Template *"}
@@ -1157,6 +1106,8 @@ export function NotificationTemplateDetailPanel({
               </div>
 
               <textarea
+                id="inline-tpl-content"
+                name="templateContent"
                 ref={contentTextareaRef}
                 required
                 rows={5}
@@ -1205,12 +1156,14 @@ export function NotificationTemplateDetailPanel({
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-bold text-foreground">
+              <label htmlFor="inline-tpl-description" className="mb-1.5 block text-xs font-bold text-foreground">
                 {isVietnamese
                   ? "Ghi chú & Hướng dẫn sử dụng"
                   : "Usage Notes"}
               </label>
               <input
+                id="inline-tpl-description"
+                name="templateDescription"
                 type="text"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}

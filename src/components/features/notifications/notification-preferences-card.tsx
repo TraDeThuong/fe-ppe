@@ -59,7 +59,7 @@ export function NotificationPreferencesCard({
   const canOpenIntegrations = can("WEBHOOK_READ") || can("API_KEY_READ");
 
   // Preferences từ backend
-  const { data: preferences = [], isLoading } = useNotificationPreferences();
+  const { data: preferences = [], isLoading, isError, refetch } = useNotificationPreferences();
   const updateMutation = useUpdateNotificationPreference();
 
   // Sound Engine
@@ -306,12 +306,14 @@ export function NotificationPreferencesCard({
           {/* Recessed Fader Track */}
           <div className="rounded-2xl border border-white/60 bg-surface/80 p-3 shadow-[4px_4px_9px_var(--shadow-dark),-4px_-4px_9px_var(--shadow-light)] dark:border-white/[0.06] dark:bg-card/80 space-y-2">
             <div className="flex items-center justify-between text-xs font-semibold text-foreground">
-              <span>{isVietnamese ? "Âm lượng cảnh báo" : "Master Volume"}</span>
+              <label htmlFor="sound-master-volume">{isVietnamese ? "Âm lượng cảnh báo" : "Master Volume"}</label>
               <span className="rounded-md border border-primary/20 bg-primary/[0.07] px-1.5 py-0.5 font-mono text-[11px] font-bold text-primary shadow-[inset_1px_1px_3px_var(--shadow-dark)]">
                 {Math.round(soundVolume * 100)}%
               </span>
             </div>
             <input
+              id="sound-master-volume"
+              name="soundMasterVolume"
               type="range"
               min="0"
               max="1"
@@ -319,6 +321,7 @@ export function NotificationPreferencesCard({
               value={soundVolume}
               disabled={!soundEnabled}
               onChange={(e) => handleVolumeChange(parseFloat(e.target.value))}
+              aria-label={isVietnamese ? "Âm lượng cảnh báo" : "Master Volume"}
               className="w-full accent-primary cursor-pointer disabled:opacity-40"
             />
           </div>
@@ -346,7 +349,7 @@ export function NotificationPreferencesCard({
           </div>
         </div>
 
-        {/* Severity Sound Matrix (4 Extruded Cards) */}
+        {/* Severity Sound Matrix (5 Extruded Cards) */}
         <div className="relative pt-3.5 space-y-2.5">
           <div
             aria-hidden="true"
@@ -357,15 +360,15 @@ export function NotificationPreferencesCard({
             {isVietnamese ? "Tùy biến âm thanh theo mức độ nghiêm trọng:" : "Severity Sound Mapping:"}
           </span>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
             {/* 1. CRITICAL */}
             <div className="rounded-2xl border border-primary/30 bg-surface/95 p-3 shadow-[4px_4px_10px_var(--shadow-dark),-4px_-4px_10px_var(--shadow-light)] dark:bg-card/90 space-y-2">
               <div className="flex items-center justify-between gap-1">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span className="size-2 shrink-0 rounded-full bg-primary shadow-[0_0_6px_var(--primary)]" />
-                  <span className="text-xs font-bold text-primary truncate">
-                    {isVietnamese ? "Khẩn cấp (CRITICAL)" : "CRITICAL"}
-                  </span>
+                  <label htmlFor="sound-map-critical" className="text-xs font-bold text-primary truncate">
+                    {t("notifications.severity.CRITICAL")}
+                  </label>
                 </div>
                 <button
                   type="button"
@@ -376,11 +379,13 @@ export function NotificationPreferencesCard({
                 </button>
               </div>
               <select
+                id="sound-map-critical"
+                name="soundMapCritical"
                 value={soundSettings.soundMap.CRITICAL}
                 onChange={(e) => handleSoundMapChange("CRITICAL", e.target.value as SoundPreset)}
                 className="w-full rounded-xl border border-black/[0.05] bg-background/80 px-2.5 py-1.5 text-xs font-semibold text-foreground shadow-[inset_2px_2px_5px_var(--shadow-dark),inset_-2px_-2px_5px_var(--shadow-light)] outline-none focus:border-primary/50 dark:border-white/[0.06]"
               >
-                <option value="critical">{isVietnamese ? "Còi khẩn cấp (Siren)" : "Emergency Siren"}</option>
+                <option value="critical">{isVietnamese ? "Còi khẩn cấp" : "Emergency Siren"}</option>
                 <option value="warning">{isVietnamese ? "Chuông tam âm" : "Tri-tone Chime"}</option>
                 <option value="radio">{isVietnamese ? "Bộ đàm điều phối" : "Dispatch Radio"}</option>
                 <option value="info">{isVietnamese ? "Giọt nước thanh thoát" : "Glass Pop"}</option>
@@ -392,9 +397,9 @@ export function NotificationPreferencesCard({
               <div className="flex items-center justify-between gap-1">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span className="size-2 shrink-0 rounded-full bg-gradient-to-tr from-primary to-accent" />
-                  <span className="text-xs font-bold text-foreground truncate">
-                    {isVietnamese ? "Mức cao (HIGH)" : "HIGH"}
-                  </span>
+                  <label htmlFor="sound-map-high" className="text-xs font-bold text-foreground truncate">
+                    {t("notifications.severity.HIGH")}
+                  </label>
                 </div>
                 <button
                   type="button"
@@ -405,25 +410,58 @@ export function NotificationPreferencesCard({
                 </button>
               </div>
               <select
+                id="sound-map-high"
+                name="soundMapHigh"
                 value={soundSettings.soundMap.HIGH}
                 onChange={(e) => handleSoundMapChange("HIGH", e.target.value as SoundPreset)}
                 className="w-full rounded-xl border border-black/[0.05] bg-background/80 px-2.5 py-1.5 text-xs font-semibold text-foreground shadow-[inset_2px_2px_5px_var(--shadow-dark),inset_-2px_-2px_5px_var(--shadow-light)] outline-none focus:border-primary/50 dark:border-white/[0.06]"
               >
                 <option value="warning">{isVietnamese ? "Chuông tam âm" : "Tri-tone Chime"}</option>
-                <option value="critical">{isVietnamese ? "Còi khẩn cấp (Siren)" : "Emergency Siren"}</option>
+                <option value="critical">{isVietnamese ? "Còi khẩn cấp" : "Emergency Siren"}</option>
                 <option value="radio">{isVietnamese ? "Bộ đàm điều phối" : "Dispatch Radio"}</option>
                 <option value="info">{isVietnamese ? "Giọt nước thanh thoát" : "Glass Pop"}</option>
               </select>
             </div>
 
-            {/* 3. NORMAL */}
+            {/* 3. MEDIUM */}
+            <div className="rounded-2xl border border-white/70 bg-surface/95 p-3 shadow-[4px_4px_10px_var(--shadow-dark),-4px_-4px_10px_var(--shadow-light)] dark:border-white/[0.07] dark:bg-card/90 space-y-2">
+              <div className="flex items-center justify-between gap-1">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="size-2 shrink-0 rounded-full bg-warning/75" />
+                  <label htmlFor="sound-map-medium" className="text-xs font-bold text-foreground truncate">
+                    {t("notifications.severity.MEDIUM")}
+                  </label>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => playPreset(soundSettings.soundMap.MEDIUM, soundVolume)}
+                  className="rounded-lg border border-primary/20 bg-primary/[0.07] px-2 py-0.5 text-[10px] font-bold text-primary hover:bg-primary hover:text-primary-foreground transition-colors shrink-0"
+                >
+                  {isVietnamese ? "Nghe thử" : "Test"}
+                </button>
+              </div>
+              <select
+                id="sound-map-medium"
+                name="soundMapMedium"
+                value={soundSettings.soundMap.MEDIUM}
+                onChange={(e) => handleSoundMapChange("MEDIUM", e.target.value as SoundPreset)}
+                className="w-full rounded-xl border border-black/[0.05] bg-background/80 px-2.5 py-1.5 text-xs font-semibold text-foreground shadow-[inset_2px_2px_5px_var(--shadow-dark),inset_-2px_-2px_5px_var(--shadow-light)] outline-none focus:border-primary/50 dark:border-white/[0.06]"
+              >
+                <option value="warning">{isVietnamese ? "Chuông tam âm" : "Tri-tone Chime"}</option>
+                <option value="info">{isVietnamese ? "Giọt nước thanh thoát" : "Glass Pop"}</option>
+                <option value="radio">{isVietnamese ? "Bộ đàm điều phối" : "Dispatch Radio"}</option>
+                <option value="success">{isVietnamese ? "Hợp âm thành công" : "Success Chord"}</option>
+              </select>
+            </div>
+
+            {/* 4. NORMAL */}
             <div className="rounded-2xl border border-white/70 bg-surface/95 p-3 shadow-[4px_4px_10px_var(--shadow-dark),-4px_-4px_10px_var(--shadow-light)] dark:border-white/[0.07] dark:bg-card/90 space-y-2">
               <div className="flex items-center justify-between gap-1">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span className="size-2 shrink-0 rounded-full bg-primary/50" />
-                  <span className="text-xs font-bold text-foreground/90 truncate">
-                    {isVietnamese ? "Bình thường (NORMAL)" : "NORMAL"}
-                  </span>
+                  <label htmlFor="sound-map-normal" className="text-xs font-bold text-foreground/90 truncate">
+                    {t("notifications.severity.NORMAL")}
+                  </label>
                 </div>
                 <button
                   type="button"
@@ -434,6 +472,8 @@ export function NotificationPreferencesCard({
                 </button>
               </div>
               <select
+                id="sound-map-normal"
+                name="soundMapNormal"
                 value={soundSettings.soundMap.NORMAL}
                 onChange={(e) => handleSoundMapChange("NORMAL", e.target.value as SoundPreset)}
                 className="w-full rounded-xl border border-black/[0.05] bg-background/80 px-2.5 py-1.5 text-xs font-semibold text-foreground shadow-[inset_2px_2px_5px_var(--shadow-dark),inset_-2px_-2px_5px_var(--shadow-light)] outline-none focus:border-primary/50 dark:border-white/[0.06]"
@@ -444,14 +484,14 @@ export function NotificationPreferencesCard({
               </select>
             </div>
 
-            {/* 4. LOW */}
+            {/* 5. LOW */}
             <div className="rounded-2xl border border-white/70 bg-surface/95 p-3 shadow-[4px_4px_10px_var(--shadow-dark),-4px_-4px_10px_var(--shadow-light)] dark:border-white/[0.07] dark:bg-card/90 space-y-2">
               <div className="flex items-center justify-between gap-1">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span className="size-2 shrink-0 rounded-full bg-accent border border-primary/20" />
-                  <span className="text-xs font-bold text-muted-foreground truncate">
-                    {isVietnamese ? "Mức thấp (LOW)" : "LOW"}
-                  </span>
+                  <label htmlFor="sound-map-low" className="text-xs font-bold text-muted-foreground truncate">
+                    {t("notifications.severity.LOW")}
+                  </label>
                 </div>
                 <button
                   type="button"
@@ -462,6 +502,8 @@ export function NotificationPreferencesCard({
                 </button>
               </div>
               <select
+                id="sound-map-low"
+                name="soundMapLow"
                 value={soundSettings.soundMap.LOW}
                 onChange={(e) => handleSoundMapChange("LOW", e.target.value as SoundPreset)}
                 className="w-full rounded-xl border border-black/[0.05] bg-background/80 px-2.5 py-1.5 text-xs font-semibold text-foreground shadow-[inset_2px_2px_5px_var(--shadow-dark),inset_-2px_-2px_5px_var(--shadow-light)] outline-none focus:border-primary/50 dark:border-white/[0.06]"
@@ -486,7 +528,7 @@ export function NotificationPreferencesCard({
             </div>
             <div>
               <span className="font-bold text-foreground">
-                {isVietnamese ? "Khung giờ yên tĩnh (DND)" : "Quiet Hours / DND"}
+                {isVietnamese ? "Khung giờ yên tĩnh" : "Quiet Hours"}
               </span>
               <p className="text-[11px] text-muted-foreground">
                 {isVietnamese
@@ -520,16 +562,22 @@ export function NotificationPreferencesCard({
             {soundSettings.quietHoursEnabled && (
               <div className="flex items-center gap-1.5 rounded-xl border border-black/[0.05] bg-background/80 px-2 py-1 font-mono text-xs shadow-[inset_2px_2px_5px_var(--shadow-dark),inset_-2px_-2px_5px_var(--shadow-light)] dark:border-white/[0.06]">
                 <input
+                  id="quiet-hours-start"
+                  name="quietHoursStart"
                   type="time"
                   value={soundSettings.quietHoursStart}
                   onChange={(e) => updateSoundSettings({ quietHoursStart: e.target.value })}
+                  aria-label={isVietnamese ? "Giờ bắt đầu khung giờ yên tĩnh" : "Quiet hours start"}
                   className="bg-transparent text-foreground outline-none"
                 />
                 <span className="text-primary font-bold">→</span>
                 <input
+                  id="quiet-hours-end"
+                  name="quietHoursEnd"
                   type="time"
                   value={soundSettings.quietHoursEnd}
                   onChange={(e) => updateSoundSettings({ quietHoursEnd: e.target.value })}
+                  aria-label={isVietnamese ? "Giờ kết thúc khung giờ yên tĩnh" : "Quiet hours end"}
                   className="bg-transparent text-foreground outline-none"
                 />
               </div>
@@ -557,10 +605,30 @@ export function NotificationPreferencesCard({
         </div>
       </div>
 
+      {isError && preferences.length === 0 && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 rounded-2xl border border-danger/30 bg-danger/10 p-3.5 text-xs text-danger"
+        >
+          <span>
+            {isVietnamese
+              ? "Không thể tải cấu hình kênh thông báo cá nhân."
+              : "Failed to load personal notification channel preferences."}
+          </span>
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            className="shrink-0 rounded-xl border border-danger/30 bg-background px-3 py-1.5 font-semibold text-danger hover:bg-danger/10"
+          >
+            {isVietnamese ? "Thử lại" : "Retry"}
+          </button>
+        </div>
+      )}
+
       {/* ===================================================================== */}
       {/* 4. PREFERENCES CHANNEL GRID: IN_APP | EMAIL | ZALO_BOT                */}
       {/* ===================================================================== */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 xl:grid-cols-3">
         {/* 1. Kênh Thông báo trên Web (In-App) */}
         <div className="flex flex-col justify-between gap-4 rounded-2xl border border-white/75 bg-surface/95 p-4 sm:p-5 shadow-[6px_6px_14px_var(--shadow-dark),-6px_-6px_14px_var(--shadow-light)] transition-all hover:border-primary/25 dark:border-white/[0.07] dark:bg-card/90">
           <div className="flex items-start justify-between gap-3">
@@ -607,10 +675,12 @@ export function NotificationPreferencesCard({
 
           {/* Threshold Selection */}
           <div className="flex flex-col gap-2 border-t border-border/30 pt-3.5 text-xs">
-            <span className="font-semibold text-foreground">
+            <label htmlFor="pref-threshold-in-app" className="font-semibold text-foreground">
               {t("notifications.preferences.threshold")}:
-            </span>
+            </label>
             <select
+              id="pref-threshold-in-app"
+              name="inAppSeverityThreshold"
               value={inAppPref.severityThreshold}
               disabled={!inAppPref.enabled || updateMutation.isPending}
               onChange={(e) =>
@@ -619,19 +689,19 @@ export function NotificationPreferencesCard({
               className="w-full rounded-xl border border-black/[0.05] bg-background/80 px-3 py-2 text-xs font-semibold text-foreground shadow-[inset_3px_3px_6px_var(--shadow-dark),inset_-3px_-3px_6px_var(--shadow-light)] outline-none focus:border-primary/50 disabled:opacity-50 dark:border-white/[0.06]"
             >
               <option value="LOW">
-                {isVietnamese ? "Mức thấp (LOW) — Nhận tất cả thông báo" : "LOW — Receive all alerts"}
+                {isVietnamese ? "Mức thấp — Nhận tất cả thông báo" : "Low — Receive all alerts"}
               </option>
               <option value="NORMAL">
-                {isVietnamese ? "Bình thường (NORMAL) — Bỏ qua mức thấp" : "NORMAL — Ignore low alerts"}
+                {isVietnamese ? "Bình thường — Bỏ qua mức thấp" : "Normal — Ignore low alerts"}
               </option>
               <option value="MEDIUM">
-                {isVietnamese ? "Trung bình (MEDIUM) — Từ mức trung bình trở lên" : "MEDIUM — Medium & above"}
+                {isVietnamese ? "Trung bình — Từ mức trung bình trở lên" : "Medium — Medium & above"}
               </option>
               <option value="HIGH">
-                {isVietnamese ? "Mức cao (HIGH) — Chỉ nhận cảnh báo nguy cơ cao" : "HIGH — High risk & critical only"}
+                {isVietnamese ? "Mức cao — Chỉ nhận cảnh báo nguy cơ cao" : "High — High risk & critical only"}
               </option>
               <option value="CRITICAL">
-                {isVietnamese ? "Khẩn cấp (CRITICAL) — Chỉ nhận vi phạm đặc biệt" : "CRITICAL — Critical emergencies only"}
+                {isVietnamese ? "Khẩn cấp — Chỉ nhận vi phạm đặc biệt" : "Critical — Critical emergencies only"}
               </option>
             </select>
           </div>
@@ -683,10 +753,12 @@ export function NotificationPreferencesCard({
 
           {/* Threshold Selection */}
           <div className="flex flex-col gap-2 border-t border-border/30 pt-3.5 text-xs">
-            <span className="font-semibold text-foreground">
+            <label htmlFor="pref-threshold-email" className="font-semibold text-foreground">
               {t("notifications.preferences.threshold")}:
-            </span>
+            </label>
             <select
+              id="pref-threshold-email"
+              name="emailSeverityThreshold"
               value={emailPref.severityThreshold}
               disabled={!emailPref.enabled || updateMutation.isPending}
               onChange={(e) =>
@@ -694,20 +766,20 @@ export function NotificationPreferencesCard({
               }
               className="w-full rounded-xl border border-black/[0.05] bg-background/80 px-3 py-2 text-xs font-semibold text-foreground shadow-[inset_3px_3px_6px_var(--shadow-dark),inset_-3px_-3px_6px_var(--shadow-light)] outline-none focus:border-primary/50 disabled:opacity-50 dark:border-white/[0.06]"
             >
-              <option value="CRITICAL">
-                {isVietnamese ? "Khẩn cấp (CRITICAL) — Khuyến nghị cho Email" : "CRITICAL — Recommended for Email"}
-              </option>
-              <option value="HIGH">
-                {isVietnamese ? "Mức cao (HIGH) — Khẩn cấp & Mức cao" : "HIGH — Critical & High alerts"}
+              <option value="LOW">
+                {isVietnamese ? "Mức thấp — Mọi vi phạm (dễ đầy hòm thư)" : "Low — All alerts (may flood inbox)"}
               </option>
               <option value="NORMAL">
-                {isVietnamese ? "Bình thường (NORMAL) — Từ mức vừa trở lên" : "NORMAL — Normal & above"}
+                {isVietnamese ? "Bình thường — Từ mức vừa trở lên" : "Normal — Normal & above"}
               </option>
               <option value="MEDIUM">
-                {isVietnamese ? "Trung bình (MEDIUM) — Từ mức trung bình trở lên" : "MEDIUM — Medium & above"}
+                {isVietnamese ? "Trung bình — Từ mức trung bình trở lên" : "Medium — Medium & above"}
               </option>
-              <option value="LOW">
-                {isVietnamese ? "Mức thấp (LOW) — Mọi vi phạm (Dễ gây đầy hòm thư)" : "LOW — All alerts (May flood inbox)"}
+              <option value="HIGH">
+                {isVietnamese ? "Mức cao — Khẩn cấp & Mức cao" : "High — Critical & High alerts"}
+              </option>
+              <option value="CRITICAL">
+                {isVietnamese ? "Khẩn cấp — Khuyến nghị cho Email" : "Critical — Recommended for Email"}
               </option>
             </select>
           </div>

@@ -1,4 +1,10 @@
-import { SYSTEM_ROLES, type SystemRole } from "@/types/rbac.types";
+import {
+  RESOURCE_CATEGORY_MAP,
+  SYSTEM_ROLES,
+  getPermissionCategory,
+  type ResourceCategory,
+  type SystemRole,
+} from "@/types/rbac.types";
 
 export { SYSTEM_ROLES, type SystemRole };
 
@@ -73,6 +79,30 @@ export function getRoleDescription(
     }
   }
   return role.description?.trim() || "";
+}
+
+/** Thứ tự resource ưu tiên dài trước để khớp đúng tiền tố mã quyền (vd: ROLE_PERMISSION trước ROLE) */
+const RESOURCE_PREFIXES_BY_LENGTH = Object.keys(RESOURCE_CATEGORY_MAP).sort(
+  (a, b) => b.length - a.length,
+);
+
+/**
+ * Xác định nhóm danh mục RBAC từ chuỗi mã quyền đơn thuần (vd: từ `user.permissions`).
+ */
+export function getPermissionCategoryByName(
+  permissionName: string,
+): ResourceCategory {
+  const normalized = (permissionName || "").trim().toUpperCase();
+  const matchedResource =
+    RESOURCE_PREFIXES_BY_LENGTH.find(
+      (resource) =>
+        normalized === resource || normalized.startsWith(`${resource}_`),
+    ) ?? "";
+
+  return getPermissionCategory({
+    resource: matchedResource,
+    name: normalized,
+  });
 }
 
 /**

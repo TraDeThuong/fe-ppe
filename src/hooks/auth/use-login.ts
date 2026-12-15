@@ -182,15 +182,13 @@ export function useLogout(
       return authService.logout({ refreshToken });
     },
     onSuccess: async (...args) => {
-      const [data] = args;
       tokenStore.clear();
       queryClient.clear();
       auth?.setUser(null);
       clearLoginPersistence();
       eventBus.emit("auth:session-expired");
       toast.success(
-        data.message ||
-          pickLocaleText("Đăng xuất thành công!", "Signed out successfully!"),
+        pickLocaleText("Đăng xuất thành công!", "Signed out successfully!"),
       );
       await onSuccess?.(...args);
     },

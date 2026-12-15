@@ -145,13 +145,13 @@ export function NotificationConsoleHeader({
 
                 <span
                   className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1 font-mono text-[11px] font-semibold ${
-                    unreadCount > 0 ? "text-accent" : "text-muted-foreground"
+                    unreadCount > 0 ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground"
                   } ${NM.recessed}`}
                 >
                   <span
                     className={`h-1.5 w-1.5 rounded-full ${
                       unreadCount > 0
-                        ? "animate-pulse bg-accent"
+                        ? "animate-pulse bg-amber-600 dark:bg-amber-400"
                         : "bg-muted-foreground/40"
                     }`}
                   />

@@ -5,6 +5,7 @@ import { KeyRound, Loader2, LogOut } from "lucide-react";
 import { Button } from "@ui/button";
 
 import { ChangePasswordForm } from "@/components/features/auth/forms/change-password-form";
+import { PageSkeleton } from "@/components/features/app-shell/page-skeleton";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLogout } from "@/hooks/auth";
 import { useLocale } from "@/providers/locale-provider";
@@ -16,9 +17,7 @@ import { useLocale } from "@/providers/locale-provider";
  */
 export default function ChangePasswordPage() {
   const { t } = useLocale();
-  const { user } = useAuth();
-
-  const forced = Boolean(user?.mustChangePassword);
+  const { user, status } = useAuth();
 
   // Bị ép đổi mật khẩu thì AppShell (có menu Đăng xuất) bị ẩn — cho lối thoát
   // ngay tại trang. Hard navigation: router.replace sẽ đua với effect của (auth)
@@ -26,6 +25,16 @@ export default function ChangePasswordPage() {
   const logout = useLogout({
     onSettled: () => window.location.assign("/login"),
   });
+
+  if (status === "loading" || !user) {
+    return (
+      <div className="mx-auto w-full max-w-2xl py-4">
+        <PageSkeleton variant="simple" />
+      </div>
+    );
+  }
+
+  const forced = Boolean(user.mustChangePassword);
 
   const card = (
     <div className="w-full max-w-md rounded-2xl sm:rounded-[1.75rem] border border-border/40 bg-background p-5 sm:p-6 shadow-[8px_8px_20px_var(--shadow-dark),-8px_-8px_20px_var(--shadow-light)]">

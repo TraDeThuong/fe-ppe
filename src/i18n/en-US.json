@@ -2832,5 +2832,12 @@
   "rbac.permissionDesc.PPE_BROKER_PUBLISH": "Publish test or replay messages to Kafka topics",
   "rbac.permissionDesc.PPE_BROKER_MANAGE": "Monitor and manage Kafka consumer groups and queues",
   "rbac.permissionDesc.PPE_RELIABILITY_READ": "View pending Outbox and Dead-Letter events",
-  "rbac.permissionDesc.PPE_RELIABILITY_MANAGE": "Replay or resolve Outbox and Dead-Letter Queue events"
+  "rbac.permissionDesc.PPE_RELIABILITY_MANAGE": "Replay or resolve Outbox and Dead-Letter Queue events",
+  "profile.identity.emailUnverified": "Email Unverified",
+  "profile.rbac.noPermissions": "No permissions assigned yet.",
+  "security.social.loading": "Loading linked accounts...",
+  "security.social.loadError": "Unable to load linked accounts.",
+  "security.deactivate.noPasswordTitle": "Local password not set",
+  "security.deactivate.noPasswordNotice": "Your account signs in with a social provider and does not have a local password yet. Please set a password first before requesting account deactivation.",
+  "security.deactivate.goSetPassword": "Go to set password"
 }

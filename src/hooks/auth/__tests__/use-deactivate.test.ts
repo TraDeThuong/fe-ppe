@@ -44,7 +44,11 @@ describe("useRequestDeactivate", () => {
     });
 
     assert.equal(capturedPassword, "MyPassword123!");
-    assert.ok(toastCalls.success.includes("Vui lòng xác nhận qua email."));
+    assert.ok(
+      toastCalls.success.includes(
+        "Yêu cầu vô hiệu hóa tài khoản đã được ghi nhận. Vui lòng kiểm tra email để xác nhận trong vòng 15 phút.",
+      ),
+    );
     assert.equal(onSuccessCalled, true);
   });
 
@@ -95,6 +99,7 @@ describe("useConfirmDeactivate", () => {
 
   it("confirms deactivation, purges client memory state and emits session-expired", async () => {
     tokenStore.setTokens("deactivate-access", "deactivate-refresh");
+    globalThis.localStorage.setItem("ppe_remember_me", "true");
     authService.confirmDeactivate = async () => ({
       message: "Tài khoản đã vô hiệu hóa.",
     });
@@ -122,9 +127,12 @@ describe("useConfirmDeactivate", () => {
     await result.current.mutateAsync({ token: "deactivate-token-123" });
 
     assert.equal(tokenStore.getAccessToken(), null);
+    assert.equal(globalThis.localStorage.getItem("ppe_remember_me"), null);
     assert.equal(userInContext, null);
     assert.ok(eventBusCalls.emitted.includes("auth:session-expired"));
-    assert.ok(toastCalls.success.includes("Tài khoản đã vô hiệu hóa."));
+    assert.ok(
+      toastCalls.success.includes("Tài khoản của bạn đã được vô hiệu hóa thành công."),
+    );
     assert.equal(onSuccessCalled, true);
   });
 

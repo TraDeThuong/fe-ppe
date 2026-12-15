@@ -27,7 +27,9 @@ function useInboxAction(action: "read" | "read-many" | "read-all" | "delete") {
   const userId = useContext(AuthContext)?.user?.id || "";
   return async (arg?: string | string[]) => {
     const rows = new Map<string, NotificationInboxSnapshot["items"][number]>();
-    const pages = client.getQueriesData<NotificationInboxSnapshot>({ queryKey: notificationKeys.inbox(userId) });
+    const pages = client.getQueriesData<NotificationInboxSnapshot>({
+      queryKey: [...notificationKeys.lists(), userId],
+    });
     for (const [, snapshot] of pages) {
       for (const row of snapshot?.items ?? []) {
         const previous = rows.get(row.id);
@@ -36,12 +38,21 @@ function useInboxAction(action: "read" | "read-many" | "read-all" | "delete") {
         }
       }
     }
+    const targetId = typeof arg === "string" ? arg : undefined;
+    if ((action === "read" || action === "delete") && targetId && !rows.has(targetId)) {
+      if (action === "delete") {
+        await notificationService.deleteNotification(targetId);
+      } else {
+        await notificationService.markAsRead(targetId);
+      }
+      return { message: "OK" };
+    }
     await applyNotificationInboxAction(
       {
         snapshot: { items: [...rows.values()], rawTotal: rows.size },
         userId,
         action,
-        id: typeof arg === "string" ? arg : undefined,
+        id: targetId,
         ids: Array.isArray(arg) ? arg : undefined,
       },
       notificationService,
@@ -64,9 +75,10 @@ export function useMarkAsRead(
     ...restOptions,
     mutationFn: (id: string) => apply(id),
     onSuccess: async (...args) => {
-      await queryClient.invalidateQueries({
-        queryKey: notificationKeys.lists(),
-      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: notificationKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: notificationKeys.unreadCount() }),
+      ]);
       await onSuccess?.(...args);
     },
     onError: async (...args) => {
@@ -91,9 +103,10 @@ export function useMarkManyAsRead(
     ...restOptions,
     mutationFn: (ids: string[]) => apply(ids),
     onSuccess: async (...args) => {
-      await queryClient.invalidateQueries({
-        queryKey: notificationKeys.lists(),
-      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: notificationKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: notificationKeys.unreadCount() }),
+      ]);
       await onSuccess?.(...args);
     },
     onError: async (...args) => {
@@ -119,8 +132,8 @@ export function useMarkAllAsRead(
     mutationFn: () => apply(),
     onSuccess: async (...args) => {
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: notificationKeys.all }),
-        queryClient.invalidateQueries({ queryKey: notificationKeys.emailLogs() }),
+        queryClient.invalidateQueries({ queryKey: notificationKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: notificationKeys.unreadCount() }),
       ]);
       toast.success(
         pickLocaleText(
@@ -234,7 +247,8 @@ export function useSendNotification(
       notificationService.sendNotification(payload),
     onSuccess: async (...args) => {
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: notificationKeys.all }),
+        queryClient.invalidateQueries({ queryKey: notificationKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: notificationKeys.unreadCount() }),
         queryClient.invalidateQueries({ queryKey: notificationKeys.emailLogs() }),
       ]);
       toast.success(

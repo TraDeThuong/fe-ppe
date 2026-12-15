@@ -128,14 +128,12 @@ export function useUnlinkSocial(
     ...restOptions,
     mutationFn: (provider: "GOOGLE" | "ZALO") => authService.unlinkSocial(provider),
     onSuccess: async (...args) => {
-      const [data] = args;
       await queryClient.invalidateQueries({ queryKey: authKeys.social() });
       toast.success(
-        data.message ||
-          pickLocaleText(
-            "Hủy liên kết tài khoản thành công!",
-            "Social account unlinked successfully!",
-          ),
+        pickLocaleText(
+          "Hủy liên kết tài khoản thành công!",
+          "Social account unlinked successfully!",
+        ),
       );
       await onSuccess?.(...args);
     },

@@ -207,7 +207,7 @@ describe("useUnlinkSocial", () => {
 
     await result.current.mutateAsync("GOOGLE");
 
-    assert.ok(toastCalls.success.includes("Hủy liên kết thành công!"));
+    assert.ok(toastCalls.success.includes("Hủy liên kết tài khoản thành công!"));
     assert.equal(onSuccessCalled, true);
   });
 

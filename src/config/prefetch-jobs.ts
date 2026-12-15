@@ -1,5 +1,3 @@
-import { authKeys } from "@/hooks/auth/auth.query-keys";
-import { authService } from "@/services/auth.service";
 import type { MeDto } from "@/types/auth.types";
 
 /**
@@ -20,14 +18,7 @@ export interface PrefetchJob {
   permissions?: readonly string[];
 }
 
-export const PREFETCH_JOBS: readonly PrefetchJob[] = [
-  {
-    id: "auth.sessions",
-    queryKey: authKeys.sessions(),
-    queryFn: () => authService.getSessions(),
-    staleTime: 5 * 60 * 1000,
-  },
-];
+export const PREFETCH_JOBS: readonly PrefetchJob[] = [];
 
 export function jobMatchesUser(job: PrefetchJob, user: MeDto): boolean {
   if (job.roles && !job.roles.includes(user.role)) return false;

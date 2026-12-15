@@ -41,7 +41,11 @@ describe("useForgotPassword", () => {
     await result.current.mutateAsync({ email: "forgot@example.com" });
 
     assert.equal(capturedEmail, "forgot@example.com");
-    assert.ok(toastCalls.success.includes("Đã gửi email khôi phục."));
+    assert.ok(
+      toastCalls.success.includes(
+        "Nếu địa chỉ email tồn tại trong hệ thống, hướng dẫn đặt lại mật khẩu đã được gửi.",
+      ),
+    );
     assert.equal(onSuccessCalled, true);
   });
 
@@ -124,7 +128,11 @@ describe("useResetPassword", () => {
     assert.equal(tokenStore.getAccessToken(), null);
     assert.equal(tokenStore.getRefreshToken(), null);
     assert.equal(userInContext, null);
-    assert.ok(toastCalls.success.includes("Đặt lại mật khẩu thành công!"));
+    assert.ok(
+      toastCalls.success.includes(
+        "Đặt lại mật khẩu thành công! Vui lòng đăng nhập bằng mật khẩu mới.",
+      ),
+    );
     assert.equal(onSuccessCalled, true);
   });
 
@@ -207,7 +215,11 @@ describe("useChangePassword", () => {
     assert.equal(tokenStore.getAccessToken(), null);
     assert.equal(userInContext, null);
     assert.ok(eventBusCalls.emitted.includes("auth:session-expired"));
-    assert.ok(toastCalls.success.includes("Đổi mật khẩu thành công!"));
+    assert.ok(
+      toastCalls.success.includes(
+        "Đổi mật khẩu thành công! Vui lòng đăng nhập lại với mật khẩu mới.",
+      ),
+    );
     assert.equal(onSuccessCalled, true);
   });
 

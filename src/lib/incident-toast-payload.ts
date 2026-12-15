@@ -240,7 +240,7 @@ export function buildIncidentToastPayload({
       : `${kind}:${cameraLabel || alertData.cameraId || "global"}:${violationCode || "PPE"}`;
 
   const input: IncidentToastInput = {
-    kind,
+    kind: kind === "BROADCAST_OR_DIRECT" ? undefined : kind,
     violationType: violationCode,
     violationLabel,
     severity,

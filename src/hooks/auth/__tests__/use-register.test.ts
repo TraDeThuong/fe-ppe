@@ -41,7 +41,11 @@ describe("useRegister", () => {
     await result.current.mutateAsync(payload);
 
     assert.deepEqual(capturedPayload, payload);
-    assert.ok(toastCalls.success.includes("Đăng ký thành công!"));
+    assert.ok(
+      toastCalls.success.includes(
+        "Đăng ký thành công! Vui lòng kiểm tra email để kích hoạt tài khoản.",
+      ),
+    );
     assert.equal(onSuccessCalled, true);
   });
 
@@ -117,7 +121,11 @@ describe("useVerifyEmail", () => {
     await result.current.mutateAsync({ token: "verify-token-123" });
 
     assert.equal(captured.payload?.token, "verify-token-123");
-    assert.ok(toastCalls.success.includes("Xác thực email thành công!"));
+    assert.ok(
+      toastCalls.success.includes(
+        "Xác thực email thành công! Bạn có thể đăng nhập ngay bây giờ.",
+      ),
+    );
     assert.equal(onSuccessCalled, true);
   });
 
@@ -185,7 +193,11 @@ describe("useResendVerification", () => {
     await result.current.mutateAsync({ email: "resend@example.com" });
 
     assert.equal(captured.payload?.email, "resend@example.com");
-    assert.ok(toastCalls.success.includes("Đã gửi lại email!"));
+    assert.ok(
+      toastCalls.success.includes(
+        "Email xác thực đã được gửi lại. Vui lòng kiểm tra hộp thư.",
+      ),
+    );
     assert.equal(onSuccessCalled, true);
   });
 

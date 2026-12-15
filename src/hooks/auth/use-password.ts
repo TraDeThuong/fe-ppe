@@ -32,13 +32,11 @@ export function useForgotPassword(
     ...restOptions,
     mutationFn: (payload: ForgotPasswordPayload) => authService.forgotPassword(payload),
     onSuccess: async (...args) => {
-      const [data] = args;
       toast.success(
-        data.message ||
-          pickLocaleText(
-            "Nếu địa chỉ email tồn tại trong hệ thống, hướng dẫn đặt lại mật khẩu đã được gửi.",
-            "If the email address exists in our system, password reset instructions have been sent.",
-          ),
+        pickLocaleText(
+          "Nếu địa chỉ email tồn tại trong hệ thống, hướng dẫn đặt lại mật khẩu đã được gửi.",
+          "If the email address exists in our system, password reset instructions have been sent.",
+        ),
       );
       await onSuccess?.(...args);
     },
@@ -68,17 +66,15 @@ export function useResetPassword(
     ...restOptions,
     mutationFn: (payload: ResetPasswordPayload) => authService.resetPassword(payload),
     onSuccess: async (...args) => {
-      const [data] = args;
       tokenStore.clear();
       queryClient.clear();
       clearLoginPersistence();
       auth?.setUser(null);
       toast.success(
-        data.message ||
-          pickLocaleText(
-            "Đặt lại mật khẩu thành công! Vui lòng đăng nhập bằng mật khẩu mới.",
-            "Password reset successfully! Please sign in with your new password.",
-          ),
+        pickLocaleText(
+          "Đặt lại mật khẩu thành công! Vui lòng đăng nhập bằng mật khẩu mới.",
+          "Password reset successfully! Please sign in with your new password.",
+        ),
       );
       await onSuccess?.(...args);
     },
@@ -108,7 +104,6 @@ export function useChangePassword(
     ...restOptions,
     mutationFn: (payload: ChangePasswordPayload) => authService.changePassword(payload),
     onSuccess: async (...args) => {
-      const [data] = args;
       // Đặt cờ TRƯỚC setUser(null): guard (auth) layout sẽ đẩy về /login trơn
       // thay vì /login?next=%2Fchange-password, khớp router.replace của form
       markSkipNextOnce();
@@ -118,11 +113,10 @@ export function useChangePassword(
       auth?.setUser(null);
       eventBus.emit("auth:session-expired");
       toast.success(
-        data.message ||
-          pickLocaleText(
-            "Đổi mật khẩu thành công! Vui lòng đăng nhập lại với mật khẩu mới.",
-            "Password changed successfully! Please sign in again with your new password.",
-          ),
+        pickLocaleText(
+          "Đổi mật khẩu thành công! Vui lòng đăng nhập lại với mật khẩu mới.",
+          "Password changed successfully! Please sign in again with your new password.",
+        ),
       );
       await onSuccess?.(...args);
     },

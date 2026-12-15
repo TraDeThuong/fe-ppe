@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 import { AlertTriangle, Send, Mail } from "lucide-react";
 import { SculptedModal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
@@ -39,6 +39,7 @@ export function TestSendTemplateModal({
   const { user } = useAuth();
   const { locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
+  const fieldPrefix = useId();
   const { data: publicConfig } = usePublicConfig();
   const notificationsEnabled = isFeatureFlagEnabled(
     getConfig(publicConfig, SYSTEM_CONFIG_KEYS.notificationsEnabled, true),
@@ -56,7 +57,7 @@ export function TestSendTemplateModal({
       setVariablesText(JSON.stringify(DEFAULT_SAMPLE_VARIABLES, null, 2));
       setSubmitError(null);
     }
-  }, [open, user]);
+  }, [open, template?.code, user]);
 
   const testSendMutation = useTestSendNotificationTemplate({
     onSuccess: () => {
@@ -208,12 +209,14 @@ export function TestSendTemplateModal({
         ) : (
         /* Email nhận thử nghiệm */
         <div>
-          <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
+          <label htmlFor={`${fieldPrefix}-toEmail`} className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
             {isVietnamese ? "Địa chỉ Email nhận thử nghiệm" : "Test Recipient Email"}
           </label>
           <div className="relative">
             <Mail className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <input
+              id={`${fieldPrefix}-toEmail`}
+              name="toEmail"
               type="email"
               value={toEmail}
               onChange={(e) => setToEmail(e.target.value)}
@@ -231,10 +234,12 @@ export function TestSendTemplateModal({
 
         {/* Biến thử nghiệm JSON */}
         <div>
-          <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
+          <label htmlFor={`${fieldPrefix}-variables`} className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
             {isVietnamese ? "Các biến nội suy thử nghiệm (JSON)" : "Test Variables (JSON)"}
           </label>
           <textarea
+            id={`${fieldPrefix}-variables`}
+            name="variables"
             rows={6}
             value={variablesText}
             onChange={(e) => setVariablesText(e.target.value)}

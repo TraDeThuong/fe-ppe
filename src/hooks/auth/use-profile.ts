@@ -32,7 +32,7 @@ export function useUpdateProfile(
     ...restOptions,
     mutationFn: (payload: UpdateProfilePayload) => authService.updateProfile(payload),
     onSuccess: async (...args) => {
-      const [data, variables] = args;
+      const [, variables] = args;
       await queryClient.invalidateQueries({ queryKey: authKeys.me() });
 
       if (auth?.user) {
@@ -48,8 +48,7 @@ export function useUpdateProfile(
       }
 
       toast.success(
-        data.message ||
-          pickLocaleText("Cập nhật hồ sơ thành công!", "Profile updated successfully!"),
+        pickLocaleText("Cập nhật hồ sơ thành công!", "Profile updated successfully!"),
       );
       await onSuccess?.(...args);
     },
@@ -112,7 +111,10 @@ export function useAvatarUpload(
       const contentType = resolveContentType(file, explicitType);
 
       // Bước 1: Xin presigned URL
-      const { uploadUrl, key } = await authService.getAvatarUploadUrl({ contentType });
+      const { uploadUrl, key } = await authService.getAvatarUploadUrl({
+        contentType,
+        fileSize: file.size,
+      });
 
       // Bước 2: Upload trực tiếp file lên presigned URL (Cloudflare R2)
       await authService.uploadAvatarToPresignedUrl(uploadUrl, file, contentType);

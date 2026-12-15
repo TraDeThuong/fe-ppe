@@ -17,6 +17,7 @@ import {
   useRegenerateBackupCodes,
   useSetup2FA,
 } from "@/hooks/auth";
+import { useRetranslateFormErrors } from "@/hooks/auth/use-retranslate-form-errors";
 import { ApiError } from "@/lib/axios";
 import { PASSWORD_MAX_LENGTH } from "@/lib/password-policy";
 import { useAuth } from "@/contexts/AuthContext";
@@ -48,7 +49,7 @@ type ActionError =
  * - Đã bật: trạng thái + tạo lại mã dự phòng (TOTP + password) + tắt 2FA (code + password).
  */
 export function TwoFactorPanel() {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const { user } = useAuth();
 
   const [setupData, setSetupData] = useState<TwoFactorSetupResponse | null>(null);
@@ -99,6 +100,7 @@ export function TwoFactorPanel() {
     resolver: zodResolver(enableSchema),
     defaultValues: { code: "" },
   });
+  useRetranslateFormErrors(enableForm, locale);
 
   const enable = useEnable2FA({
     suppressToast: true,
@@ -161,6 +163,7 @@ export function TwoFactorPanel() {
     resolver: zodResolver(regenerateSchema),
     defaultValues: { code: "", password: "" },
   });
+  useRetranslateFormErrors(regenerateForm, locale);
 
   const regenerate = useRegenerateBackupCodes({
     suppressToast: true,
@@ -227,6 +230,7 @@ export function TwoFactorPanel() {
     resolver: zodResolver(disableSchema),
     defaultValues: { code: "", password: "" },
   });
+  useRetranslateFormErrors(disableForm, locale);
 
   const disable = useDisable2FA({
     suppressToast: true,
@@ -276,17 +280,17 @@ export function TwoFactorPanel() {
       {!twoFactorEnabled && !setupData && (
         <div className="flex flex-col gap-4 rounded-2xl border border-border/30 bg-transparent p-5 shadow-[4px_4px_10px_var(--shadow-dark),-4px_-4px_10px_var(--shadow-light)]">
           <div className="flex items-center gap-3">
-            <span className="flex size-10 items-center justify-center rounded-full border border-border/30 bg-transparent text-muted-foreground shadow-[inset_2px_2px_5px_var(--shadow-dark),inset_-2px_-2px_5px_var(--shadow-light)]">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border/30 bg-transparent text-muted-foreground shadow-[inset_2px_2px_5px_var(--shadow-dark),inset_-2px_-2px_5px_var(--shadow-light)]">
               <ShieldOff className="size-5" aria-hidden="true" />
             </span>
-            <div>
+            <div className="min-w-0">
               <h3 className="font-semibold text-foreground">{t("security.2fa.disabledTitle")}</h3>
               <p className="mt-0.5 text-xs text-muted-foreground">
                 {t("security.2fa.disabledMessage")}
               </p>
             </div>
           </div>
-          <Button type="button" disabled={setup.isPending} onClick={() => setup.mutate()}>
+          <Button type="button" className="w-full" disabled={setup.isPending} onClick={() => setup.mutate()}>
             {setup.isPending ? (
               <span className="inline-flex items-center gap-2">
                 <Loader2 className="size-4 animate-spin" aria-hidden="true" />
@@ -340,6 +344,7 @@ export function TwoFactorPanel() {
               error={enableForm.formState.errors.code?.message}
             >
               <Input
+                id="twoFactorSetupCode"
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 maxLength={6}
@@ -376,10 +381,10 @@ export function TwoFactorPanel() {
       {twoFactorEnabled && (
         <div className="flex flex-col gap-4">
           <div className="flex items-center gap-3 rounded-2xl border border-success/30 bg-transparent p-5 shadow-[4px_4px_10px_var(--shadow-dark),-4px_-4px_10px_var(--shadow-light)]">
-            <span className="flex size-10 items-center justify-center rounded-full bg-success/15 text-success">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-success/15 text-success">
               <ShieldCheck className="size-5" aria-hidden="true" />
             </span>
-            <div>
+            <div className="min-w-0">
               <h3 className="font-semibold text-foreground">{t("security.2fa.enabledTitle")}</h3>
               <p className="mt-0.5 text-xs text-muted-foreground">
                 {t("security.2fa.statusOn")}
@@ -393,7 +398,11 @@ export function TwoFactorPanel() {
               type="button"
               variant="outline"
               className="w-full"
-              onClick={() => setShowRegenerate((v) => !v)}
+              onClick={() => {
+                setShowRegenerate((v) => !v);
+                setRegenerateError({ kind: "none" });
+                regenerateForm.reset();
+              }}
             >
               {t("security.2fa.regenerate")}
             </Button>
@@ -416,6 +425,7 @@ export function TwoFactorPanel() {
                   error={regenerateForm.formState.errors.code?.message}
                 >
                   <Input
+                    id="regenerateCode"
                     inputMode="numeric"
                     autoComplete="one-time-code"
                     maxLength={6}
@@ -430,6 +440,7 @@ export function TwoFactorPanel() {
                   error={regenerateForm.formState.errors.password?.message}
                 >
                   <PasswordInput
+                    id="regeneratePassword"
                     autoComplete="current-password"
                     disabled={regenerate.isPending}
                     {...regenerateForm.register("password")}
@@ -467,7 +478,11 @@ export function TwoFactorPanel() {
               type="button"
               variant="outline"
               className="w-full border-danger/40 text-danger hover:bg-danger/10 hover:text-danger"
-              onClick={() => setShowDisable((v) => !v)}
+              onClick={() => {
+                setShowDisable((v) => !v);
+                setDisableError({ kind: "none" });
+                disableForm.reset();
+              }}
             >
               {t("security.2fa.disable")}
             </Button>
@@ -490,6 +505,7 @@ export function TwoFactorPanel() {
                   error={disableForm.formState.errors.code?.message}
                 >
                   <Input
+                    id="disableCode"
                     autoComplete="one-time-code"
                     maxLength={11}
                     placeholder="••••••"
@@ -503,6 +519,7 @@ export function TwoFactorPanel() {
                   error={disableForm.formState.errors.password?.message}
                 >
                   <PasswordInput
+                    id="disablePassword"
                     autoComplete="current-password"
                     disabled={disable.isPending}
                     {...disableForm.register("password")}

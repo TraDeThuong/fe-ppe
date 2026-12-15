@@ -83,12 +83,15 @@ export function NotificationEmailLogsTab({
           <div className="relative min-w-[200px]">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <input
+              id="email-logs-search"
+              name="toEmail"
               type="text"
               value={toEmail}
               onChange={(e) => {
                 setToEmail(e.target.value);
                 setPage(1);
               }}
+              aria-label={isVietnamese ? "Tìm theo email nhận" : "Search recipient email"}
               placeholder={isVietnamese ? "Tìm theo email nhận..." : "Search recipient email..."}
               className="w-full rounded-xl border border-border/40 bg-background py-1.5 pl-8 pr-7 text-xs text-foreground shadow-[inset_2px_2px_4px_var(--shadow-dark)] outline-none focus:border-primary/50"
             />
@@ -108,6 +111,9 @@ export function NotificationEmailLogsTab({
           </div>
           {/* Status Select */}
           <select
+            id="email-logs-status-filter"
+            name="emailLogStatus"
+            aria-label={isVietnamese ? "Lọc trạng thái gửi email" : "Filter email status"}
             value={statusFilter}
             onChange={(e) => {
               setStatusFilter(e.target.value);
@@ -116,10 +122,10 @@ export function NotificationEmailLogsTab({
             className="rounded-xl border border-border/40 bg-background px-3 py-1.5 text-xs text-foreground shadow-[inset_2px_2px_4px_var(--shadow-dark)] outline-none focus:border-primary/50"
           >
             <option value="ALL">{isVietnamese ? "Tất cả trạng thái" : "All Statuses"}</option>
-            <option value="SENT">{isVietnamese ? "Thành công (SENT)" : "Sent (SENT)"}</option>
-            <option value="PROCESSING">{isVietnamese ? "Đang xử lý (PROCESSING)" : "Processing (PROCESSING)"}</option>
-            <option value="PENDING">{isVietnamese ? "Chờ gửi (PENDING)" : "Pending (PENDING)"}</option>
-            <option value="FAILED">{isVietnamese ? "Thất bại (FAILED)" : "Failed (FAILED)"}</option>
+            <option value="SENT">{isVietnamese ? "Thành công" : "Sent"}</option>
+            <option value="PROCESSING">{isVietnamese ? "Đang xử lý" : "Processing"}</option>
+            <option value="PENDING">{isVietnamese ? "Chờ gửi" : "Pending"}</option>
+            <option value="FAILED">{isVietnamese ? "Thất bại" : "Failed"}</option>
           </select>
           <TableRefresh />
         </div>
@@ -131,7 +137,7 @@ export function NotificationEmailLogsTab({
       id: "toEmail",
       header: isVietnamese ? "Người nhận (Email)" : "Recipient (Email)",
       accessorFn: (log) => log.toEmail,
-      enableSorting: true,
+      enableSorting: false,
       cell: ({ row }) => {
         const log = row.original;
         return <div className={"font-mono font-medium text-foreground"}>
@@ -143,7 +149,7 @@ export function NotificationEmailLogsTab({
       id: "subject",
       header: isVietnamese ? "Tiêu đề email" : "Subject",
       accessorFn: (log) => log.subject,
-      enableSorting: true,
+      enableSorting: false,
       cell: ({ row }) => {
         const log = row.original;
         return <div className={"font-semibold max-w-xs"}>
@@ -160,7 +166,7 @@ export function NotificationEmailLogsTab({
       id: "templateCode",
       header: isVietnamese ? "Mã khuôn mẫu" : "Template Key",
       accessorFn: (log) => log.templateKey,
-      enableSorting: true,
+      enableSorting: false,
       cell: ({ row }) => {
         const log = row.original;
         return <div className={"font-mono text-[11px] text-muted-foreground"}>
@@ -172,7 +178,7 @@ export function NotificationEmailLogsTab({
       id: "status",
       header: isVietnamese ? "Trạng thái" : "Status",
       accessorFn: (log) => log.status,
-      enableSorting: true,
+      enableSorting: false,
       cell: ({ row }) => {
         const log = row.original;
         return <div className={"text-center"}>
@@ -204,7 +210,7 @@ export function NotificationEmailLogsTab({
       id: "attempts",
       header: isVietnamese ? "Lần thử" : "Attempts",
       accessorFn: (log) => log.attempts,
-      enableSorting: true,
+      enableSorting: false,
       cell: ({ row }) => {
         const log = row.original;
         return <div className={"text-center font-mono text-[11px]"}>
@@ -216,7 +222,7 @@ export function NotificationEmailLogsTab({
       id: "sentAt",
       header: isVietnamese ? "Thời gian gửi" : "Sent At",
       accessorFn: (log) => log.sentAt ?? log.createdAt,
-      enableSorting: true,
+      enableSorting: false,
       cell: ({ row }) => {
         const log = row.original;
         const formatOpts: Intl.DateTimeFormatOptions = {
@@ -249,11 +255,23 @@ export function NotificationEmailLogsTab({
             <button
               type="button"
               onClick={() => handleRetry(log.id)}
-              disabled={retryMutation.isPending}
+              disabled={retryMutation.isPending && retryMutation.variables === log.id}
               className="inline-flex items-center gap-1 rounded-lg border border-primary/30 bg-background px-2.5 py-1 text-xs font-semibold text-primary shadow-[2px_2px_4px_var(--shadow-dark)] hover:bg-primary/10 active:shadow-[inset_1px_1px_2px_var(--shadow-dark)] disabled:opacity-40"
             >
-              <RefreshCw className="size-3" />
-              <span>{isVietnamese ? "Gửi lại" : "Retry"}</span>
+              <RefreshCw
+                className={`size-3 ${
+                  retryMutation.isPending && retryMutation.variables === log.id ? "animate-spin" : ""
+                }`}
+              />
+              <span>
+                {retryMutation.isPending && retryMutation.variables === log.id
+                  ? isVietnamese
+                    ? "Đang thử lại..."
+                    : "Retrying..."
+                  : isVietnamese
+                    ? "Gửi lại"
+                    : "Retry"}
+              </span>
             </button>
           )}
         </div>;
