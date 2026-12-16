@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   CheckCircle2,
   AlertCircle,
@@ -11,6 +11,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { AuditActionBadge } from "@/components/features/audit-logs";
 import { useAuditLogs } from "@/hooks/audit";
 import { useCan } from "@/hooks/use-can";
 import { useLocale } from "@/providers/locale-provider";
@@ -25,6 +26,10 @@ export function UserAuditTab({ user }: UserAuditTabProps) {
   const isVietnamese = locale === "vi-VN";
   const canReadAudit = useCan()("AUDIT_LOG_READ");
   const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    setPage(1);
+  }, [user.id]);
 
   const { data: auditData, isLoading, isError, refetch } = useAuditLogs(
     {
@@ -107,10 +112,8 @@ export function UserAuditTab({ user }: UserAuditTabProps) {
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold font-mono text-foreground uppercase">
-                          {log.action}
-                        </span>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <AuditActionBadge action={log.action} />
                         {log.targetType && (
                           <span className="px-1.5 py-0.2 rounded border border-border/60 bg-muted/40 text-muted-foreground text-[10px] font-mono">
                             {log.targetType}

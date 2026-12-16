@@ -2,11 +2,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   AlertTriangle,
   Clock3,
   Fingerprint,
+  KeyRound,
   Loader2,
   MailCheck,
   ShieldAlert,
@@ -23,8 +25,10 @@ import {
   shouldToastError,
   useRequestDeactivate,
 } from "@/hooks/auth";
+import { useRetranslateFormErrors } from "@/hooks/auth/use-retranslate-form-errors";
 import { ApiError } from "@/lib/axios";
 import { PASSWORD_MAX_LENGTH } from "@/lib/password-policy";
+import { useAuth } from "@/contexts/AuthContext";
 import { useLocale } from "@/providers/locale-provider";
 import { ErrorCode } from "@/types";
 
@@ -36,7 +40,8 @@ interface DeactivateFormValues {
 const REASON_MAX_LENGTH = 500;
 
 export function DeactivatePanel() {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const { user } = useAuth();
   const [requested, setRequested] = useState(false);
   const [failure, setFailure] = useState<{
     kind: "none" | "invalid" | "generic";
@@ -68,6 +73,7 @@ export function DeactivatePanel() {
     resolver: zodResolver(schema),
     defaultValues: { password: "", reason: "" },
   });
+  useRetranslateFormErrors(form, locale);
 
   const reasonValue = form.watch("reason") ?? "";
 
@@ -275,7 +281,36 @@ export function DeactivatePanel() {
         </div>
       </div>
 
-      {/* Form */}
+      {/* Form / Social-only no-password notice */}
+      {user?.hasPassword === false ? (
+        <div
+          data-testid="deactivate-no-password-notice"
+          className="relative px-5 pb-6 pt-5 sm:px-7 sm:pb-7"
+        >
+          <div className="flex flex-col gap-4 rounded-2xl border border-amber-500/30 bg-amber-500/[0.06] p-4 sm:p-5">
+            <div className="flex items-start gap-3">
+              <KeyRound className="mt-0.5 size-5 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+              <div className="space-y-1">
+                <p className="text-sm font-semibold text-foreground">
+                  {t("security.deactivate.noPasswordTitle")}
+                </p>
+                <p className="text-xs leading-5 text-muted-foreground">
+                  {t("security.deactivate.noPasswordNotice")}
+                </p>
+              </div>
+            </div>
+            <div>
+              <Link
+                href="/settings/security?tab=password"
+                className="inline-flex items-center gap-2 rounded-xl border border-primary/30 bg-primary/10 px-4 py-2 text-xs font-semibold text-primary transition-colors hover:bg-primary/15"
+              >
+                <KeyRound className="size-3.5" aria-hidden="true" />
+                {t("security.deactivate.goSetPassword")}
+              </Link>
+            </div>
+          </div>
+        </div>
+      ) : (
       <form
         onSubmit={form.handleSubmit(onSubmit)}
         noValidate
@@ -305,6 +340,7 @@ export function DeactivatePanel() {
             error={form.formState.errors.password?.message}
           >
             <PasswordInput
+              id="deactivatePassword"
               autoComplete="current-password"
               disabled={isPending}
               className="mt-2"
@@ -324,6 +360,7 @@ export function DeactivatePanel() {
             error={form.formState.errors.reason?.message}
           >
             <Textarea
+              id="deactivateReason"
               rows={3}
               maxLength={REASON_MAX_LENGTH}
               placeholder={t("security.deactivate.reasonPlaceholder")}
@@ -420,6 +457,7 @@ export function DeactivatePanel() {
           </p>
         </div>
       </form>
+      )}
     </section>
   );
 }

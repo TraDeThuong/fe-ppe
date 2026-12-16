@@ -42,7 +42,6 @@ export function useCreateZone() {
       queryClient.invalidateQueries({ queryKey: [...siteKeys.all, "all-zones"] });
       queryClient.invalidateQueries({ queryKey: siteKeys.detail(siteId) });
       queryClient.invalidateQueries({ queryKey: siteKeys.lists() });
-      queryClient.invalidateQueries({ queryKey: siteKeys.all });
       queryClient.invalidateQueries({ queryKey: cameraKeys.all });
       toast.success(
         pickLocaleText(
@@ -115,7 +114,6 @@ export function useDeleteZone() {
       queryClient.invalidateQueries({ queryKey: [...siteKeys.all, "all-zones"] });
       queryClient.invalidateQueries({ queryKey: siteKeys.detail(siteId) });
       queryClient.invalidateQueries({ queryKey: siteKeys.lists() });
-      queryClient.invalidateQueries({ queryKey: siteKeys.all });
       queryClient.invalidateQueries({ queryKey: cameraKeys.all });
       toast.success(
         name

@@ -5,6 +5,7 @@ import { useContext } from "react";
 import { AuthContext } from "@/contexts/AuthContext";
 import { eventBus } from "@/lib/event-bus";
 import { pickLocaleText } from "@/lib/i18n-runtime";
+import { clearLoginPersistence } from "@/lib/session-manager";
 import { toast } from "@/lib/toast";
 import { tokenStore } from "@/lib/token";
 import { authService } from "@/services/auth.service";
@@ -31,13 +32,11 @@ export function useRequestDeactivate(
     mutationFn: (payload: DeactivateRequestPayload) =>
       authService.requestDeactivate(payload),
     onSuccess: async (...args) => {
-      const [data] = args;
       toast.success(
-        data.message ||
-          pickLocaleText(
-            "Yêu cầu vô hiệu hóa tài khoản đã được ghi nhận. Vui lòng kiểm tra email để xác nhận trong vòng 15 phút.",
-            "Account deactivation requested. Please check your email to confirm within 15 minutes.",
-          ),
+        pickLocaleText(
+          "Yêu cầu vô hiệu hóa tài khoản đã được ghi nhận. Vui lòng kiểm tra email để xác nhận trong vòng 15 phút.",
+          "Account deactivation requested. Please check your email to confirm within 15 minutes.",
+        ),
       );
       await onSuccess?.(...args);
     },
@@ -68,17 +67,16 @@ export function useConfirmDeactivate(
     mutationFn: (payload: DeactivateConfirmPayload) =>
       authService.confirmDeactivate(payload),
     onSuccess: async (...args) => {
-      const [data] = args;
       tokenStore.clear();
       queryClient.clear();
+      clearLoginPersistence();
       auth?.setUser(null);
       eventBus.emit("auth:session-expired");
       toast.success(
-        data.message ||
-          pickLocaleText(
-            "Tài khoản của bạn đã được vô hiệu hóa thành công.",
-            "Your account has been deactivated.",
-          ),
+        pickLocaleText(
+          "Tài khoản của bạn đã được vô hiệu hóa thành công.",
+          "Your account has been deactivated.",
+        ),
       );
       await onSuccess?.(...args);
     },

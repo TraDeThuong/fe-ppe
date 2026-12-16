@@ -82,6 +82,23 @@ describe("Incident Workflow & Role-Based SSE Signal Classification", () => {
       assert.strictEqual(officer.kind, "OFFICER_RESOLVED_REPORT");
       assert.strictEqual(officer.shouldTriggerBellAndToast, false);
     });
+
+    it("triggers bell & toast as BROADCAST_OR_DIRECT for non-incident broadcast/direct alerts including SAFETY_OFFICER", () => {
+      const broadcastPayload = {
+        title: "Bảo trì hệ thống lúc 22:00",
+        content: "Vui lòng lưu công việc trước giờ bảo trì.",
+        severity: "NORMAL",
+      };
+
+      const officer = classifyIncidentAlert(broadcastPayload, "notification:broadcast", "SAFETY_OFFICER");
+      assert.strictEqual(officer.kind, "BROADCAST_OR_DIRECT");
+      assert.strictEqual(officer.shouldTriggerBellAndToast, true);
+      assert.strictEqual(officer.toastSeverity, "NORMAL");
+
+      const user = classifyIncidentAlert(broadcastPayload, "notification:new", "USER");
+      assert.strictEqual(user.kind, "BROADCAST_OR_DIRECT");
+      assert.strictEqual(user.shouldTriggerBellAndToast, true);
+    });
   });
 
   describe("isIncidentAssignedToUser", () => {

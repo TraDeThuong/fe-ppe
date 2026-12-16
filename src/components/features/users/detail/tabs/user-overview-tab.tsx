@@ -20,6 +20,7 @@ import {
 import { PhoneReveal } from "@/components/ui/phone-reveal";
 import { useLocale } from "@/providers/locale-provider";
 import { ResourceAuditTrailCard } from "@/components/features/audit-logs";
+import { getRoleLabel, isAdminRole } from "@/lib/roles";
 import { toast } from "@/lib/toast";
 import { getSiteRoleDetails } from "../user-detail-utils";
 import type { UserResponseDto, SiteItem } from "@/types";
@@ -44,18 +45,24 @@ export function UserOverviewTab({
   onEditClick,
   onAssignSitesClick,
 }: UserOverviewTabProps) {
-  const { locale } = useLocale();
+  const { t, locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
   const [copiedId, setCopiedId] = useState(false);
 
-  const handleCopyId = () => {
-    navigator.clipboard.writeText(user.id);
-    setCopiedId(true);
-    toast.success(isVietnamese ? "Đã sao chép User ID" : "Copied User ID");
-    setTimeout(() => setCopiedId(false), 2000);
+  const handleCopyId = async () => {
+    try {
+      await navigator.clipboard.writeText(user.id);
+      setCopiedId(true);
+      toast.success(isVietnamese ? "Đã sao chép User ID" : "Copied User ID");
+      setTimeout(() => setCopiedId(false), 2000);
+    } catch {
+      toast.error(isVietnamese ? "Không thể sao chép tự động" : "Clipboard copy failed");
+    }
   };
 
   const roleName = user.role?.name || "USER";
+  const roleLabel = getRoleLabel(roleName, t) || roleName;
+  const isTargetAdmin = isAdminRole(roleName);
   const is2FA = Boolean(user.twoFactorEnabled);
   const assignedSiteCount = canReadSites
     ? userSites.length
@@ -152,8 +159,8 @@ export function UserOverviewTab({
                   <Shield size={13} className="text-primary" />
                   {isVietnamese ? "Vai trò RBAC" : "RBAC Role"}
                 </span>
-                <span className="rounded-full bg-background px-2.5 py-0.5 font-mono text-[10px] font-extrabold uppercase text-primary shadow-[2.5px_2.5px_5px_var(--shadow-dark),-2.5px_-2.5px_5px_var(--shadow-light)]">
-                  {roleName}
+                <span className="rounded-full bg-background px-2.5 py-0.5 text-[11px] font-extrabold text-primary shadow-[2.5px_2.5px_5px_var(--shadow-dark),-2.5px_-2.5px_5px_var(--shadow-light)]">
+                  {roleLabel}
                 </span>
               </div>
 
@@ -175,7 +182,7 @@ export function UserOverviewTab({
                   <span
                     className={`size-1.5 rounded-full ${
                       is2FA
-                        ? "bg-primary shadow-[0_0_6px_hsl(var(--primary))]"
+                        ? "bg-primary shadow-[0_0_6px_var(--primary)]"
                         : "bg-muted-foreground/50"
                     }`}
                   />
@@ -229,12 +236,22 @@ export function UserOverviewTab({
                       : "Assigned Construction Sites"}
                   </h3>
                   <p className="mt-0.5 font-mono text-[11px] font-semibold text-muted-foreground">
-                    {assignedSiteCount} {isVietnamese ? "công trường" : "sites"}
+                    {isTargetAdmin
+                      ? isVietnamese
+                        ? "Toàn hệ thống"
+                        : "All sites (System Admin)"
+                      : `${assignedSiteCount} ${
+                          isVietnamese
+                            ? "công trường"
+                            : assignedSiteCount === 1
+                              ? "site"
+                              : "sites"
+                        }`}
                   </p>
                 </div>
               </div>
 
-              {canReadSites && (
+              {canReadSites && !isTargetAdmin && (
                 <button
                   type="button"
                   onClick={() => onSelectTab("sites")}
@@ -250,11 +267,19 @@ export function UserOverviewTab({
             </div>
 
             <div className="rounded-[20px] bg-background p-3 shadow-[inset_4px_4px_9px_var(--shadow-dark),inset_-4px_-4px_9px_var(--shadow-light)]">
-              {!canReadSites ? (
+              {isTargetAdmin ? (
+                <div className="py-6 text-center text-xs text-muted-foreground">
+                  {isVietnamese
+                    ? "Tài khoản Quản trị viên có toàn quyền giám sát trên tất cả công trường."
+                    : "System Administrators automatically have full access across all sites."}
+                </div>
+              ) : !canReadSites ? (
                 <div className="py-6 text-center text-xs text-muted-foreground">
                   {isVietnamese
                     ? `Tài khoản được gán ${assignedSiteCount} công trường trong phạm vi truy cập.`
-                    : `Account has ${assignedSiteCount} assigned site(s) in its access scope.`}
+                    : `Account has ${assignedSiteCount} assigned ${
+                        assignedSiteCount === 1 ? "site" : "sites"
+                      } in its access scope.`}
                 </div>
               ) : userSites.length === 0 ? (
                 <div className="flex flex-col items-center justify-center gap-2.5 py-6 text-center text-xs text-muted-foreground">
@@ -334,7 +359,7 @@ export function UserOverviewTab({
               </h3>
               <p className="text-xs text-muted-foreground">
                 {isVietnamese
-                  ? "Dữ liệu sự cố và phân công xử lý được quản lý tập trung tại Trung tâm Sự cố (Incident Service)."
+                  ? "Dữ liệu sự cố và phân công xử lý được quản lý tập trung tại Trung tâm Sự cố."
                   : "Incident records and dispatches are managed centrally in the Incident Console."}
               </p>
               {canReadSites && userSites.length > 0 && (

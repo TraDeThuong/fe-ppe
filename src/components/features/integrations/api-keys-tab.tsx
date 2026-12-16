@@ -167,9 +167,17 @@ export function ApiKeysTab({
 
   const handleCopySecret = async () => {
     if (!createdSecret?.key) return;
-    await navigator.clipboard.writeText(createdSecret.key);
-    setCopiedSecret(true);
-    toast.success(isVi ? "Đã sao chép khóa bí mật" : "Copied API key");
+    try {
+      await navigator.clipboard.writeText(createdSecret.key);
+      setCopiedSecret(true);
+      toast.success(isVi ? "Đã sao chép khóa bí mật" : "Copied API key");
+    } catch {
+      toast.error(
+        isVi
+          ? "Không thể sao chép tự động. Vui lòng bôi đen và sao chép thủ công."
+          : "Unable to copy automatically. Please copy the key manually.",
+      );
+    }
   };
 
   const handleToggle = async (item: ApiKeyItemDto) => {
@@ -373,7 +381,7 @@ export function ApiKeysTab({
                 <div className="flex flex-wrap gap-1.5">
                   {item.permissions.length === 0 ? (
                     <span className="text-[11px] italic text-muted-foreground">
-                      {isVi ? "Không gán quyền (chỉ trigger job)" : "No RBAC permissions"}
+                      {isVi ? "Chưa gán quyền" : "No permissions assigned"}
                     </span>
                   ) : (
                     item.permissions.slice(0, 6).map((perm) => (

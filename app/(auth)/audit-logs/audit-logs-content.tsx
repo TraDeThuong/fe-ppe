@@ -6,10 +6,12 @@ import { HelpCircle, ShieldCheck } from "lucide-react";
 
 import { ApiError } from "@/lib/axios";
 import { mapTableSort } from "@/lib/table-utils";
+import { useAuth } from "@/contexts/AuthContext";
 import { useCan } from "@/hooks/use-can";
 import { useTableState } from "@/hooks/use-table-state";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/features/app-shell/page-header";
+import { PageSkeleton } from "@/components/features/app-shell/page-skeleton";
 import {
   AUDIT_SEARCH_MAX_LENGTH,
   AuditDetailDrawer,
@@ -48,7 +50,9 @@ const URL_TO_STAT: Record<string, AuditStatKey> = {
 export default function AuditLogsContent() {
   const { t, locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
+  const { status: authStatus } = useAuth();
   const can = useCan();
+  const canReadAudit = authStatus === "authenticated" && can("AUDIT_LOG_READ");
   const canExport = can("AUDIT_LOG_EXPORT");
   const router = useRouter();
   const pathname = usePathname();
@@ -130,7 +134,7 @@ export default function AuditLogsContent() {
   const debouncedSearch = useDebounce(normalizedSearch, 350);
   const isSearchPending = normalizedSearch !== debouncedSearch;
   const isDateRangeInvalid = Boolean(startDate && endDate && startDate > endDate);
-  const canQueryLogs = !isDateRangeInvalid && !isSearchPending;
+  const canQueryLogs = canReadAudit && !isDateRangeInvalid && !isSearchPending;
 
   // Modals state
   const [selectedRecordId, setSelectedRecordId] = useState<string | null>(null);
@@ -145,7 +149,7 @@ export default function AuditLogsContent() {
     refetch: refetchSummary,
   } = useAuditSummary(
     { startDate: startDate || undefined, endDate: endDate || undefined },
-    { enabled: !isDateRangeInvalid },
+    { enabled: canReadAudit && !isDateRangeInvalid },
   );
 
   const effectiveCategory = useMemo(() => {
@@ -175,7 +179,9 @@ export default function AuditLogsContent() {
     { enabled: canQueryLogs },
   );
 
-  const { data: detailData, isLoading: isLoadingDetail } = useAuditDetail(selectedRecordId);
+  const { data: detailData, isLoading: isLoadingDetail } = useAuditDetail(
+    canReadAudit ? selectedRecordId : null,
+  );
   const { mutateAsync: exportLogs, isPending: isExporting } = useExportAuditLogs();
 
   const hasToolbarFilters = Boolean(
@@ -269,8 +275,12 @@ export default function AuditLogsContent() {
     />
   );
 
+  if (authStatus === "loading") {
+    return <PageSkeleton variant="table" />;
+  }
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-20">
       {/* 1. Header Trang & Huy hiệu An ninh WORM */}
       <PageHeader
         icon={ShieldCheck}

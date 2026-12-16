@@ -1,11 +1,13 @@
 import { apiClient } from "@/lib/axios";
 import { unwrapArray, unwrapData, unwrapPaginated } from "@/lib/api-unwrap";
 import type {
+  CameraAuditLogItem,
   CameraConfigItem,
   CameraHealthLogItem,
   CameraItem,
   CameraQueryParams,
   CameraSiteCountItem,
+  CameraStatusCountsItem,
   CameraStreamItem,
   CreateCameraPayload,
   CreateCameraStreamPayload,
@@ -172,19 +174,34 @@ export const cameraService = {
 
   /**
    * GET /api/v1/cameras/status-counts
-   * Đếm số lượng camera theo trạng thái kết nối (total, online, offline).
+   * Đếm số lượng camera theo trạng thái kết nối (total, online, offline, optional breakdown).
    */
   async getStatusCounts(
     siteId?: string,
-  ): Promise<{ total: number; online: number; offline: number }> {
+    options?: { includeBreakdown?: boolean; signal?: AbortSignal },
+  ): Promise<CameraStatusCountsItem> {
+    const params: Record<string, string> = {};
+    if (siteId) params.siteId = siteId;
+    if (options?.includeBreakdown) params.includeBreakdown = "true";
     const res = await apiClient.get<unknown, any>("/cameras/status-counts", {
-      params: siteId ? { siteId } : undefined,
+      params: Object.keys(params).length > 0 ? params : undefined,
+      signal: options?.signal,
     });
-    const data = unwrapData<{ total?: number; online?: number; offline?: number }>(res);
+    const data = unwrapData<CameraStatusCountsItem>(res);
     return {
       total: Number(data?.total ?? 0),
       online: Number(data?.online ?? 0),
       offline: Number(data?.offline ?? 0),
+      ...(data?.offlineOnly !== undefined
+        ? { offlineOnly: Number(data.offlineOnly ?? 0) }
+        : {}),
+      ...(data?.error !== undefined ? { error: Number(data.error ?? 0) } : {}),
+      ...(data?.maintenance !== undefined
+        ? { maintenance: Number(data.maintenance ?? 0) }
+        : {}),
+      ...(data?.connecting !== undefined
+        ? { connecting: Number(data.connecting ?? 0) }
+        : {}),
     };
   },
 
@@ -227,5 +244,19 @@ export const cameraService = {
       { params },
     );
     return unwrapArray<CameraHealthLogItem>(res);
+  },
+
+  /**
+   * GET /api/v1/cameras/:id/audit-logs
+   * Lấy nhật ký kiểm toán thao tác trên thiết bị camera.
+   */
+  async getAuditLogs(
+    id: string,
+    params?: { page?: number; limit?: number },
+  ): Promise<{ items: CameraAuditLogItem[]; meta?: PaginationMeta }> {
+    const res = await apiClient.get<unknown>(`/cameras/${id}/audit-logs`, {
+      params,
+    });
+    return unwrapPaginated<CameraAuditLogItem>(res);
   },
 };

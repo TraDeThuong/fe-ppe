@@ -125,7 +125,7 @@ export function CronResult({ result }: { result: CronJobExecutionResult }) {
           <p className="mt-1 font-mono text-xl font-black text-foreground">
             {number.format(result.durationMs)}
             <span className="ml-1 text-xs font-normal text-muted-foreground">
-              ms (miliseconds)
+              ms
             </span>
           </p>
         </div>

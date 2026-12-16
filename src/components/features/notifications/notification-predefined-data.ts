@@ -12,12 +12,15 @@ export interface PredefinedTemplateItem {
   severity: NotificationSeverity;
   soundPreset: SoundPreset;
   subjectTemplate: string;
+  subjectTemplateEn?: string;
   contentTemplate: string;
+  contentTemplateEn?: string;
   placeholders: Array<{
     key: string;
     label: string;
     labelEn: string;
     sample: string;
+    sampleEn?: string;
   }>;
   isSystem: boolean;
   description: string;
@@ -256,12 +259,15 @@ export const PREDEFINED_SYSTEM_TEMPLATES: PredefinedTemplateItem[] = [
     severity: "HIGH",
     soundPreset: "warning",
     subjectTemplate: "Cảnh báo bảo mật: Phát hiện đăng nhập từ thiết bị mới",
+    subjectTemplateEn: "Security Alert: New device sign-in detected",
     contentTemplate:
       "Tài khoản Smart PPE của bạn vừa đăng nhập từ thiết bị [{{deviceName}}], IP [{{ipAddress}}] tại [{{location}}] vào lúc {{timestamp}}. Nếu đây không phải là bạn, hãy đổi mật khẩu ngay lập tức.",
+    contentTemplateEn:
+      "Your Smart PPE account just signed in from device [{{deviceName}}], IP [{{ipAddress}}] at [{{location}}] at {{timestamp}}. If this was not you, change your password immediately.",
     placeholders: [
-      { key: "deviceName", label: "Thiết bị & Trình duyệt", labelEn: "Device & Browser", sample: "Chrome trên Windows 11" },
+      { key: "deviceName", label: "Thiết bị & Trình duyệt", labelEn: "Device & Browser", sample: "Chrome trên Windows 11", sampleEn: "Chrome on Windows 11" },
       { key: "ipAddress", label: "Địa chỉ IP", labelEn: "IP Address", sample: "14.161.42.188" },
-      { key: "location", label: "Vị trí ước tính", labelEn: "Estimated Location", sample: "TP. Hồ Chí Minh, Việt Nam" },
+      { key: "location", label: "Vị trí ước tính", labelEn: "Estimated Location", sample: "TP. Hồ Chí Minh, Việt Nam", sampleEn: "Ho Chi Minh City, Vietnam" },
       { key: "timestamp", label: "Thời điểm đăng nhập", labelEn: "Login Time", sample: "08:14 28/10/2026" },
     ],
     isSystem: true,

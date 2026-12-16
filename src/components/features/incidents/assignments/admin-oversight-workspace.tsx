@@ -48,6 +48,7 @@ import type {
   AdminGroupMode,
   AssignmentFilterState,
   AssignmentFormatters,
+  AssignmentLoadMoreControls,
   AssignmentResponsibilityContext,
   AssignmentRowActions,
   DispatchedGroupView,
@@ -71,6 +72,9 @@ export interface AdminOversightWorkspaceProps {
   siteFilter: string;
   onSiteChange: (siteId: string) => void;
   sites: SiteItem[];
+  fromDate?: string;
+  toDate?: string;
+  onDateRangeChange?: (fromDate: string, toDate: string) => void;
   incidents?: IncidentItem[];
   dispatchedGroups?: DispatchedGroupView[];
   usersById?: ReadonlyMap<string, ResponsiblePersonRef>;
@@ -86,6 +90,8 @@ export interface AdminOversightWorkspaceProps {
   rowActions: AssignmentRowActions;
   onBatchDispatch: (items: IncidentItem[]) => void;
   onBatchClose: (items: IncidentItem[]) => void;
+  loadMore?: AssignmentLoadMoreControls;
+  hasMoreRecords?: boolean;
 }
 
 export function AdminOversightWorkspace({
@@ -94,6 +100,9 @@ export function AdminOversightWorkspace({
   siteFilter,
   onSiteChange,
   sites,
+  fromDate = "",
+  toDate = "",
+  onDateRangeChange,
   incidents,
   dispatchedGroups = [],
   usersById = new Map(),
@@ -109,6 +118,8 @@ export function AdminOversightWorkspace({
   rowActions,
   onBatchDispatch,
   onBatchClose,
+  loadMore,
+  hasMoreRecords = false,
 }: AdminOversightWorkspaceProps) {
   const { locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
@@ -219,6 +230,9 @@ export function AdminOversightWorkspace({
           siteFilter={siteFilter}
           onSiteChange={onSiteChange}
           sites={sites}
+          fromDate={fromDate}
+          toDate={toDate}
+          onDateRangeChange={onDateRangeChange}
           summaryText={
             isDynamicGroupMode
               ? isVietnamese
@@ -891,8 +905,24 @@ export function AdminOversightWorkspace({
                 responsibilityContext={responsibilityContext}
                 formatters={formatters}
                 rowActions={rowActions}
+                loadMore={loadMore}
               />
             ))}
+
+            {hasMoreRecords && loadMore && dynamicGroupsPage.items[0] && loadMore.canLoad(dynamicGroupsPage.items[0]) && (
+              <div className="flex justify-center pt-1">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={loadMore.isLoading(dynamicGroupsPage.items[0])}
+                  onClick={() => loadMore.onLoad(dynamicGroupsPage.items[0])}
+                  className="text-xs"
+                >
+                  {isVietnamese ? "Tải thêm sự cố cũ hơn" : "Load more older incidents"}
+                </Button>
+              </div>
+            )}
 
             <AssignmentPagination
               page={dynamicGroupsPage.page}

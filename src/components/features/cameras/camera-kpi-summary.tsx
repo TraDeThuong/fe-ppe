@@ -17,13 +17,13 @@ import {
 } from "./camera-stats-detail-panel";
 import { filterSessionsForCameras } from "./camera-live-helpers";
 import type { LiveSessionInfo } from "@/types/ai-test.types";
-import type { CameraItem } from "@/types";
+import type { CameraItem, CameraStatusCountsItem } from "@/types";
 
 export type { CameraKpiFilterKey };
 
 export interface CameraKpiSummaryProps {
   cameras: CameraItem[];
-  statusCounts?: { total: number; online: number; offline: number } | null;
+  statusCounts?: CameraStatusCountsItem | null;
   sessions: LiveSessionInfo[];
   activeFilter: CameraKpiFilterKey;
   onSelectFilter: (key: CameraKpiFilterKey) => void;
@@ -87,11 +87,9 @@ export function CameraKpiSummary({
   }, [cameras, effectiveSessions, statusCounts]);
 
   const handleToggle = (key: CameraKpiFilterKey) => {
-    setSelectedStat((prev) => {
-      const next = prev === key ? null : key;
-      onDetailOpenChange?.(next !== null);
-      return next;
-    });
+    const next = selectedStat === key ? null : key;
+    setSelectedStat(next);
+    onDetailOpenChange?.(next !== null);
   };
 
   // Hiệu ứng chìm sâu (neumorphic sunken) chuẩn mực kiểu cũ:
@@ -101,7 +99,7 @@ export function CameraKpiSummary({
   const cards = [
     {
       key: "all" as const,
-      title: isVietnamese ? "Tổng Thiết Bị Camera" : "Total Cameras",
+      title: isVietnamese ? "Tổng số Camera" : "Total Cameras",
       value: loading ? "..." : stats.total,
       icon: Camera,
       tone: "primary" as const,
@@ -111,7 +109,7 @@ export function CameraKpiSummary({
     },
     {
       key: "online" as const,
-      title: isVietnamese ? "Sẵn Sàng Kết Nối DB" : "DB Connected & Ready",
+      title: isVietnamese ? "Camera Trực Tuyến" : "DB Connected & Ready",
       value: loading ? "..." : stats.online,
       icon: Activity,
       tone: "success" as const,
@@ -128,7 +126,7 @@ export function CameraKpiSummary({
     },
     {
       key: "ai_live" as const,
-      title: isVietnamese ? "Đang AI Live Tracking" : "AI Live Tracking",
+      title: isVietnamese ? "Đang Chạy AI Live" : "AI Live Tracking",
       value: loading ? "..." : stats.runningCount,
       icon: Radio,
       tone: "warning" as const,
@@ -140,7 +138,7 @@ export function CameraKpiSummary({
     },
     {
       key: "violations" as const,
-      title: isVietnamese ? "Vi Phạm Đang Kích Hoạt" : "Active Violations",
+      title: isVietnamese ? "Vi Phạm Tức Thời" : "Active Violations",
       value: loading ? "..." : stats.activeViolations,
       icon: ShieldAlert,
       tone: (stats.activeViolations > 0 ? "danger" : "default") as
@@ -179,6 +177,7 @@ export function CameraKpiSummary({
               tone={card.tone}
               showGlow={false}
               description={card.description}
+              ariaLabel={card.title}
               onClick={() => handleToggle(card.key)}
               className={`cursor-pointer transition-all duration-200 ${
                 isSelected ? sunkenClass : card.hoverBorderClass
@@ -208,6 +207,7 @@ export function CameraKpiSummary({
         <CameraStatsDetailPanel
           activeStat={selectedStat}
           cameras={cameras}
+          statusCounts={statusCounts}
           sessions={effectiveSessions}
           isFleetFilteredByThisStat={activeFilter === selectedStat}
           onToggleFleetFilter={(key) =>

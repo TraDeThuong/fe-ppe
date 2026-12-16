@@ -14,6 +14,7 @@ export interface SiteToolbarProps {
   viewMode: "grid" | "table";
   onViewModeChange: (mode: "grid" | "table") => void;
   onCreateSite: () => void;
+  canCreate?: boolean;
   onRefresh?: () => void;
   isRefreshing?: boolean;
 }
@@ -26,11 +27,13 @@ export function SiteToolbar({
   viewMode,
   onViewModeChange,
   onCreateSite,
+  canCreate: canCreateProp,
   onRefresh,
   isRefreshing = false,
 }: SiteToolbarProps) {
   const { t } = useLocale();
-  const canCreate = useCan()("PPE_SITE_MANAGE");
+  const hasManagePerm = useCan()("PPE_SITE_MANAGE");
+  const canCreate = canCreateProp !== undefined ? canCreateProp && hasManagePerm : hasManagePerm;
 
   return (
     <div className="flex flex-col gap-2 sm:gap-3 sm:flex-row sm:items-center sm:justify-between">

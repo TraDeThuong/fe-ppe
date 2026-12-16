@@ -8,6 +8,7 @@ import type {
   IncidentItem,
   ReportGenerationDto,
   SiteItem,
+  SiteSummaryItemDto,
   StatisticsSummaryDto,
   TrendItemDto,
   UserResponseDto,
@@ -329,9 +330,8 @@ export function canAccessGeneratedReport(
 ): boolean {
   if (options?.canReadReports === false) return false;
   if (isAdmin) return true;
-  if (currentUserId && report.generatedBy && report.generatedBy === currentUserId) {
-    return true;
-  }
+  // Global multi-site reports (`siteId === null`) are restricted to Admin only.
+  if (report.siteId == null) return false;
 
   if (options) {
     const permittedSites = [
@@ -339,20 +339,17 @@ export function canAccessGeneratedReport(
       ...(options.siteId ? [options.siteId] : []),
     ].filter(Boolean);
 
-    if (permittedSites.length > 0) {
-      if (!report.siteId) return Boolean(options.canReadReports ?? true);
-      return (
-        permittedSites.includes(report.siteId) &&
-        Boolean(options.canReadReports ?? true)
-      );
+    if (permittedSites.length === 0) {
+      return false;
     }
 
-    if (options.canReadReports) {
-      return true;
-    }
+    return (
+      permittedSites.includes(report.siteId) &&
+      Boolean(options.canReadReports ?? true)
+    );
   }
 
-  return false;
+  return Boolean(currentUserId && report.generatedBy && report.generatedBy === currentUserId);
 }
 
 // ============================================================================
@@ -678,6 +675,57 @@ export function computeSiteComparisonStats(
       }
       return a.complianceRate - b.complianceRate;
     });
+}
+
+/**
+ * Build site comparison metrics directly from batched `/statistics/by-site` summaries
+ * without double-counting `resolvedCount` inside `confirmedActive`.
+ */
+export function buildSiteComparisonFromSummaries(
+  items: readonly SiteSummaryItemDto[],
+  sites: readonly SiteItem[] = [],
+  resolveSiteName?: (siteId: string, fallback?: string) => string,
+  canSelectSite?: (siteId: string) => boolean,
+): SiteComparisonStat[] {
+  const siteCatalogMap = new Map(sites.map((s) => [s.id, s]));
+  const summaryMap = new Map(items.map((item) => [item.siteId, item.summary]));
+  const allSiteIds = new Set<string>([
+    ...sites.map((s) => s.id),
+    ...items.map((item) => item.siteId),
+  ]);
+
+  const result: SiteComparisonStat[] = [];
+  for (const siteId of allSiteIds) {
+    const siteMeta = siteCatalogMap.get(siteId);
+    const summary = summaryMap.get(siteId);
+    const counts = summary
+      ? outcomeCountsFromSummary(summary)
+      : { total: 0, pending: 0, confirmed: 0, resolved: 0, dismissed: 0 };
+    const rate = computeResolutionRate(counts);
+    result.push({
+      siteId,
+      siteName:
+        siteMeta?.name ||
+        (resolveSiteName ? resolveSiteName(siteId) : `Site #${siteId.slice(0, 8)}`),
+      siteCode: siteMeta?.code,
+      canSelect: canSelectSite ? canSelectSite(siteId) : true,
+      totalIncidents: counts.total,
+      pendingReview: counts.pending,
+      confirmedActive: counts.confirmed,
+      resolvedCount: counts.resolved,
+      falseAlarms: counts.dismissed,
+      complianceRate: summary?.complianceRate ?? 100,
+      resolutionRate: rate === null ? 0 : Math.round(rate),
+      meanTimeToResolveHours: summary?.meanTimeToResolveHours ?? 0,
+    });
+  }
+
+  return result.sort((a, b) => {
+    if (b.totalIncidents !== a.totalIncidents) {
+      return b.totalIncidents - a.totalIncidents;
+    }
+    return a.complianceRate - b.complianceRate;
+  });
 }
 
 export interface PersonnelPerformanceItem {

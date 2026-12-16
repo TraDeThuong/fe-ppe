@@ -4,6 +4,7 @@ import { useState } from "react";
 import { KeyRound, Lock, Copy, Check, Sparkles } from "lucide-react";
 import { SculptedModal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
+import { PasswordInput } from "@ui/form";
 import { useAdminResetPassword } from "@/hooks/users";
 import { useLocale } from "@/providers/locale-provider";
 import { toast } from "@/lib/toast";
@@ -32,16 +33,19 @@ export function AdminResetPasswordModal({
   const resetPasswordMutation = useAdminResetPassword();
 
   const handleClose = () => {
+    if (resetPasswordMutation.isPending) return;
     setResultPassword(null);
     setCustomPassword("");
+    setMustChangePassword(true);
     setMode("auto");
     setCopied(false);
     onOpenChange(false);
   };
 
-  const handleCopy = () => {
-    if (resultPassword) {
-      navigator.clipboard.writeText(resultPassword);
+  const handleCopy = async () => {
+    if (!resultPassword) return;
+    try {
+      await navigator.clipboard.writeText(resultPassword);
       setCopied(true);
       toast.success(
         isVietnamese
@@ -49,6 +53,12 @@ export function AdminResetPasswordModal({
           : "Temporary password copied to clipboard!"
       );
       setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.error(
+        isVietnamese
+          ? "Không thể sao chép tự động. Vui lòng bôi đen và sao chép thủ công."
+          : "Clipboard access failed. Please copy the password manually."
+      );
     }
   };
 
@@ -56,20 +66,44 @@ export function AdminResetPasswordModal({
     e.preventDefault();
     if (!user) return;
 
-    if (mode === "manual" && customPassword.length < 8) {
-      toast.error(
-        isVietnamese
-          ? "Mật khẩu tự đặt phải có tối thiểu 8 ký tự."
-          : "Custom password must be at least 8 characters."
-      );
-      return;
+    const trimmedCustom = customPassword.trim();
+    if (mode === "manual") {
+      if (trimmedCustom.length < 8) {
+        toast.error(
+          isVietnamese
+            ? "Mật khẩu tự đặt phải có tối thiểu 8 ký tự."
+            : "Custom password must be at least 8 characters."
+        );
+        return;
+      }
+      if (trimmedCustom.length > 128) {
+        toast.error(
+          isVietnamese
+            ? "Mật khẩu không được vượt quá 128 ký tự."
+            : "Password must not exceed 128 characters."
+        );
+        return;
+      }
+      if (
+        !/[a-z]/.test(trimmedCustom) ||
+        !/[A-Z]/.test(trimmedCustom) ||
+        !/[0-9]/.test(trimmedCustom) ||
+        !/[^a-zA-Z0-9]/.test(trimmedCustom)
+      ) {
+        toast.error(
+          isVietnamese
+            ? "Mật khẩu phải bao gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt."
+            : "Password must contain uppercase, lowercase, number, and special character."
+        );
+        return;
+      }
     }
 
     try {
       const response = await resetPasswordMutation.mutateAsync({
         id: user.id,
         payload: {
-          newPassword: mode === "manual" ? customPassword.trim() : undefined,
+          newPassword: mode === "manual" ? trimmedCustom : undefined,
           mustChangePassword,
         },
       });
@@ -163,7 +197,7 @@ export function AdminResetPasswordModal({
               onClick={handleCopy}
               className="shrink-0 gap-1.5"
             >
-              {copied ? <Check className="h-4 w-4 text-white" /> : <Copy className="h-4 w-4" />}
+              {copied ? <Check className="h-4 w-4 text-primary-foreground" /> : <Copy className="h-4 w-4" />}
               <span>{copied ? (isVietnamese ? "Đã chép" : "Copied") : (isVietnamese ? "Sao chép" : "Copy")}</span>
             </Button>
           </div>
@@ -206,24 +240,23 @@ export function AdminResetPasswordModal({
 
           {mode === "manual" ? (
             <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
+              <label htmlFor="admin-reset-new-password" className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
                 {isVietnamese ? "Nhập mật khẩu mới" : "Enter New Password"} <span className="text-danger">*</span>
               </label>
-              <div className={inputSocketClass}>
-                <Lock className="h-4 w-4 shrink-0 text-muted-foreground" />
-                <input
-                  type="text"
-                  required
-                  value={customPassword}
-                  onChange={(e) => setCustomPassword(e.target.value)}
-                  placeholder={
-                    isVietnamese
-                      ? "Nhập mật khẩu mới (tối thiểu 8 ký tự)..."
-                      : "Enter new password (min 8 characters)..."
-                  }
-                  className="w-full bg-transparent text-xs sm:text-sm text-foreground outline-none font-mono"
-                />
-              </div>
+              <PasswordInput
+                id="admin-reset-new-password"
+                name="newPassword"
+                required
+                maxLength={128}
+                value={customPassword}
+                onChange={(e) => setCustomPassword(e.target.value)}
+                placeholder={
+                  isVietnamese
+                    ? "Nhập mật khẩu mới (tối thiểu 8 ký tự, gồm hoa/thường/số/ký tự đặc biệt)..."
+                    : "Enter new password (min 8 chars, upper/lower/digit/symbol)..."
+                }
+                aria-label={isVietnamese ? "Mật khẩu mới" : "New password"}
+              />
             </div>
           ) : (
             <div className="rounded-xl border border-border/60 bg-card/60 p-3 text-muted-foreground text-[11px] leading-relaxed">

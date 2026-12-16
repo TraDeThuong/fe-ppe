@@ -13,7 +13,9 @@ import {
   Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/dialog";
 import { PhoneReveal } from "@/components/ui/phone-reveal";
+import { SiteStatusBadge } from "@/components/features/sites/site-status-badge";
 import { useLocale } from "@/providers/locale-provider";
 import { useAssignUserSites } from "@/hooks/users";
 import { getSiteRoleDetails } from "../user-detail-utils";
@@ -35,9 +37,12 @@ export function UserSitesTab({
   contactOfficerSiteIdSet,
   onOpenAssignSites,
 }: UserSitesTabProps) {
-  const { locale } = useLocale();
+  const { t, locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
   const [search, setSearch] = useState("");
+  const [pendingUnassignSite, setPendingUnassignSite] = useState<{ id: string; name: string } | null>(
+    null,
+  );
   const assignSitesMutation = useAssignUserSites();
 
   const filteredSites = useMemo(() => {
@@ -51,13 +56,15 @@ export function UserSitesTab({
     );
   }, [userSites, search]);
 
-  const handleRemoveSite = async (siteId: string, _siteName: string) => {
-    const newSiteIds = (user.siteIds || []).filter((id) => id !== siteId);
+  const handleConfirmRemoveSite = async () => {
+    if (!pendingUnassignSite) return;
+    const newSiteIds = (user.siteIds || []).filter((id) => id !== pendingUnassignSite.id);
     try {
       await assignSitesMutation.mutateAsync({
         id: user.id,
         siteIds: newSiteIds,
       });
+      setPendingUnassignSite(null);
     } catch {
       // Handled by toast
     }
@@ -70,7 +77,10 @@ export function UserSitesTab({
         <div className="relative flex-1 max-w-md">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
           <input
+            id="user-sites-search"
+            name="siteSearch"
             type="text"
+            aria-label={isVietnamese ? "Tìm công trường phụ trách" : "Search assigned sites"}
             placeholder={
               isVietnamese
                 ? "Tìm công trường phụ trách theo tên, mã hoặc địa chỉ..."
@@ -158,24 +168,7 @@ export function UserSitesTab({
                         </span>
                       )}
                     </div>
-                    <span
-                      className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2 py-0.5 rounded-lg border ${
-                        isSiteActive
-                          ? "border-primary/30 bg-primary/10 text-primary"
-                          : "border-border/60 bg-muted/30 text-muted-foreground"
-                      }`}
-                    >
-                      <span
-                        className={`size-1.5 rounded-full ${
-                          isSiteActive ? "bg-primary shadow-[0_0_6px_var(--primary)]" : "bg-muted-foreground"
-                        }`}
-                      />
-                      {isSiteActive
-                        ? isVietnamese
-                          ? "Hoạt động"
-                          : "Active"
-                        : site.status}
-                    </span>
+                    <SiteStatusBadge status={site.status} />
                   </div>
 
                   {/* Site Name */}
@@ -240,7 +233,7 @@ export function UserSitesTab({
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => handleRemoveSite(site.id, site.name)}
+                      onClick={() => setPendingUnassignSite({ id: site.id, name: site.name })}
                       disabled={assignSitesMutation.isPending}
                       className="text-xs h-7 px-2 text-danger hover:text-danger hover:bg-danger/10 gap-1"
                       title={isVietnamese ? "Rút quyền khỏi công trường này" : "Remove assignment"}
@@ -250,7 +243,7 @@ export function UserSitesTab({
                     </Button>
                   ) : !isExplicitlyAssigned ? (
                     <span className="text-[10px] text-muted-foreground">
-                      {isVietnamese ? "Chỉnh sửa tại trang site" : "Manage in site profile"}
+                      {isVietnamese ? "Chỉnh sửa tại trang công trường" : "Manage in site profile"}
                     </span>
                   ) : null}
                 </div>
@@ -259,6 +252,26 @@ export function UserSitesTab({
           })}
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(pendingUnassignSite)}
+        onClose={() => {
+          if (!assignSitesMutation.isPending) setPendingUnassignSite(null);
+        }}
+        onConfirm={handleConfirmRemoveSite}
+        loading={assignSitesMutation.isPending}
+        variant="danger"
+        title={isVietnamese ? "Xác nhận rút phân công công trường" : "Confirm Site Unassignment"}
+        description={
+          pendingUnassignSite
+            ? isVietnamese
+              ? `Bạn có chắc chắn muốn rút quyền phụ trách công trường "${pendingUnassignSite.name}" của tài khoản này?`
+              : `Remove "${pendingUnassignSite.name}" from this user's assigned sites?`
+            : undefined
+        }
+        confirmText={t("common.confirm")}
+        cancelText={t("common.cancel")}
+      />
     </div>
   );
 }

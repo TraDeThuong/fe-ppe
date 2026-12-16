@@ -27,6 +27,7 @@ import {
   DeleteCameraDialog,
   EditCameraModal,
 } from "@/components/features/cameras";
+import { CameraStatusBadge } from "@/components/features/cameras/camera-status-badge";
 import {
   useCameraLiveSessions,
   useCameras,
@@ -36,6 +37,7 @@ import {
   useUpdateCamera,
 } from "@/hooks/cameras";
 import { useDebounce } from "@/hooks/use-debounce";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { useSiteZones } from "@/hooks/sites";
 import { useCan } from "@/hooks/use-can";
 import { useLocale } from "@/providers/locale-provider";
@@ -110,6 +112,8 @@ export function SiteLiveCamerasTab({
   const totalCount = camerasData?.meta?.total ?? cameras.length;
   const totalPages = Math.max(1, camerasData?.meta?.totalPages ?? 1);
 
+  const isMobile = useMediaQuery("(max-width: 767px)");
+
   // Live AI Stream Engine integration (matches /cameras)
   const {
     productionMode,
@@ -119,7 +123,7 @@ export function SiteLiveCamerasTab({
     startingCameraId,
     refreshAll: refreshLiveSessions,
   } = useCameraLiveSessions({
-    enabled: canReadCameras,
+    enabled: canReadCameras && !isMobile && cameras.length > 0,
     pollIntervalMs: 5000,
     includeVideos: false,
   });
@@ -264,61 +268,61 @@ export function SiteLiveCamerasTab({
       {/* Zone Filter */}
       <div className="relative flex items-center">
         <Layers className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-primary" />
-        <select
-          value={selectedZone}
-          onChange={(e) => {
-            setSelectedZone(e.target.value);
-            setPage(1);
-          }}
-          aria-label={isVietnamese ? "Lọc theo phân khu" : "Filter by zone"}
-          className="cursor-pointer appearance-none rounded-[11px] border border-white/60 bg-surface py-1.5 pl-8 pr-7 text-xs font-bold text-foreground shadow-[2px_2px_5px_var(--shadow-dark),-2px_-2px_5px_rgba(255,255,255,0.85)] focus:border-primary/40 focus:outline-none dark:border-white/[0.06] dark:bg-card dark:shadow-[2px_2px_6px_rgba(0,0,0,0.55)]"
-        >
-          <option value="ALL">
-            {isVietnamese
-              ? `Tất cả phân khu (${zones.length})`
-              : `All Zones (${zones.length})`}
-          </option>
-          {zones.map((z) => (
-            <option key={z.id} value={z.id}>
-              {z.name}
+          <select
+            value={selectedZone}
+            onChange={(e) => {
+              setSelectedZone(e.target.value);
+              setPage(1);
+            }}
+            aria-label={isVietnamese ? "Lọc theo phân khu" : "Filter by zone"}
+            className="max-w-full cursor-pointer appearance-none rounded-[11px] border border-white/60 bg-surface py-1.5 pl-8 pr-7 text-xs font-bold text-foreground shadow-[2px_2px_5px_var(--shadow-dark),-2px_-2px_5px_rgba(255,255,255,0.85)] focus:border-primary/40 focus:outline-none dark:border-white/[0.06] dark:bg-card dark:shadow-[2px_2px_6px_rgba(0,0,0,0.55)]"
+          >
+            <option value="ALL">
+              {isVietnamese
+                ? `Tất cả phân khu (${zones.length})`
+                : `All Zones (${zones.length})`}
             </option>
-          ))}
-        </select>
-        <ChevronDown className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-muted-foreground" />
-      </div>
+            {zones.map((z) => (
+              <option key={z.id} value={z.id}>
+                {z.name}
+              </option>
+            ))}
+          </select>
+          <ChevronDown className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-muted-foreground" />
+        </div>
 
-      {/* Status Filter */}
-      <div className="relative flex items-center">
-        <select
-          value={statusFilter}
-          onChange={(e) => {
-            setStatusFilter(e.target.value);
-            setPage(1);
-          }}
-          aria-label={isVietnamese ? "Lọc theo trạng thái" : "Filter by status"}
-          className="cursor-pointer appearance-none rounded-[11px] border border-white/60 bg-surface py-1.5 pl-3 pr-7 text-xs font-bold text-foreground shadow-[2px_2px_5px_var(--shadow-dark),-2px_-2px_5px_rgba(255,255,255,0.85)] focus:border-primary/40 focus:outline-none dark:border-white/[0.06] dark:bg-card dark:shadow-[2px_2px_6px_rgba(0,0,0,0.55)]"
-        >
-          <option value="ALL">{isVietnamese ? "Tất cả trạng thái" : "All Statuses"}</option>
-          <option value="ONLINE">{isVietnamese ? "Đang trực (ONLINE)" : "ONLINE"}</option>
-          <option value="OFFLINE">{isVietnamese ? "Mất kết nối (OFFLINE)" : "OFFLINE"}</option>
-          <option value="CONNECTING">{isVietnamese ? "Đang kết nối (CONNECTING)" : "CONNECTING"}</option>
-          <option value="ERROR">{isVietnamese ? "Lỗi tín hiệu (ERROR)" : "ERROR"}</option>
-          <option value="MAINTENANCE">{isVietnamese ? "Bảo trì (MAINTENANCE)" : "MAINTENANCE"}</option>
-        </select>
+        {/* Status Filter */}
+        <div className="relative flex items-center">
+          <select
+            value={statusFilter}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setPage(1);
+            }}
+            aria-label={isVietnamese ? "Lọc theo trạng thái" : "Filter by status"}
+            className="max-w-full cursor-pointer appearance-none rounded-[11px] border border-white/60 bg-surface py-1.5 pl-3 pr-7 text-xs font-bold text-foreground shadow-[2px_2px_5px_var(--shadow-dark),-2px_-2px_5px_rgba(255,255,255,0.85)] focus:border-primary/40 focus:outline-none dark:border-white/[0.06] dark:bg-card dark:shadow-[2px_2px_6px_rgba(0,0,0,0.55)]"
+          >
+            <option value="ALL">{isVietnamese ? "Tất cả trạng thái" : "All Statuses"}</option>
+            <option value="ONLINE">{isVietnamese ? "Đang trực tuyến" : "Online"}</option>
+            <option value="OFFLINE">{isVietnamese ? "Mất kết nối" : "Offline"}</option>
+            <option value="CONNECTING">{isVietnamese ? "Đang kết nối" : "Connecting"}</option>
+            <option value="ERROR">{isVietnamese ? "Lỗi tín hiệu" : "Error"}</option>
+            <option value="MAINTENANCE">{isVietnamese ? "Bảo trì" : "Maintenance"}</option>
+          </select>
         <ChevronDown className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-muted-foreground" />
       </div>
 
       {/* Source Type Filter */}
       <div className="relative flex items-center">
-        <select
-          value={sourceFilter}
-          onChange={(e) => {
-            setSourceFilter(e.target.value);
-            setPage(1);
-          }}
-          aria-label={isVietnamese ? "Lọc theo giao thức nguồn" : "Filter by source type"}
-          className="cursor-pointer appearance-none rounded-[11px] border border-white/60 bg-surface py-1.5 pl-3 pr-7 text-xs font-bold text-foreground shadow-[2px_2px_5px_var(--shadow-dark),-2px_-2px_5px_rgba(255,255,255,0.85)] focus:border-primary/40 focus:outline-none dark:border-white/[0.06] dark:bg-card dark:shadow-[2px_2px_6px_rgba(0,0,0,0.55)]"
-        >
+          <select
+            value={sourceFilter}
+            onChange={(e) => {
+              setSourceFilter(e.target.value);
+              setPage(1);
+            }}
+            aria-label={isVietnamese ? "Lọc theo giao thức nguồn" : "Filter by source type"}
+            className="max-w-full cursor-pointer appearance-none rounded-[11px] border border-white/60 bg-surface py-1.5 pl-3 pr-7 text-xs font-bold text-foreground shadow-[2px_2px_5px_var(--shadow-dark),-2px_-2px_5px_rgba(255,255,255,0.85)] focus:border-primary/40 focus:outline-none dark:border-white/[0.06] dark:bg-card dark:shadow-[2px_2px_6px_rgba(0,0,0,0.55)]"
+          >
           <option value="ALL">{isVietnamese ? "Mọi nguồn stream" : "All Sources"}</option>
           <option value="RTSP">RTSP</option>
           <option value="HLS">HLS</option>
@@ -412,27 +416,8 @@ export function SiteLiveCamerasTab({
                       {cam.code}
                     </span>
 
-                    {/* Status Badge with LED Dot */}
-                    <span
-                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-mono text-[10px] font-extrabold shadow-[inset_1.5px_1.5px_3px_var(--shadow-dark),inset_-1.5px_-1.5px_3px_rgba(255,255,255,0.75)] dark:shadow-[inset_1.5px_1.5px_4px_rgba(0,0,0,0.65)] ${
-                        isOnline
-                          ? "bg-primary/10 text-primary"
-                          : isError
-                            ? "bg-danger/10 text-danger"
-                            : "bg-background/70 text-muted-foreground dark:bg-black/30"
-                      }`}
-                    >
-                      <span
-                        className={`h-1.5 w-1.5 rounded-full ${
-                          isOnline
-                            ? "bg-primary shadow-[0_0_6px_var(--primary)]"
-                            : isError
-                              ? "bg-danger shadow-[0_0_6px_var(--danger)]"
-                              : "bg-muted-foreground/50"
-                        }`}
-                      />
-                      {cam.status}
-                    </span>
+                    {/* Status Badge */}
+                    <CameraStatusBadge status={cam.status} />
 
                     <span className="rounded-md bg-background/60 px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-muted-foreground shadow-[inset_1px_1px_2px_var(--shadow-dark)] dark:bg-black/30">
                       {cam.sourceType}
@@ -454,7 +439,7 @@ export function SiteLiveCamerasTab({
                 {/* Extruded Studio Link Button */}
                 <Link
                   href={`/cameras/${cam.id}`}
-                  title={isVietnamese ? "Mở Studio Chi tiết" : "Open Camera Studio"}
+                  title={isVietnamese ? "Mở chi tiết camera" : "Open Camera Details"}
                   className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] border border-white/70 bg-surface text-primary shadow-[3px_3px_7px_var(--shadow-dark),-3px_-3px_7px_rgba(255,255,255,0.85)] transition-all duration-150 hover:scale-105 active:shadow-[inset_2px_2px_5px_var(--shadow-dark),inset_-2px_-2px_5px_rgba(255,255,255,0.85)] dark:border-white/[0.06] dark:bg-card dark:shadow-[3px_3px_8px_rgba(0,0,0,0.55)]"
                 >
                   <ExternalLink className="h-3.5 w-3.5" />

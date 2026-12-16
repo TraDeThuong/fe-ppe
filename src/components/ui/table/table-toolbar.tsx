@@ -69,68 +69,69 @@ export function TableToolbar({
   return (
     <div
       className={[
-        "flex min-w-0 flex-col gap-3.5 p-4 sm:p-5 sm:flex-row",
+        "flex min-w-0 flex-col gap-2.5 p-3.5 sm:gap-3.5 sm:p-5 sm:flex-row",
         "sm:items-center sm:justify-between border-b border-border/30",
         className,
       ]
         .filter(Boolean)
         .join(" ")}
     >
-      {/* Search Input & Count Badge */}
-      <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center gap-3">
-        {showSearch && (
-          <div
+      {/* Row 1 on mobile (Search Input) */}
+      {showSearch && (
+        <div
+          className={[
+            "flex min-w-0 items-center gap-2.5",
+            "rounded-2xl px-3.5",
+            "border border-[var(--shadow-dark)]/30 dark:border-white/5 bg-background",
+            surfaceClass,
+            "w-full sm:flex-1 sm:max-w-md",
+            "focus-within:ring-2 focus-within:ring-accent/50",
+          ].join(" ")}
+        >
+          <Search
+            size={15}
+            aria-hidden="true"
+            className="shrink-0 text-muted-foreground/80"
+          />
+
+          <input
+            type="search"
+            value={globalFilter}
+            onChange={(event) => {
+              table.setGlobalFilter(event.target.value);
+            }}
+            placeholder={effectiveSearchPlaceholder}
+            aria-label={isVietnamese ? "Tìm kiếm toàn bộ bảng" : "Search whole table"}
+            disabled={loading}
             className={[
-              "flex min-w-0 items-center gap-2.5",
-              "rounded-2xl px-3.5",
-              "border border-[var(--shadow-dark)]/30 dark:border-white/5 bg-background",
-              surfaceClass,
-              "w-full sm:max-w-md",
-              "focus-within:ring-2 focus-within:ring-accent/50",
+              "h-10 min-w-0 w-full bg-transparent",
+              "text-xs sm:text-sm text-foreground outline-none",
+              "placeholder:text-muted-foreground/60 font-medium",
+              "disabled:cursor-not-allowed disabled:opacity-50",
             ].join(" ")}
-          >
-            <Search
-              size={15}
-              aria-hidden="true"
-              className="shrink-0 text-muted-foreground/80"
-            />
+          />
 
-            <input
-              type="search"
-              value={globalFilter}
-              onChange={(event) => {
-                table.setGlobalFilter(event.target.value);
-              }}
-              placeholder={effectiveSearchPlaceholder}
-              aria-label={isVietnamese ? "Tìm kiếm toàn bộ bảng" : "Search whole table"}
-              disabled={loading}
+          {globalFilter && (
+            <button
+              type="button"
+              onClick={() => table.setGlobalFilter("")}
+              aria-label={effectiveClearSearchLabel}
+              title={effectiveClearSearchLabel}
               className={[
-                "h-10 min-w-0 w-full bg-transparent",
-                "text-xs sm:text-sm text-foreground outline-none",
-                "placeholder:text-muted-foreground/60 font-medium",
-                "disabled:cursor-not-allowed disabled:opacity-50",
+                "flex size-6 shrink-0 items-center justify-center",
+                "rounded-lg text-muted-foreground",
+                "transition-colors hover:text-foreground",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
               ].join(" ")}
-            />
+            >
+              <X size={13} />
+            </button>
+          )}
+        </div>
+      )}
 
-            {globalFilter && (
-              <button
-                type="button"
-                onClick={() => table.setGlobalFilter("")}
-                aria-label={effectiveClearSearchLabel}
-                title={effectiveClearSearchLabel}
-                className={[
-                  "flex size-6 shrink-0 items-center justify-center",
-                  "rounded-lg text-muted-foreground",
-                  "transition-colors hover:text-foreground",
-                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
-                ].join(" ")}
-              >
-                <X size={13} />
-              </button>
-            )}
-          </div>
-        )}
-
+      {/* Row 2 on mobile (Count Badge + Action Buttons & Column Visibility) */}
+      <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
         {showRowCount && (
           <div className="flex items-center">
             <span
@@ -148,15 +149,14 @@ export function TableToolbar({
             </span>
           </div>
         )}
-      </div>
 
-      {/* Action Buttons & Column Visibility */}
-      <div className="flex flex-wrap shrink-0 items-center justify-between sm:justify-end gap-2 pt-1 sm:pt-0">
-        {showColumnVisibility && (
-          <TableColumnVisibility label={effectiveColumnsLabel} title={effectiveToggleColumnsLabel} resetLabel={effectiveResetLabel} />
-        )}
+        <div className="ml-auto flex flex-wrap shrink-0 items-center justify-end gap-2">
+          {showColumnVisibility && (
+            <TableColumnVisibility label={effectiveColumnsLabel} title={effectiveToggleColumnsLabel} resetLabel={effectiveResetLabel} />
+          )}
 
-        {actions}
+          {actions}
+        </div>
       </div>
     </div>
   );

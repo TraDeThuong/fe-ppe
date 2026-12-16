@@ -32,6 +32,27 @@ export function IncidentAssignmentCard({
     assignments.find((a) => a.status === "ACTIVE") || assignments[0];
 
   const priority = activeAssignment?.priority || "NORMAL";
+  const priorityLabel =
+    priority === "URGENT"
+      ? isVietnamese
+        ? "Khẩn cấp"
+        : "Urgent"
+      : priority === "HIGH"
+        ? isVietnamese
+          ? "Cao"
+          : "High"
+        : isVietnamese
+          ? "Bình thường"
+          : "Normal";
+  const assignmentStatus = (activeAssignment?.status || "ACTIVE").toUpperCase();
+  const assignmentStatusLabel =
+    assignmentStatus === "COMPLETED"
+      ? isVietnamese
+        ? "ĐÃ HOÀN THÀNH"
+        : "COMPLETED"
+      : isVietnamese
+        ? "ĐANG XỬ LÝ"
+        : "ACTIVE";
 
   const deadline = activeAssignment?.deadline
     ? new Date(activeAssignment.deadline).toLocaleTimeString(
@@ -94,7 +115,7 @@ export function IncidentAssignmentCard({
           </div>
         </div>
 
-        {canManage && onAssign && (
+        {canManage && onAssign && activeAssignment && (
           <Button
             size="sm"
             variant={isNextAction ? "primary" : "ghost"}
@@ -110,13 +131,7 @@ export function IncidentAssignmentCard({
             `}
           >
             <UserPlus className="h-3.5 w-3.5" />
-            {activeAssignment
-              ? isVietnamese
-                ? "Đổi người"
-                : "Reassign"
-              : isVietnamese
-                ? "Phân công ngay"
-                : "Assign Now"}
+            {isVietnamese ? "Đổi người" : "Reassign"}
           </Button>
         )}
       </div>
@@ -168,8 +183,14 @@ export function IncidentAssignmentCard({
               </p>
             </div>
 
-            <div className="hidden shrink-0 self-start rounded-lg border border-border/20 bg-surface/70 px-2 py-1 text-[9px] font-bold text-primary shadow-[2px_2px_4px_rgba(0,0,0,0.06),-2px_-2px_4px_rgba(255,255,255,0.5)] sm:block">
-              {isVietnamese ? "ĐANG XỬ LÝ" : "ASSIGNED"}
+            <div
+              className={`hidden shrink-0 self-start rounded-lg border border-border/20 px-2 py-1 text-[9px] font-bold sm:block ${
+                assignmentStatus === "COMPLETED"
+                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                  : "bg-surface/70 text-primary shadow-[2px_2px_4px_rgba(0,0,0,0.06),-2px_-2px_4px_rgba(255,255,255,0.5)]"
+              }`}
+            >
+              {assignmentStatusLabel}
             </div>
           </div>
 
@@ -202,7 +223,7 @@ export function IncidentAssignmentCard({
               </div>
 
               <p className="mt-3 break-words pl-1 text-sm font-extrabold text-primary">
-                {priority}
+                {priorityLabel}
               </p>
 
               <div className="absolute bottom-0 left-3 right-3 h-px bg-gradient-to-r from-transparent via-border/50 to-transparent" />

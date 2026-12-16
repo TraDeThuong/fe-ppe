@@ -3,13 +3,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Building2 } from "lucide-react";
+import { Archive, ArrowLeft, Building2, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
 import { GenerateReportModal } from "@/components/features/reports";
 import { ResourceAuditTrailCard } from "@/components/features/audit-logs";
 import { useAuth } from "@/contexts/AuthContext";
 import { useRealtime } from "@/contexts/RealtimeContext";
-import { useSite } from "@/contexts/SiteContext";
 import { useCameraStatusCounts } from "@/hooks/cameras";
 import { incidentKeys, useIncidentStatusCounts } from "@/hooks/incidents";
 import {
@@ -35,6 +35,7 @@ import { DeleteSiteDialog } from "../delete-site-dialog";
 import { EditSiteModal } from "../edit-site-modal";
 import {
   canSyncSiteOfficers,
+  isAdminRole,
   parseSiteContactOfficers,
   resolveDisplayOfficers,
   resolveSiteCameraCounts,
@@ -76,7 +77,7 @@ export function SiteDetailContent({ siteId }: SiteDetailContentProps) {
   const isVietnamese = locale === "vi-VN";
   const { user: currentUser } = useAuth();
   const { lastAlert } = useRealtime();
-  const { setSiteId } = useSite();
+  const isAdmin = isAdminRole(currentUser?.role);
   const can = useCan();
 
   const canReadZones = can("PPE_ZONE_READ");
@@ -130,15 +131,23 @@ export function SiteDetailContent({ siteId }: SiteDetailContentProps) {
 
   // Modals / Drawers state
   const [editModalOpen, setEditModalOpen] = useState(false);
+  const [archiveModalOpen, setArchiveModalOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
 
   // Fetch Site Detail
-  const { data: site, isLoading, error } = useSiteDetail(siteId);
+  const { data: site, isLoading, error, refetch } = useSiteDetail(siteId);
+  const siteReady = Boolean(site?.id);
+  const needsZones =
+    effectiveActiveTab === "zones" || effectiveActiveTab === "cameras";
+  const needsAreas = effectiveActiveTab === "zones";
 
-  // Live Zones & Danger Areas (gated by RBAC)
-  const zonesQuery = useSiteZones(siteId, canReadZones);
-  const restrictedQuery = useRestrictedAreas(siteId, canReadRestricted);
+  // Live Zones & Danger Areas (gated by RBAC & active tab)
+  const zonesQuery = useSiteZones(siteId, canReadZones && siteReady && needsZones);
+  const restrictedQuery = useRestrictedAreas(
+    siteId,
+    canReadRestricted && siteReady && needsAreas,
+  );
   const zonesData = zonesQuery.data ?? [];
   const restrictedAreasData = restrictedQuery.data ?? [];
 
@@ -154,7 +163,7 @@ export function SiteDetailContent({ siteId }: SiteDetailContentProps) {
 
   // Fetch camera counts via lightweight status-counts endpoint
   const cameraStatus = useCameraStatusCounts(siteId, {
-    enabled: canReadCameras,
+    enabled: canReadCameras && siteReady,
   });
   const { cameraCount, onlineCameraCount } = resolveSiteCameraCounts(
     site?.cameraCount,
@@ -165,7 +174,7 @@ export function SiteDetailContent({ siteId }: SiteDetailContentProps) {
   // Fetch pending incident count via lightweight status-counts endpoint
   const { data: incidentCounts } = useIncidentStatusCounts(
     { siteId },
-    { enabled: canReadIncidents },
+    { enabled: canReadIncidents && siteReady },
   );
   const pendingIncidentsCount = incidentCounts?.pendingReview ?? 0;
 
@@ -173,7 +182,7 @@ export function SiteDetailContent({ siteId }: SiteDetailContentProps) {
   const { data: complianceSummary } = useSiteComplianceSummary(
     siteId ? [siteId] : [],
     {
-      enabled: Boolean(siteId),
+      enabled: siteReady,
       canReadReporting,
       canReadIncidents,
     },
@@ -199,13 +208,6 @@ export function SiteDetailContent({ siteId }: SiteDetailContentProps) {
   const updateSiteMutation = useUpdateSite();
   const archiveSiteMutation = useArchiveSite();
   const deleteSiteMutation = useDeleteSite();
-
-  // Synchronize Global Site Context when viewing this site
-  useEffect(() => {
-    if (siteId) {
-      setSiteId(siteId);
-    }
-  }, [siteId, setSiteId]);
 
   // Real-time SSE invalidation for incidents & KPI summary on this site
   useEffect(() => {
@@ -233,9 +235,19 @@ export function SiteDetailContent({ siteId }: SiteDetailContentProps) {
     setEditModalOpen(false);
   };
 
-  const handleArchiveSite = async () => {
+  const handleArchiveSite = () => {
     if (!site) return;
-    await archiveSiteMutation.mutateAsync({ id: site.id, name: site.name });
+    setArchiveModalOpen(true);
+  };
+
+  const confirmArchiveSite = async () => {
+    if (!site || archiveSiteMutation.isPending) return;
+    try {
+      await archiveSiteMutation.mutateAsync({ id: site.id, name: site.name });
+      setArchiveModalOpen(false);
+    } catch {
+      // Mutation toast handles API errors; keep dialog open.
+    }
   };
 
   const handleDeleteSite = async (id: string, name?: string, force?: boolean) => {
@@ -300,16 +312,43 @@ export function SiteDetailContent({ siteId }: SiteDetailContentProps) {
 
   // Not Found or Error State
   if (error || !site) {
+    const errStatus = (error as { statusCode?: number; status?: number } | null)
+      ?.statusCode ??
+      (error as { status?: number } | null)?.status;
+    const isAccessOrMissing = !error || errStatus === 403 || errStatus === 404;
+
     return (
       <div className="rounded-2xl border border-border/40 bg-surface p-12 text-center max-w-lg mx-auto my-12 dark:border-black/60 dark:bg-card/90">
         <Building2 className="mx-auto h-12 w-12 text-muted-foreground/40 mb-3" />
         <h3 className="text-base font-bold text-foreground">
-          {t("sites.detail.notFound")}
+          {isAccessOrMissing
+            ? t("sites.detail.notFound")
+            : isVietnamese
+              ? "Không thể tải thông tin công trường"
+              : "Failed to load construction site"}
         </h3>
         <p className="mt-1 text-xs text-muted-foreground">
-          {t("sites.detail.notFoundDesc")}
+          {isAccessOrMissing
+            ? t("sites.detail.notFoundDesc")
+            : error instanceof Error
+              ? error.message
+              : isVietnamese
+                ? "Hệ thống gặp sự cố kết nối. Vui lòng thử tải lại."
+                : "A server or network error occurred. Please retry."}
         </p>
-        <div className="mt-6 flex justify-center">
+        <div className="mt-6 flex flex-wrap justify-center gap-2.5">
+          {!isAccessOrMissing && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void refetch()}
+              className="flex items-center gap-1.5"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>{isVietnamese ? "Thử lại" : "Retry"}</span>
+            </Button>
+          )}
           <Button
             variant="primary"
             size="sm"
@@ -342,7 +381,7 @@ export function SiteDetailContent({ siteId }: SiteDetailContentProps) {
         canEdit={canManageSite}
         canExportReport={canExportReport}
         canArchive={canManageSite}
-        canDelete={canManageSite}
+        canDelete={canManageSite && isAdmin}
         archivePending={archiveSiteMutation.isPending}
       />
 
@@ -355,6 +394,7 @@ export function SiteDetailContent({ siteId }: SiteDetailContentProps) {
         complianceRate={complianceRate}
         zoneCount={zoneCount}
         restrictedCount={restrictedCount}
+        permittedTabs={permittedTabs}
         onSelectTab={(tab) => {
           if (permittedTabs.includes(tab as SiteDetailTabKey)) {
             handleNavigateTab(tab as SiteDetailTabKey);
@@ -399,7 +439,7 @@ export function SiteDetailContent({ siteId }: SiteDetailContentProps) {
           />
         )}
         {effectiveActiveTab === "safety-rules" && (
-          <SiteSafetyRulesTab site={site} />
+          <SiteSafetyRulesTab site={site} cameraCount={cameraCount} />
         )}
         {effectiveActiveTab === "analytics" && <SiteAnalyticsTab site={site} />}
         {effectiveActiveTab === "personnel" && (
@@ -442,6 +482,58 @@ export function SiteDetailContent({ siteId }: SiteDetailContentProps) {
         onSubmit={handleExportSubmit}
         loading={generateReportMutation.isPending}
       />
+
+      <Modal
+        open={archiveModalOpen}
+        onOpenChange={(next) => {
+          if (!next && !archiveSiteMutation.isPending) setArchiveModalOpen(false);
+        }}
+        title={isVietnamese ? "Lưu trữ công trường" : "Archive Site"}
+        description={
+          isVietnamese
+            ? "Công trường được lưu trữ sẽ khóa chỉnh sửa và bảo toàn dữ liệu đối soát."
+            : "Archiving locks edits on this site while preserving audit records."
+        }
+        icon={<Archive className="h-5 w-5 text-amber-600 dark:text-amber-400" />}
+        preventClose={archiveSiteMutation.isPending}
+        size="sm"
+        footer={
+          <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row sm:items-center sm:justify-end sm:gap-2.5">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setArchiveModalOpen(false)}
+              disabled={archiveSiteMutation.isPending}
+              className="w-full sm:w-auto"
+            >
+              {t("common.cancel")}
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              onClick={() => void confirmArchiveSite()}
+              disabled={archiveSiteMutation.isPending}
+              className="flex w-full items-center justify-center gap-2 bg-amber-600 text-white hover:bg-amber-700 sm:w-auto"
+            >
+              {archiveSiteMutation.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Archive className="h-4 w-4" />
+              )}
+              <span>{isVietnamese ? "Xác nhận lưu trữ" : "Archive site"}</span>
+            </Button>
+          </div>
+        }
+      >
+        <div className="rounded-xl border border-amber-300/60 bg-amber-50/70 p-3 text-center dark:border-amber-700/50 dark:bg-amber-950/30">
+          <p className="font-mono text-sm font-bold text-amber-800 dark:text-amber-300 break-all">
+            {site.code}
+          </p>
+          <p className="mt-1 text-xs font-semibold text-foreground break-words">
+            {site.name}
+          </p>
+        </div>
+      </Modal>
     </div>
   );
 }

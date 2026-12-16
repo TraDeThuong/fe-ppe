@@ -17,6 +17,7 @@ import { useLocale } from "@/providers/locale-provider";
 import type { IncidentItem } from "@/types";
 import { IncidentListStatus } from "./table/incident-list-status";
 import { IncidentTelemetryChips } from "./table/incident-thumbnail";
+import { formatViolationLabel } from "./viewer/evidence-media-utils";
 
 export interface IncidentCardListProps {
   incidents: IncidentItem[];
@@ -74,25 +75,12 @@ export function IncidentCardList({
   onLimitChange,
   limitOptions = [10, 20, 50],
 }: IncidentCardListProps) {
-  const { t, locale } = useLocale();
+  const { locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
   const { user } = useAuth();
   const { getSiteName, getCameraCode } = useEntityLookup();
 
-  const formatViolation = (type: string) => {
-    switch (type) {
-      case "NO_HELMET":
-        return t("incidents.violation.noHelmet");
-      case "NO_VEST":
-        return t("incidents.violation.noVest");
-      case "RESTRICTED_AREA":
-        return t("incidents.violation.restrictedArea");
-      case "MULTI_VIOLATION":
-        return t("incidents.violation.multi");
-      default:
-        return type;
-    }
-  };
+  const formatViolation = (type: string) => formatViolationLabel(type, isVietnamese);
 
   if (incidents.length === 0) {
     return <IncidentListStatus loading={loading} error={error} onRetry={onRetry} />;

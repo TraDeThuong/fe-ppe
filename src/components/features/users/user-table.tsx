@@ -3,8 +3,8 @@
 import { useState, useMemo, useCallback, useEffect } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import type { ColumnDef, PaginationState, RowSelectionState, SortingState } from "@tanstack/react-table";
-import { Shield, ShieldCheck, ShieldAlert, Pencil, Trash2, RotateCcw, UserPlus, Lock, Unlock, Building2, ExternalLink, LayoutGrid, Table2 } from "lucide-react";
+import type { ColumnDef, ColumnVisibilityState, PaginationState, RowSelectionState, SortingState } from "@tanstack/react-table";
+import { Shield, ShieldCheck, ShieldAlert, Pencil, Trash2, RotateCcw, Lock, Unlock, Building2, ExternalLink, LayoutGrid, Table2 } from "lucide-react";
 
 import { Table, TableToolbar, TableContent, TablePagination, TableSelectionHeader, TableSelectionRow, TableRowActions, type TableFeatureSet, type TableRowAction, type TableBulkAction, TableBulkActions, TableFilterPanel } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,7 @@ import { useCan } from "@/hooks/use-can";
 import { useDebounce } from "@/hooks/use-debounce";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLocale } from "@/providers/locale-provider";
-import { isAdminRole, SYSTEM_ROLES } from "@/lib/roles";
+import { getRoleLabel, isAdminRole, SYSTEM_ROLES } from "@/lib/roles";
 import { adminOnlyStatusHint, useIsUserAccessAdmin } from "./user-access";
 import { toast } from "@/lib/toast";
 import type { UserResponseDto } from "@/types";
@@ -66,8 +66,10 @@ export function UserTable({
   const searchParams = useSearchParams();
   const { user: currentAdmin } = useAuth();
   const can = useCan();
+  const canReadUsers = Boolean(currentAdmin) && can("USER_READ");
+  const canReadRoles = can("ROLE_READ");
   const { data: roles = [], isLoading: isLoadingRoles } = useRoles({
-    enabled: can("ROLE_READ"),
+    enabled: canReadUsers && canReadRoles,
   });
   const queryClient = useQueryClient();
   const canUpdate = can("USER_UPDATE");
@@ -75,14 +77,12 @@ export function UserTable({
   const isAccessAdmin = useIsUserAccessAdmin();
   const canManageStatus = canUpdate && isAccessAdmin;
   const statusHint = adminOnlyStatusHint(isVietnamese);
-  const canCreate = can("USER_CREATE");
   const canAssignRole = can("USER_ROLE_ASSIGN");
-  // Tạo user / phân vai trò đều phải chọn vai trò → cần ROLE_READ để tải danh sách.
+  // Phân vai trò phải chọn vai trò → cần ROLE_READ để tải danh sách.
   // Thiếu quyền: vẫn hiện nút nhưng khóa + tooltip giải thích (không mở modal ngõ cụt).
-  const canReadRoles = can("ROLE_READ");
   const missingRoleReadHint = isVietnamese
-    ? "Cần thêm quyền xem danh sách vai trò (ROLE_READ) để dùng chức năng này"
-    : "Requires permission to view roles (ROLE_READ)";
+    ? "Cần thêm quyền xem danh sách vai trò để sử dụng chức năng này"
+    : "Requires role read permission";
   const canDelete = can("USER_DELETE");
   const canRestore = can("USER_RESTORE") || canDelete;
   const [bulkPending, setBulkPending] = useState(false);
@@ -91,17 +91,43 @@ export function UserTable({
   const urlView = searchParams.get("view");
   const urlRole = searchParams.get("role");
 
+  const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
+    typeof window !== "undefined" ? window.innerWidth < 640 : false,
+  );
+  const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>(
+    (): ColumnVisibilityState =>
+      typeof window !== "undefined" && window.innerWidth < 1440
+        ? { phoneNumber: false, createdAt: false }
+        : {},
+  );
+
   const [viewMode, setViewMode] = useState<UserViewMode>(() => {
     if (urlView === "card" || urlView === "table") return urlView;
-    return defaultViewMode ?? "table";
+    if (defaultViewMode) return defaultViewMode;
+    if (typeof window !== "undefined" && window.innerWidth < 640) return "card";
+    return "table";
   });
   const [viewModeHydrated, setViewModeHydrated] = useState(
     Boolean(defaultViewMode || urlView === "card" || urlView === "table"),
   );
 
-  // Restore saved view mode preference from localStorage (chỉ khi URL và props không chỉ định)
   useEffect(() => {
-    if (defaultViewMode || urlView === "card" || urlView === "table") {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia("(max-width: 639px)");
+    const syncViewport = () => {
+      setIsMobileViewport(mq.matches);
+      if (mq.matches && !defaultViewMode && urlView !== "card" && urlView !== "table") {
+        setViewMode("card");
+      }
+    };
+    syncViewport();
+    mq.addEventListener("change", syncViewport);
+    return () => mq.removeEventListener("change", syncViewport);
+  }, [defaultViewMode, urlView]);
+
+  // Restore saved view mode preference from localStorage (chỉ khi URL và props không chỉ định và không phải mobile)
+  useEffect(() => {
+    if (defaultViewMode || urlView === "card" || urlView === "table" || isMobileViewport) {
       setViewModeHydrated(true);
       return;
     }
@@ -115,7 +141,7 @@ export function UserTable({
     } finally {
       setViewModeHydrated(true);
     }
-  }, [defaultViewMode, urlView]);
+  }, [defaultViewMode, urlView, isMobileViewport]);
 
   // Sync viewMode khi URL ?view= thay đổi (Back / Forward)
   useEffect(() => {
@@ -236,7 +262,7 @@ export function UserTable({
     isFetching,
     error,
     refetch,
-  } = useUsers(queryParams);
+  } = useUsers(queryParams, { enabled: canReadUsers });
 
   // Modal states
   const [internalIsCreateOpen, setInternalIsCreateOpen] = useState(false);
@@ -467,21 +493,28 @@ export function UserTable({
         header: isVietnamese ? "Vai trò" : "Role",
         cell: ({ row }) => {
           const rName = row.original.role?.name || SYSTEM_ROLES.USER;
+          const rLabel = getRoleLabel(rName, t) || rName;
           const colorClass = getRoleBadgeStyle(rName).badgeClass;
           const siteCount = Array.isArray(row.original.siteIds) ? row.original.siteIds.length : 0;
 
           return (
             <div className="flex flex-col gap-1 items-start">
               <span
-                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg border font-mono text-[10px] font-bold tracking-wide uppercase ${colorClass}`}
+                title={rLabel}
+                className={`inline-flex max-w-[160px] items-center gap-1.5 px-2.5 py-0.5 rounded-lg border text-[11px] font-bold tracking-wide whitespace-normal break-words text-left ${colorClass}`}
               >
                 <Shield size={11} className="shrink-0" />
-                {rName}
+                <span>{rLabel}</span>
               </span>
               {!isAdminRole(rName) && siteCount > 0 && (
                 <span className="text-[10px] text-muted-foreground flex items-center gap-1 font-medium">
                   <Building2 size={10} className="text-primary shrink-0" />
-                  {siteCount} {isVietnamese ? "công trường" : "sites"}
+                  {siteCount}{" "}
+                  {isVietnamese
+                    ? "công trường"
+                    : siteCount === 1
+                      ? "site"
+                      : "sites"}
                 </span>
               )}
             </div>
@@ -508,8 +541,8 @@ export function UserTable({
 
           if (accountStatus === "locked") {
             return (
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-accent">
-                <span className="h-1.5 w-1.5 rounded-full bg-accent shrink-0" />
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-300">
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-500 shrink-0" />
                 {isVietnamese ? "Tạm khóa" : "Locked"}
               </span>
             );
@@ -585,7 +618,8 @@ export function UserTable({
       },
       {
         id: "actions",
-        header: () => <span className="sr-only">{isVietnamese ? "Thao tác" : "Actions"}</span>,
+        meta: { stickyRight: true },
+        header: () => <span className="block text-right">{isVietnamese ? "Thao tác" : "Actions"}</span>,
         cell: ({ row }) => {
           const actions = getRowActions(row.original);
           return (
@@ -615,7 +649,7 @@ export function UserTable({
 
       },
     ];
-  }, [getRowActions, isVietnamese]);
+  }, [getRowActions, isVietnamese, t, router]);
 
   const runBulk = async (isActive: boolean) => {
     if (bulkPending || !canManageStatus) return;
@@ -713,6 +747,8 @@ export function UserTable({
         onSortingChange={setSorting}
         rowSelection={rowSelection}
         onRowSelectionChange={setRowSelection}
+        columnVisibility={columnVisibility}
+        onColumnVisibilityChange={setColumnVisibility}
         getRowId={(row) => row.id}
         onRowClick={(row) => router.push(`/users/${row.original.id}`)}
       >
@@ -724,17 +760,19 @@ export function UserTable({
               : "Search by name, email, phone number..."
           }
           showSearch={true}
-          showColumnVisibility={viewMode === "table"}
+          showColumnVisibility={viewMode === "table" && !isMobileViewport}
           actions={
             <div className="flex flex-wrap items-center gap-2">
-              {/* View Mode Switcher (Table / Cards) */}
-              <SegmentedControl<UserViewMode>
-                options={viewModeOptions}
-                value={viewMode}
-                onValueChange={handleViewModeChange}
-                aria-label={t("users.view.switcherLabel")}
-                size="sm"
-              />
+              {/* View Mode Switcher (Table / Cards) — ẩn trên mobile để giữ toolbar 2 hàng gọn */}
+              <div className="hidden sm:inline-flex">
+                <SegmentedControl<UserViewMode>
+                  options={viewModeOptions}
+                  value={viewMode}
+                  onValueChange={handleViewModeChange}
+                  aria-label={t("users.view.switcherLabel")}
+                  size="sm"
+                />
+              </div>
               {/* Refresh Button */}
               <RefreshIconButton
                 onRefresh={() =>
@@ -748,23 +786,6 @@ export function UserTable({
                 title={isVietnamese ? "Làm mới dữ liệu" : "Refresh data"}
                 iconClassName="size-3.5"
               />
-              {/* Add User Button */}
-              {canCreate ? (
-                // span bọc để tooltip vẫn hiện khi nút bị khóa
-                <span title={!canReadRoles ? missingRoleReadHint : undefined} className="inline-flex">
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    className="h-9 gap-1.5 whitespace-nowrap px-3 text-xs sm:text-sm shadow-[3px_3px_6px_var(--shadow-dark),-3px_-3px_6px_var(--shadow-light)]"
-                    onClick={() => setIsCreateOpen(true)}
-                    disabled={!canReadRoles}
-                    aria-label={!canReadRoles ? `${t("users.create")} — ${missingRoleReadHint}` : undefined}
-                  >
-                    <UserPlus size={15} className="shrink-0" />
-                    <span>{t("users.create")}</span>
-                  </Button>
-                </span>
-              ) : null}
             </div>
           }
         />
@@ -783,11 +804,14 @@ export function UserTable({
         <TableFilterPanel active={hasActiveFilters} onReset={handleResetFilters}>
               {/* Filter: Role */}
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
-                  {isVietnamese ? "Vai trò (Role)" : "Role"}
+                <label htmlFor="users-role-filter" className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                  {isVietnamese ? "Vai trò" : "Role"}
                 </label>
                 <select
-                  id="users-role-filter" aria-label={isVietnamese ? "Vai trò" : "Role"} value={roleFilter}
+                  id="users-role-filter"
+                  name="roleFilter"
+                  aria-label={isVietnamese ? "Vai trò" : "Role"}
+                  value={roleFilter}
                   onChange={(e) => {
                     handleRoleFilterChange(e.target.value);
                   }}
@@ -798,7 +822,7 @@ export function UserTable({
                   </option>
                   {roles.map((r) => (
                     <option key={r.id} value={r.name}>
-                      {r.name}
+                      {getRoleLabel(r.name, t) || r.name}
                     </option>
                   ))}
                 </select>
@@ -806,11 +830,14 @@ export function UserTable({
 
               {/* Filter: Status */}
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                <label htmlFor="users-status-filter" className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
                   {isVietnamese ? "Trạng thái tài khoản" : "Account Status"}
                 </label>
                 <select
-                  id="users-status-filter" aria-label={isVietnamese ? "Trạng thái tài khoản" : "Account status"} value={statusFilter}
+                  id="users-status-filter"
+                  name="statusFilter"
+                  aria-label={isVietnamese ? "Trạng thái tài khoản" : "Account status"}
+                  value={statusFilter}
                   onChange={(e) => {
                     setStatusFilter(e.target.value);
                     setPagination((prev) => ({ ...prev, pageIndex: 0 }));

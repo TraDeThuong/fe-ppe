@@ -8,7 +8,7 @@ import { createRoot } from "react-dom/client";
 import { ReportsArchiveTab, useReportsArchive } from "../../../../app/(auth)/reports/reports-archive-tab";
 import { AuthContext, type AuthContextValue } from "@/contexts/AuthContext";
 import { reportingService } from "@/services/reporting.service";
-import type { ReportHistoryQueryDto } from "@/types";
+import type { ReportHistoryCountsQueryDto, ReportHistoryQueryDto } from "@/types";
 
 it("shows scoped archive counts, group selection, and loading and error states", async () => {
   const dom = new JSDOM("<div id='root'></div>", { pretendToBeVisual: true });
@@ -44,6 +44,31 @@ it("shows scoped archive counts, group selection, and loading and error states",
       return { items: [], meta: { page, limit, total, totalPages: Math.ceil(total / limit) } };
     },
   );
+  const countsMock = mock.method(
+    reportingService,
+    "getHistoryCounts",
+    async ({ siteId }: ReportHistoryCountsQueryDto = {}) => {
+      if (siteId === "site-b") await siteBReady.promise;
+      if (siteId === "site-c") throw new Error("Counts unavailable");
+      const total = siteId === "site-b" ? 7 : siteATotal;
+      return {
+        total,
+        byType: {
+          DAILY: total,
+          WEEKLY: 0,
+          MONTHLY: 0,
+          VIOLATION_SUMMARY: 0,
+          AI_PERFORMANCE: 0,
+        },
+        byStatus: {
+          COMPLETED: total,
+          PROCESSING: 0,
+          PENDING: 0,
+          FAILED: 0,
+        },
+      };
+    },
+  );
   const templates = mock.method(reportingService, "getTemplates", async () => []);
   let archive: ReturnType<typeof useReportsArchive>;
 
@@ -73,8 +98,7 @@ it("shows scoped archive counts, group selection, and loading and error states",
   const settle = () => act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 10));
   });
-  const countRequests = () =>
-    history.mock.calls.filter(({ arguments: [params] }) => params?.limit === 1).length;
+  const countRequests = () => countsMock.mock.callCount();
   const archiveStats = () => archive.archiveStats;
   const strip = () => dom.window.document.querySelector('[aria-label="Danh mục Loại Báo cáo Hệ thống"]')!;
   const summary = () => dom.window.document.querySelector('[aria-label="Chỉ số kho báo cáo"]')!;
@@ -141,6 +165,7 @@ it("shows scoped archive counts, group selection, and loading and error states",
     await act(async () => root.unmount());
     client.clear();
     history.mock.restore();
+    countsMock.mock.restore();
     templates.mock.restore();
     Object.assign(globalThis, previousGlobals);
     dom.window.close();

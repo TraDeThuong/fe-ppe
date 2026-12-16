@@ -120,6 +120,7 @@ export interface EvidenceItem {
   createdAt: string;
   metadata?: EvidenceMetadataItem | null;
   url?: string;
+  presignedUrl?: string;
   incident?: EvidenceIncidentSummary | null;
 }
 

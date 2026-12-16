@@ -162,12 +162,37 @@ export function SocialPanel() {
 
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-foreground">
-            {t("security.sessions.loading")}
+            {t("security.social.loading")}
           </p>
           <div className="mt-2 h-1.5 max-w-40 overflow-hidden rounded-full bg-muted shadow-inner">
             <div className="h-full w-2/3 animate-pulse rounded-full bg-primary/50" />
           </div>
         </div>
+      </div>
+    );
+  }
+
+  if (accounts.isError) {
+    return (
+      <div
+        data-testid="social-error"
+        role="alert"
+        className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-danger/30 bg-danger/[0.05] p-5 sm:flex-row sm:items-center"
+      >
+        <div className="flex items-start gap-3">
+          <AlertCircle className="mt-0.5 size-5 shrink-0 text-danger" aria-hidden="true" />
+          <p className="text-sm font-medium text-foreground">
+            {t("security.social.loadError")}
+          </p>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => void accounts.refetch()}
+        >
+          {t("common.retry")}
+        </Button>
       </div>
     );
   }
@@ -238,9 +263,19 @@ export function SocialPanel() {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-emerald-500/20 bg-transparent p-3.5 shadow-[inset_2px_2px_5px_var(--shadow-dark),inset_-2px_-2px_5px_var(--shadow-light)] sm:p-4">
+        <div
+          className={`rounded-2xl border bg-transparent p-3.5 shadow-[inset_2px_2px_5px_var(--shadow-dark),inset_-2px_-2px_5px_var(--shadow-light)] sm:p-4 ${
+            linkedAccounts.length > 0 ? "border-emerald-500/20" : "border-border/30"
+          }`}
+        >
           <div className="flex items-center gap-2">
-            <div className="flex size-8 items-center justify-center rounded-xl border border-emerald-500/20 bg-transparent text-emerald-600 shadow-[inset_1px_1px_3px_var(--shadow-dark),inset_-1px_-1px_3px_var(--shadow-light)] dark:text-emerald-400">
+            <div
+              className={`flex size-8 items-center justify-center rounded-xl border bg-transparent shadow-[inset_1px_1px_3px_var(--shadow-dark),inset_-1px_-1px_3px_var(--shadow-light)] ${
+                linkedAccounts.length > 0
+                  ? "border-emerald-500/20 text-emerald-600 dark:text-emerald-400"
+                  : "border-border/30 text-muted-foreground"
+              }`}
+            >
               <ShieldCheck className="size-4" aria-hidden="true" />
             </div>
             <span className="text-[10px] font-semibold text-muted-foreground sm:text-xs">
@@ -249,7 +284,13 @@ export function SocialPanel() {
           </div>
 
           <p className="mt-3 flex items-center gap-2 text-base font-bold tracking-tight text-foreground sm:text-lg">
-            <span className="size-2 rounded-full bg-emerald-500 shadow-[0_0_9px_rgba(16,185,129,0.45)]" />
+            <span
+              className={`size-2 rounded-full ${
+                linkedAccounts.length > 0
+                  ? "bg-emerald-500 shadow-[0_0_9px_rgba(16,185,129,0.45)]"
+                  : "bg-muted-foreground/40"
+              }`}
+            />
             {linkedAccounts.length > 0
               ? t("security.social.statusConnected")
               : t("security.social.statusNotLinked")}
@@ -406,7 +447,7 @@ export function SocialPanel() {
                           : "border-border/40 bg-background text-muted-foreground hover:border-danger/30 hover:bg-danger/[0.06] hover:text-danger"
                       }`}
                     >
-                      {unlink.isPending && pending ? (
+                      {unlink.isPending && unlink.variables === account.provider ? (
                         <span className="inline-flex items-center gap-2">
                           <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
                           {t("security.2fa.working")}

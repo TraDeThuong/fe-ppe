@@ -23,6 +23,7 @@
 
   /* Primary */
   --primary: #a35139; /* Primary / Button */
+  --primary-rgb: 163, 81, 57;
   --primary-foreground: #f5f2eb;
 
   /* Semantic */
@@ -76,6 +77,7 @@
 
   /* Primary */
   --primary: #ffb162; /* Primary / Button */
+  --primary-rgb: 255, 177, 98;
   --primary-foreground: #1b2632;
 
   /* Semantic */

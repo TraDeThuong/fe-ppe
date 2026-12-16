@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Camera,
@@ -26,34 +26,18 @@ import { useLocale } from "@/providers/locale-provider";
 import { useAvatarUpload, useUpdateProfile } from "@/hooks/auth/use-profile";
 import { ApiError } from "@/lib/axios";
 import { ROLE_LABELS } from "@/config/navigation";
+import {
+  getPermissionCategoryByName,
+  getPermissionDescription,
+  getRoleDescription,
+} from "@/lib/roles";
+import { getUserInitials } from "@/lib/user-initials";
+import { RESOURCE_CATEGORY_ORDER, type ResourceCategory } from "@/types";
 import { PageHeader } from "@/components/features/app-shell/page-header";
 import { Button } from "@ui/button";
 import { Typography } from "@ui/typography";
 import { toast } from "@/lib/toast";
 import { SettingsTabNav } from "./settings-tab-nav";
-
-const ROLE_DESCRIPTIONS: Record<string, { vi: string; en: string }> = {
-  ADMIN: {
-    vi: "Toàn quyền quản trị hệ thống, quản lý người dùng, phân quyền RBAC và giám sát thiết bị.",
-    en: "Full system administration, user management, RBAC configuration, and device monitoring.",
-  },
-  SAFETY_MANAGER: {
-    vi: "Quản lý an toàn lao động công trường, điều phối xử lý sự cố PPE và xem báo cáo phân tích.",
-    en: "Site safety management, PPE incident coordination, and analytical report viewing.",
-  },
-  SAFETY_OFFICER: {
-    vi: "Cán bộ giám sát an toàn hiện trường, ghi nhận sự cố và xử lý cảnh báo vi phạm thời gian thực.",
-    en: "Field safety officer, incident recording, and real-time PPE violation handling.",
-  },
-  MANAGER: {
-    vi: "Quản lý điều hành dự án, giám sát tổng quan chỉ số an toàn và tiến độ công trường.",
-    en: "Operations manager, safety metrics tracking, and site progress monitoring.",
-  },
-  USER: {
-    vi: "Thành viên hiện trường, theo dõi hồ sơ cá nhân và nhận thông báo nhắc nhở an toàn PPE.",
-    en: "Site member, personal profile tracking, and PPE safety notification recipient.",
-  },
-};
 
 export function ProfileSettingsContent() {
   const { user } = useAuth();
@@ -65,9 +49,23 @@ export function ProfileSettingsContent() {
   const [fullName, setFullName] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [copiedId, setCopiedId] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
   const [formError, setFormError] = useState<{ fullName?: string; phoneNumber?: string }>({});
 
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [user?.avatarUrl]);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   // Mutations
   const updateProfileMutation = useUpdateProfile({
@@ -98,6 +96,24 @@ export function ProfileSettingsContent() {
     }
   }, [user]);
 
+  const groupedPermissions = useMemo(() => {
+    const permissions = user?.permissions ?? [];
+    if (permissions.length === 0) return [];
+    const buckets = new Map<ResourceCategory, string[]>();
+    for (const perm of permissions) {
+      const cat = getPermissionCategoryByName(perm);
+      const list = buckets.get(cat);
+      if (list) list.push(perm);
+      else buckets.set(cat, [perm]);
+    }
+    return RESOURCE_CATEGORY_ORDER.filter((cat) => buckets.has(cat)).map(
+      (cat) => ({
+        category: cat,
+        permissions: buckets.get(cat) ?? [],
+      }),
+    );
+  }, [user?.permissions]);
+
   if (!user) {
     return (
       <div
@@ -120,7 +136,10 @@ export function ProfileSettingsContent() {
       await navigator.clipboard.writeText(user.id);
       setCopiedId(true);
       toast.success(t("profile.identity.copied"));
-      setTimeout(() => setCopiedId(false), 2000);
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = setTimeout(() => setCopiedId(false), 2000);
     } catch {
       toast.error(
         isVietnamese
@@ -193,16 +212,13 @@ export function ProfileSettingsContent() {
     avatarUploadMutation.mutate(file);
   };
 
-  const initials = (user.fullName || user.email || "U")
-    .trim()
-    .slice(0, 2)
-    .toUpperCase();
+  const initials = getUserInitials(user.fullName, user.email);
 
   const roleLabel = ROLE_LABELS[user.role]
     ? t(ROLE_LABELS[user.role])
     : user.role;
   const roleDesc =
-    ROLE_DESCRIPTIONS[user.role]?.[isVietnamese ? "vi" : "en"] ??
+    getRoleDescription({ name: user.role, description: null }, t) ||
     t("profile.rbac.customRoleDesc");
 
   // Format ngày tạo tài khoản
@@ -240,58 +256,63 @@ export function ProfileSettingsContent() {
           <div className="flex flex-col items-center gap-6 text-center sm:flex-row sm:text-left">
             {/* Avatar & Uploader — Circular & Highly Elevated Neumorphism */}
             <div className="relative group shrink-0">
-              {/* Outer Raised Pedestal (Nổi lồi cao với 2 vòng tròn đồng tâm 3D) */}
-              <div
+              {/* Single Semantic Button Trigger (Avatar Pedestal + Floating Camera Badge) */}
+              <button
+                type="button"
                 onClick={() => fileInputRef.current?.click()}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    fileInputRef.current?.click();
-                  }
-                }}
-                className="relative flex size-28 sm:size-32 cursor-pointer items-center justify-center rounded-full border border-border/40 bg-background p-1.5 shadow-[8px_8px_20px_var(--shadow-dark),-8px_-8px_20px_var(--shadow-light)] transition-all duration-300 hover:scale-[1.03] hover:shadow-[10px_10px_24px_var(--shadow-dark),-10px_-10px_24px_var(--shadow-light)] active:scale-[0.98]"
+                disabled={avatarUploadMutation.isPending}
+                aria-label={t("profile.avatar.change")}
                 title={t("profile.avatar.change")}
+                className="relative flex size-28 sm:size-32 cursor-pointer items-center justify-center rounded-full border border-border/40 bg-background p-1.5 shadow-[8px_8px_20px_var(--shadow-dark),-8px_-8px_20px_var(--shadow-light)] transition-all duration-300 hover:scale-[1.03] hover:shadow-[10px_10px_24px_var(--shadow-dark),-10px_-10px_24px_var(--shadow-light)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:cursor-wait disabled:opacity-70"
               >
                 {/* Intermediate Beveled Contour Ring */}
-                <div className="relative flex size-full items-center justify-center rounded-full p-1 bg-gradient-to-br from-white/30 via-transparent to-black/15 dark:from-white/10 dark:to-black/35 shadow-[inset_1px_1px_2px_rgba(255,255,255,0.4),inset_-1px_-1px_2px_rgba(0,0,0,0.3)]">
+                <span className="relative flex size-full items-center justify-center rounded-full p-1 bg-gradient-to-br from-white/30 via-transparent to-black/15 dark:from-white/10 dark:to-black/35 shadow-[inset_1px_1px_2px_rgba(255,255,255,0.4),inset_-1px_-1px_2px_rgba(0,0,0,0.3)]">
                   {/* Inner Avatar Container */}
-                  <div className="relative size-full rounded-full overflow-hidden border border-border/30 bg-background shadow-[inset_2px_2px_5px_var(--shadow-dark),inset_-2px_-2px_5px_var(--shadow-light)]">
-                    {user.avatarUrl ? (
+                  <span className="relative block size-full rounded-full overflow-hidden border border-border/30 bg-background shadow-[inset_2px_2px_5px_var(--shadow-dark),inset_-2px_-2px_5px_var(--shadow-light)]">
+                    {user.avatarUrl && !avatarFailed ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={user.avatarUrl}
                         alt={user.fullName || "Avatar"}
+                        onError={() => setAvatarFailed(true)}
                         className="size-full rounded-full object-cover transition-transform duration-300 group-hover:scale-105"
                       />
                     ) : (
-                      <div className="flex size-full items-center justify-center rounded-full bg-gradient-to-br from-amber-500 via-primary to-orange-600 text-2xl sm:text-3xl font-black text-white select-none tracking-wider">
+                      <span className="flex size-full items-center justify-center rounded-full bg-gradient-to-br from-amber-500 via-primary to-orange-600 text-2xl sm:text-3xl font-black text-white select-none tracking-wider">
                         <span className="drop-shadow-[0_2px_4px_rgba(0,0,0,0.35)]">
                           {initials}
                         </span>
-                      </div>
+                      </span>
                     )}
 
                     {/* Hover Overlay with Camera Icon */}
-                    <div className="absolute inset-0 flex flex-col items-center justify-center rounded-full bg-black/45 backdrop-blur-[2px] opacity-0 transition-opacity duration-200 group-hover:opacity-100 text-white">
-                      <Camera className="size-5 sm:size-6 drop-shadow" />
+                    <span className="absolute inset-0 flex flex-col items-center justify-center rounded-full bg-black/45 backdrop-blur-[2px] opacity-0 transition-opacity duration-200 group-hover:opacity-100 text-white">
+                      <Camera className="size-5 sm:size-6 drop-shadow" aria-hidden="true" />
                       <span className="mt-1 text-[10px] sm:text-[11px] font-semibold drop-shadow">
-                        {t("profile.avatar.change") || "Đổi ảnh"}
+                        {t("profile.avatar.change")}
                       </span>
-                    </div>
+                    </span>
 
                     {/* Upload loading overlay */}
                     {avatarUploadMutation.isPending && (
-                      <div className="absolute inset-0 flex flex-col items-center justify-center rounded-full bg-background/85 backdrop-blur-md">
-                        <Loader2 className="size-7 animate-spin text-primary" />
+                      <span className="absolute inset-0 flex flex-col items-center justify-center rounded-full bg-background/85 backdrop-blur-md">
+                        <Loader2 className="size-7 animate-spin text-primary" aria-hidden="true" />
                         <span className="mt-1 text-[10px] font-semibold text-primary">
                           {t("profile.avatar.uploading")}
                         </span>
-                      </div>
+                      </span>
                     )}
-                  </div>
-                </div>
-              </div>
+                  </span>
+                </span>
+
+                {/* Visual Camera Badge (inside single button trigger) */}
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -bottom-1 -right-1 sm:bottom-0 sm:right-0 z-10 flex size-10 items-center justify-center rounded-full border border-border/60 bg-background text-foreground shadow-[3px_3px_8px_var(--shadow-dark),-3px_-3px_8px_var(--shadow-light)] transition-all duration-200 group-hover:scale-110 group-hover:border-primary/50 group-hover:text-primary"
+                >
+                  <Camera className="size-4.5" />
+                </span>
+              </button>
 
               {/* Online indicator beacon with pulsing ring */}
               <div
@@ -302,22 +323,9 @@ export function ProfileSettingsContent() {
                 <span className="relative size-3.5 rounded-full border-2 border-background bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)]" />
               </div>
 
-              {/* Camera Trigger Button — Circular Floating Action Badge */}
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  fileInputRef.current?.click();
-                }}
-                disabled={avatarUploadMutation.isPending}
-                aria-label={t("profile.avatar.change")}
-                title={t("profile.avatar.change")}
-                className="absolute -bottom-1 -right-1 sm:bottom-0 sm:right-0 z-10 flex size-10 items-center justify-center rounded-full border border-border/60 bg-background text-foreground shadow-[3px_3px_8px_var(--shadow-dark),-3px_-3px_8px_var(--shadow-light)] transition-all duration-200 hover:scale-110 hover:text-primary hover:border-primary/50 hover:shadow-[4px_4px_12px_var(--shadow-dark),-4px_-4px_12px_var(--shadow-light)] active:scale-95 active:shadow-[inset_2px_2px_4px_var(--shadow-dark)] disabled:opacity-50"
-              >
-                <Camera className="size-4.5" />
-              </button>
-
               <input
+                id="profile-avatar-file"
+                name="avatarFile"
                 ref={fileInputRef}
                 type="file"
                 accept="image/jpeg,image/png,image/webp,image/gif"
@@ -344,11 +352,18 @@ export function ProfileSettingsContent() {
                   {roleLabel}
                 </span>
 
-                {/* Verified Email Badge */}
-                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-                  <CheckCircle2 className="size-3" />
-                  {t("profile.identity.emailVerified")}
-                </span>
+                {/* Email Verification Badge */}
+                {user.emailVerifiedAt ? (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                    <CheckCircle2 className="size-3" aria-hidden="true" />
+                    {t("profile.identity.emailVerified")}
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                    <ShieldAlert className="size-3" aria-hidden="true" />
+                    {t("profile.identity.emailUnverified")}
+                  </span>
+                )}
               </div>
 
               <p className="text-xs text-muted-foreground sm:text-sm">
@@ -390,13 +405,13 @@ export function ProfileSettingsContent() {
       </section>
 
       {/* 4. Grid Layout: Personal Info Form + RBAC & Security Cards */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Left Column: Form Chỉnh sửa thông tin cá nhân (7 cols) */}
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+        {/* Left Column: Form Chỉnh sửa thông tin cá nhân (5 cols) */}
         
 <div className="lg:col-span-5">
   <section
     className="
-      relative h-full overflow-hidden rounded-[28px]
+      relative overflow-hidden rounded-[28px]
       border border-border/30 bg-background
       shadow-[10px_10px_24px_var(--shadow-dark),-10px_-10px_24px_var(--shadow-light)]
     "
@@ -407,7 +422,7 @@ export function ProfileSettingsContent() {
       className="pointer-events-none absolute inset-x-8 top-0 h-px bg-foreground/10"
     />
 
-    <div className="flex h-full flex-col p-5 sm:p-7 lg:p-8">
+    <div className="flex flex-col p-5 sm:p-7 lg:p-8">
       {/* Header */}
       <div className="mb-7 flex items-start gap-4">
         <div
@@ -477,6 +492,7 @@ export function ProfileSettingsContent() {
 
               <input
                 id="profile-fullName"
+                name="fullName"
                 type="text"
                 value={fullName}
                 onChange={(e) => {
@@ -544,6 +560,7 @@ export function ProfileSettingsContent() {
 
               <input
                 id="profile-phoneNumber"
+                name="phoneNumber"
                 type="tel"
                 value={phoneNumber}
                 onChange={(e) => {
@@ -610,6 +627,7 @@ export function ProfileSettingsContent() {
 
               <input
                 id="profile-email"
+                name="email"
                 type="email"
                 value={user.email || ""}
                 disabled
@@ -814,30 +832,49 @@ export function ProfileSettingsContent() {
       {user.permissions.length > 0 ? (
         <div
           className="
-            flex max-h-44 flex-wrap gap-2 overflow-y-auto
+            max-h-72 space-y-3 overflow-y-auto
             rounded-2xl border border-border/20 bg-muted/[0.08]
-            p-3
+            p-3.5
             shadow-[inset_2px_2px_5px_var(--shadow-dark),inset_-2px_-2px_5px_var(--shadow-light)]
           "
         >
-          {user.permissions.map((perm) => (
-            <span
-              key={perm}
-              className="
-                inline-flex max-w-full items-center gap-2
-                rounded-lg border border-border/30 bg-background
-                px-2.5 py-1.5
-                font-mono text-[10px] leading-relaxed text-muted-foreground
-                break-all
-                shadow-[2px_2px_5px_var(--shadow-dark),-2px_-2px_5px_var(--shadow-light)]
-                transition-all duration-200
-                hover:-translate-y-0.5 hover:border-primary/30
-                hover:text-primary
-              "
-            >
-              <span className="size-1.5 shrink-0 rounded-full bg-primary/70" />
-              {perm}
-            </span>
+          {groupedPermissions.map(({ category, permissions }) => (
+            <div key={category} className="space-y-2">
+              <div className="flex items-center justify-between gap-2 px-0.5">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  {t(`rbac.category.${category}`)}
+                </span>
+                <span className="rounded-full bg-background/80 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-muted-foreground">
+                  {permissions.length}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {permissions.map((perm) => {
+                  const label = getPermissionDescription(
+                    { name: perm, description: null },
+                    t,
+                  );
+                  return (
+                    <span
+                      key={perm}
+                      title={perm}
+                      className="
+                        inline-flex max-w-full items-center gap-2
+                        rounded-lg border border-border/30 bg-background
+                        px-2.5 py-1.5
+                        text-xs leading-snug text-foreground
+                        shadow-[2px_2px_5px_var(--shadow-dark),-2px_-2px_5px_var(--shadow-light)]
+                        transition-all duration-200
+                        hover:-translate-y-0.5 hover:border-primary/30
+                      "
+                    >
+                      <span className="size-1.5 shrink-0 rounded-full bg-primary/70" />
+                      <span>{label || perm}</span>
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
           ))}
         </div>
       ) : (
@@ -850,7 +887,7 @@ export function ProfileSettingsContent() {
         >
           <ShieldCheck className="mx-auto size-6 text-muted-foreground/50" />
           <p className="mt-2 text-xs text-muted-foreground">
-            {t("profile.rbac.permissionsList")}
+            {t("profile.rbac.noPermissions")}
           </p>
         </div>
       )}

@@ -173,8 +173,8 @@ describe("/incidents/assignments theo permission (không theo tên role)", () =>
       />,
       { id: "u-1", role: "CUSTOM_VIEWER", permissions: READ },
     );
-    assert.ok(header(true).includes("Chế độ chỉ xem"));
-    assert.ok(header(true).includes("Polling (30s)"));
-    assert.ok(!header(false).includes("Chế độ chỉ xem"));
+    assert.ok(header(true).includes("Chế độ chỉ xem"), "shows readOnly label");
+    assert.ok(header(true).includes("Định kỳ (30s)"), "shows polling label");
+    assert.ok(!header(false).includes("Chế độ chỉ xem"), "hides readOnly label when writable");
   });
 });

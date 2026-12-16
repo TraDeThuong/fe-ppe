@@ -22,6 +22,10 @@ export const reportingKeys = {
     [...reportingKeys.all, "distribution", params] as const,
   rankings: (params?: ReportingFilterParams & { limit?: number }) =>
     [...reportingKeys.all, "rankings", params] as const,
+  siteBreakdown: (params?: Omit<ReportingFilterParams, "siteId">) =>
+    [...reportingKeys.all, "siteBreakdown", params] as const,
+  zoneBreakdown: (params?: ReportingFilterParams & { limit?: number }) =>
+    [...reportingKeys.all, "zoneBreakdown", params] as const,
   aiPerformance: (params?: {
     cameraId?: string;
     startDate?: string;
@@ -40,4 +44,5 @@ export const reportingKeys = {
   // Nằm dưới historyAll: tạo báo cáo mới (invalidate historyAll) sẽ làm mới luôn số đếm của kho.
   archiveCounts: (params?: { siteId?: string }) =>
     [...reportingKeys.historyAll(), "counts", params] as const,
+  snapshot: (id: string) => [...reportingKeys.historyAll(), "snapshot", id] as const,
 };

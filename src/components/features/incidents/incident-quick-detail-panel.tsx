@@ -36,8 +36,10 @@ import { isIncidentAssignedToUser } from "@/lib/incident-workflow";
 import { toast } from "@/lib/toast";
 import { useLocale } from "@/providers/locale-provider";
 import { incidentService, notificationService } from "@/services";
-import { type IncidentItem, type NotificationSeverity } from "@/types";
+import { buildTriggerAlertPayload } from "@/lib/incident-actions";
+import { type IncidentItem } from "@/types";
 import {
+  formatViolationLabel,
   resolveIncidentSnapshot,
   resolveIncidentTelemetry,
   selectQuickDetailEvidence,
@@ -217,16 +219,6 @@ export function IncidentQuickDetailPanel({
   const canAssign = !isOfficerRole && Boolean(onAssign) && can("PPE_INCIDENT_MANAGE");
   const canResolve = Boolean(onResolve) && can("PPE_INCIDENT_UPDATE");
   const canClose = !isOfficerRole && Boolean(onCloseIncident) && can("PPE_INCIDENT_MANAGE");
-  const canEdit =
-    Boolean(onEdit) && can("PPE_INCIDENT_UPDATE") && current.status !== "CLOSED";
-  const canDelete = Boolean(onDelete) && can("PPE_INCIDENT_DELETE");
-  const canTriggerAlert =
-    !isOfficerRole &&
-    current.status !== "CLOSED" &&
-    (can("PPE_INCIDENT_UPDATE") ||
-      can("PPE_INCIDENT_MANAGE") ||
-      can("NOTIFICATION_CREATE"));
-
   const hasAssignments = Boolean(current.assignments && current.assignments.length > 0);
   const activeAssignment =
     current.assignments?.find((a) => a.status === "ACTIVE") || current.assignments?.[0];
@@ -234,6 +226,22 @@ export function IncidentQuickDetailPanel({
   const awaitingDispatch = isOfficerRole && !isOfficerAssigned;
   const canSelfOrAssignedResolve =
     canResolve && (!isOfficerRole || isOfficerAssigned);
+
+  const canEdit =
+    Boolean(onEdit) &&
+    can("PPE_INCIDENT_UPDATE") &&
+    current.status !== "CLOSED" &&
+    (!isOfficerRole ||
+      (isOfficerAssigned &&
+        current.status !== "RESOLVED" &&
+        current.status !== "DISMISSED"));
+  const canDelete = Boolean(onDelete) && can("PPE_INCIDENT_DELETE");
+  const canTriggerAlert =
+    !isOfficerRole &&
+    current.status !== "CLOSED" &&
+    (can("PPE_INCIDENT_UPDATE") ||
+      can("PPE_INCIDENT_MANAGE") ||
+      can("NOTIFICATION_CREATE"));
 
   const siteName = current.siteName || getSiteName(current.siteId);
   const resolvedZoneId = current.zoneId || targetCamera?.zoneId;
@@ -251,20 +259,7 @@ export function IncidentQuickDetailPanel({
     second: "2-digit",
   });
 
-  const formatViolation = (type: string) => {
-    switch (type) {
-      case "NO_HELMET":
-        return t("incidents.violation.noHelmet");
-      case "NO_VEST":
-        return t("incidents.violation.noVest");
-      case "RESTRICTED_AREA":
-        return t("incidents.violation.restrictedArea");
-      case "MULTI_VIOLATION":
-        return t("incidents.violation.multi");
-      default:
-        return type;
-    }
-  };
+  const formatViolation = (type: string) => formatViolationLabel(type, isVietnamese);
 
   // Compact 5-step lifecycle calculation
   const isDismissed = current.status === "DISMISSED";
@@ -301,15 +296,9 @@ export function IncidentQuickDetailPanel({
   const handleTriggerAlert = async () => {
     setIsNotifying(true);
     try {
-      await notificationService.triggerIncidentNotification({
-        incidentId: current.id,
-        siteId: current.siteId,
-        cameraId: current.cameraId,
-        violationType: current.violationType,
-        severity: (current.severity || "HIGH") as NotificationSeverity,
-        channels: ["IN_APP", "EMAIL"],
-        evidenceUrl: effectivePrimaryUrl || undefined,
-      });
+      await notificationService.triggerIncidentNotification(
+        buildTriggerAlertPayload(current),
+      );
       toast.success(
         isVietnamese
           ? "Đã gửi lại thông báo cảnh báo tới cán bộ phụ trách."

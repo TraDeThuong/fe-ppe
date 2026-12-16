@@ -8,6 +8,7 @@ import { useSitesCatalog } from "@/hooks/sites";
 import { useCan } from "@/hooks/use-can";
 import { useAssignUserSites } from "@/hooks/users";
 import { useLocale } from "@/providers/locale-provider";
+import { SiteStatusBadge } from "@/components/features/sites/site-status-badge";
 import { parseContactOfficers } from "../detail/user-detail-utils";
 import type { UserResponseDto } from "@/types";
 
@@ -88,7 +89,10 @@ export function AssignUserSitesModal({
   return (
     <SculptedModal
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(next) => {
+        if (!next && assignSitesMutation.isPending) return;
+        onOpenChange(next);
+      }}
       title={isVietnamese ? "Phân công công trường trực thuộc" : "Assign Construction Sites"}
       description={
         isVietnamese
@@ -141,7 +145,10 @@ export function AssignUserSitesModal({
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <input
+              id="assign-user-sites-search"
+              name="siteSearch"
               type="text"
+              aria-label={isVietnamese ? "Tìm kiếm công trường" : "Search sites"}
               placeholder={
                 isVietnamese
                   ? "Tìm kiếm theo tên, mã hoặc địa chỉ công trường..."
@@ -226,16 +233,7 @@ export function AssignUserSitesModal({
                           {isVietnamese ? "Ban chỉ huy tại site" : "On-site Lead"}
                         </span>
                       )}
-                      {site.status === "ACTIVE" ? (
-                        <span className="inline-flex items-center gap-1 text-[10px] text-primary font-medium">
-                          <span className="size-1.5 rounded-full bg-primary" />
-                          {isVietnamese ? "Đang hoạt động" : "Active"}
-                        </span>
-                      ) : (
-                        <span className="text-[10px] text-muted-foreground">
-                          {site.status}
-                        </span>
-                      )}
+                      <SiteStatusBadge status={site.status} />
                     </div>
                     {site.address && (
                       <p className="text-[11px] text-muted-foreground truncate mt-0.5">

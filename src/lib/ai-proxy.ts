@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { extractHttpOrigin, resolveApiProxyBaseUrl } from "@/config/security";
 import {
   AI_READ_POLICY,
   type CallerAuthPolicy,
@@ -7,11 +8,26 @@ import {
 
 const DEFAULT_AI_PROXY_TIMEOUT_MS = 5000;
 export const UPLOAD_AI_PROXY_TIMEOUT_MS = 120_000;
+const LOOPBACK_URL_REGEX = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/i;
 
-/** Resolves a target path against AI_ENGINE_URL (defaults to local :8000). */
+/** Resolves a target path against AI_ENGINE_URL (routing loopback via Gateway when secret is unset). */
 export function resolveAiEngineUrl(path: string): string {
+  const configuredAi = process.env.AI_ENGINE_URL?.trim();
+  const hasGatewaySecret = Boolean(process.env.GATEWAY_INTERNAL_SECRET?.trim());
+  const gatewayOrigin =
+    resolveApiProxyBaseUrl() ||
+    extractHttpOrigin(process.env.NEXT_PUBLIC_API_BASE_URL);
+
+  const useGatewayForLoopback =
+    Boolean(configuredAi) &&
+    !hasGatewaySecret &&
+    Boolean(gatewayOrigin) &&
+    LOOPBACK_URL_REGEX.test(configuredAi!);
+
   const aiBase = (
-    process.env.AI_ENGINE_URL || "http://127.0.0.1:8000"
+    (useGatewayForLoopback ? gatewayOrigin : configuredAi) ||
+    gatewayOrigin ||
+    "http://127.0.0.1:8000"
   ).replace(/\/+$/, "");
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
   return `${aiBase}${normalizedPath}`;
@@ -31,6 +47,8 @@ export function buildAiUpstreamHeaders(req: NextRequest): Headers {
   }
   const accessToken = req.cookies.get("accessToken")?.value;
   if (accessToken) headers.set("cookie", `accessToken=${accessToken}`);
+  const gatewaySecret = process.env.GATEWAY_INTERNAL_SECRET?.trim();
+  if (gatewaySecret) headers.set("x-gateway-secret", gatewaySecret);
   return headers;
 }
 
@@ -88,6 +106,7 @@ export async function proxyAiRequest(
   req.signal.addEventListener("abort", onRequestAbort, { once: true });
   const timer =
     timeoutMs !== null ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  let streamOwnedByResponse = false;
 
   try {
     const target = resolveAiEngineUrl(upstreamPath);
@@ -141,7 +160,46 @@ export async function proxyAiRequest(
       if (length && (!encoding || encoding === "identity")) {
         headers.set("content-length", length);
       }
-      return new Response(upstream.body, {
+      if (!upstream.body) {
+        return new Response(null, { status: upstream.status, headers });
+      }
+      const reader = upstream.body.getReader();
+      let cleanedUp = false;
+      const cleanupStream = () => {
+        if (cleanedUp) return;
+        cleanedUp = true;
+        req.signal.removeEventListener("abort", onRequestAbort);
+      };
+      const proxiedBody = new ReadableStream<Uint8Array>({
+        async pull(streamController) {
+          try {
+            const { done, value } = await reader.read();
+            if (done) {
+              cleanupStream();
+              streamController.close();
+              return;
+            }
+            if (value) {
+              streamController.enqueue(value);
+            }
+          } catch (streamErr) {
+            cleanupStream();
+            controller.abort();
+            streamController.error(streamErr);
+          }
+        },
+        async cancel() {
+          cleanupStream();
+          controller.abort();
+          try {
+            await reader.cancel();
+          } catch {
+            // ignore reader cancellation error
+          }
+        },
+      });
+      streamOwnedByResponse = true;
+      return new Response(proxiedBody, {
         status: upstream.status,
         headers,
       });
@@ -159,7 +217,9 @@ export async function proxyAiRequest(
     );
   } finally {
     if (timer) clearTimeout(timer);
-    req.signal.removeEventListener("abort", onRequestAbort);
+    if (!streamOwnedByResponse) {
+      req.signal.removeEventListener("abort", onRequestAbort);
+    }
   }
 }
 

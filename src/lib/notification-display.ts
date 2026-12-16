@@ -340,20 +340,26 @@ export function parseNotificationDisplay(
     return cameraCode || resolveShortCameraFallback(uuid);
   });
 
-  // Khi chuyển sang tiếng Anh, chuẩn hóa các thông báo cảnh báo PPE tiếng Việt lưu sẵn trong DB
-  if (kind === "PPE_ALERT" && !isVietnamese) {
-    const resolvedViolation = violationLabel || "PPE Violation";
-    if (/^cảnh báo vi phạm ppe\b/i.test(titleWithoutBrackets)) {
-      cleanTitle = `PPE Violation Alert: ${resolvedViolation} at ${siteName || "Construction Site"}`;
+  // Khi chuyển sang tiếng Anh, chuẩn hóa các thông báo cảnh báo PPE & bảo mật tiếng Việt lưu sẵn trong DB
+  if (!isVietnamese) {
+    if (kind === "PPE_ALERT") {
+      const resolvedViolation = violationLabel || "PPE Violation";
+      if (/^cảnh báo vi phạm ppe\b/i.test(titleWithoutBrackets)) {
+        cleanTitle = `PPE Violation Alert: ${resolvedViolation} at ${siteName || "Construction Site"}`;
+      }
+      if (/^phát hiện vi phạm\b/i.test(rawBody)) {
+        const cameraPhrase = cameraCode
+          ? `camera ${cameraCode}`
+          : isUnknownCamText
+            ? "unknown camera"
+            : "on-site camera";
+        cleanBody = `Detected ${resolvedViolation} at ${cameraPhrase}. Please inspect and resolve promptly.`;
+      }
     }
-    if (/^phát hiện vi phạm\b/i.test(rawBody)) {
-      const cameraPhrase = cameraCode
-        ? `camera ${cameraCode}`
-        : isUnknownCamText
-          ? "unknown camera"
-          : "on-site camera";
-      cleanBody = `Detected ${resolvedViolation} at ${cameraPhrase}. Please inspect and resolve promptly.`;
+    if (/phát hiện đăng nhập từ thiết bị mới/i.test(cleanTitle)) {
+      cleanTitle = "Security Alert: New device sign-in detected";
     }
+    cleanBody = cleanBody.replace(/\b(\w+)\s+trên\s+(Windows(?:\s+\d+)?|macOS|Linux|Android|iOS)\b/gi, "$1 on $2");
   }
 
   const groupCount = incidentTarget.group?.incidentIds.length ?? 0;

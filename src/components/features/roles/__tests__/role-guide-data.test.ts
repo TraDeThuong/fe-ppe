@@ -49,19 +49,14 @@ describe("role guide route capabilities", () => {
     assert.equal(allowed.get("/incidents"), "review");
   });
 
-  it("keeps system, scheduled tasks, and integration permissions independent", () => {
+  it("keeps system and scheduled tasks permissions independent", () => {
     const system = getCapabilities(["SYSTEM_CONFIG_READ", "CRON_JOB_MANAGE"]);
     assert.equal(system.get("/system"), "read");
     assert.equal(system.get("/scheduled-tasks"), "none");
-    assert.equal(system.get("/integrations"), "none");
 
-    const integrations = getCapabilities(["WEBHOOK_READ", "CRON_JOB_READ", "CRON_JOB_MANAGE"]);
-    assert.equal(integrations.get("/system"), "none");
-    assert.equal(integrations.get("/integrations"), "read");
-    assert.equal(integrations.get("/scheduled-tasks"), "manage");
-
-    assert.equal(getCapabilities(["API_KEY_READ", "API_KEY_MANAGE"]).get("/integrations"), "manage");
-    assert.equal(getCapabilities(["WEBHOOK_MANAGE"]).get("/integrations"), "none");
+    const scheduled = getCapabilities(["CRON_JOB_READ", "CRON_JOB_MANAGE"]);
+    assert.equal(scheduled.get("/system"), "none");
+    assert.equal(scheduled.get("/scheduled-tasks"), "manage");
   });
 
   it("uses the same normalized admin role as the navigation guard", () => {
@@ -69,5 +64,33 @@ describe("role guide route capabilities", () => {
       assert.ok([...getCapabilities([], name).values()].every((level) => level === "full"));
     }
     assert.equal(getCapabilities([], "SUPER_ADMIN").get("/reports"), "none");
+  });
+
+  it("prioritizes localized mission for system roles while preserving custom role description", () => {
+    const adminRole: RoleDto = {
+      id: "r-admin",
+      name: "ADMIN",
+      description: "Quản trị viên toàn quyền hệ thống",
+      isSystem: true,
+      userCount: 1,
+      permissions: [],
+      createdAt: "",
+      updatedAt: "",
+    };
+    const enProfile = getRoleKnowledgeProfile(adminRole, "en-US");
+    assert.notEqual(enProfile.mission, adminRole.description);
+    assert.match(enProfile.mission, /supervise|organization|security/i);
+
+    const customRole: RoleDto = {
+      ...adminRole,
+      id: "r-custom",
+      name: "SITE_AUDITOR",
+      description: "Kiểm tra chéo công trường định kỳ",
+      isSystem: false,
+    };
+    assert.equal(
+      getRoleKnowledgeProfile(customRole, "en-US").mission,
+      "Kiểm tra chéo công trường định kỳ",
+    );
   });
 });

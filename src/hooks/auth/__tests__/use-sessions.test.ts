@@ -82,7 +82,7 @@ describe("useRevokeSession", () => {
     await result.current.mutateAsync({ id: "sess-other", isCurrent: false });
 
     assert.equal(capturedId, "sess-other");
-    assert.ok(toastCalls.success.includes("Thu hồi thành công!"));
+    assert.ok(toastCalls.success.includes("Thu hồi phiên đăng nhập thành công!"));
     assert.equal(onSuccessCalled, true);
   });
 
@@ -104,6 +104,7 @@ describe("useRevokeSession", () => {
 
   it("revokes current session (isCurrent = true) and triggers full logout cleanup", async () => {
     tokenStore.setTokens("curr-access", "curr-refresh");
+    globalThis.localStorage.setItem("ppe_remember_me", "true");
     authService.revokeSession = async () => ({ message: "Revoked" });
 
     let userInContext: MeDto | null = createMockUser();
@@ -129,6 +130,7 @@ describe("useRevokeSession", () => {
     await result.current.mutateAsync({ id: "sess-current", isCurrent: true });
 
     assert.equal(tokenStore.getAccessToken(), null);
+    assert.equal(globalThis.localStorage.getItem("ppe_remember_me"), null);
     assert.equal(userInContext, null);
     assert.ok(eventBusCalls.emitted.includes("auth:session-expired"));
     assert.ok(

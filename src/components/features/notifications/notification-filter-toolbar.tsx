@@ -125,10 +125,13 @@ export function NotificationFilterToolbar({
           </div>
 
           <input
+            id="notifications-filter-search"
+            name="search"
             type="text"
             maxLength={200}
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
+            aria-label={t("notifications.searchPlaceholder")}
             placeholder={t("notifications.searchPlaceholder")}
             className="w-full rounded-xl border border-border/40 bg-background py-2.5 pl-9.5 pr-8 text-xs text-foreground shadow-[inset_2px_2px_5px_var(--shadow-dark),inset_-2px_-2px_5px_var(--shadow-light)] outline-none transition-all placeholder:text-muted-foreground/60 focus:border-primary/50 focus:ring-2 focus:ring-primary/20 sm:text-sm"
           />
@@ -209,6 +212,8 @@ export function NotificationFilterToolbar({
 
         {/* Severity */}
         <select
+          id="notifications-filter-severity"
+          name="severity"
           value={filter.severity || "all"}
           aria-label={t("notifications.filter.allSeverity")}
           onChange={(e) => {
@@ -231,6 +236,8 @@ export function NotificationFilterToolbar({
 
         {/* Channel */}
         <select
+          id="notifications-filter-channel"
+          name="channel"
           // BE: không truyền channel = hộp thư web (IN_APP + WEB cũ); EMAIL = bản ghi email đã gửi.
           // WEB chỉ là bí danh cũ của IN_APP (cùng vào hộp thư, cùng SSE) nên không tách option riêng.
           value={filter.channel === "EMAIL" ? "EMAIL" : "all"}
@@ -251,11 +258,13 @@ export function NotificationFilterToolbar({
         {/* Date Range with explicit labels */}
         {!hideDateRange && (
           <div className="flex flex-wrap items-center gap-1.5">
-            <label className="inline-flex items-center gap-1.5 text-muted-foreground">
+            <label htmlFor="notifications-filter-from-date" className="inline-flex items-center gap-1.5 text-muted-foreground">
               <span className="text-[11px] font-medium">
                 {isVietnamese ? "Từ" : "From"}
               </span>
               <input
+                id="notifications-filter-from-date"
+                name="fromDate"
                 type="date"
                 value={filter.fromDate || ""}
                 onChange={(e) =>
@@ -269,11 +278,13 @@ export function NotificationFilterToolbar({
               />
             </label>
 
-            <label className="inline-flex items-center gap-1.5 text-muted-foreground">
+            <label htmlFor="notifications-filter-to-date" className="inline-flex items-center gap-1.5 text-muted-foreground">
               <span className="text-[11px] font-medium">
                 {isVietnamese ? "Đến" : "To"}
               </span>
               <input
+                id="notifications-filter-to-date"
+                name="toDate"
                 type="date"
                 value={filter.toDate || ""}
                 onChange={(e) =>

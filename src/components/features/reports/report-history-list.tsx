@@ -24,6 +24,11 @@ import {
   canAccessGeneratedReport,
   detectReportFormat,
 } from "@/lib/report-analytics-data";
+import {
+  formatReportStatusLabel,
+  formatReportTypeLabel,
+  formatTemplateDisplayName,
+} from "@/lib/report-archive";
 import { toast } from "@/lib/toast";
 import type { ReportGenerationDto, SiteItem } from "@/types";
 
@@ -35,6 +40,7 @@ export interface ReportHistoryListProps {
   fetching?: boolean;
   onRefresh: () => void;
   sites: SiteItem[];
+  siteLocked?: boolean;
   selectedSiteId: string;
   onSiteChange: (siteId: string) => void;
   selectedType: string;
@@ -59,6 +65,7 @@ export function ReportHistoryList({
   fetching = false,
   onRefresh,
   sites,
+  siteLocked = false,
   selectedSiteId,
   onSiteChange,
   selectedType,
@@ -126,9 +133,9 @@ export function ReportHistoryList({
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1 rounded-md bg-destructive/10 px-2 py-0.5 text-[10px] font-bold text-destructive">
+          <span className="inline-flex items-center gap-1 rounded-md bg-danger/10 px-2 py-0.5 text-[10px] font-bold text-danger">
             <XCircle className="h-3 w-3" />
-            {isVietnamese ? "Thất bại" : "Failed"}
+            {formatReportStatusLabel(status, locale)}
           </span>
         );
     }
@@ -137,13 +144,13 @@ export function ReportHistoryList({
   return (
     <section
       aria-label={t("reports.history.title")}
-      className={`flex min-h-[600px] flex-col justify-between rounded-[26px] border border-white/50 dark:border-white/5 p-4 ${NM.chassis}`}
+      className={`flex min-h-[600px] flex-col justify-between rounded-[26px] border border-border/50 p-4 ${NM.chassis}`}
     >
       <div className="space-y-3.5">
         {/* Header & Tactile Refresh Button */}
         <div className="flex items-center justify-between gap-2 px-0.5">
           <div className="flex items-start gap-2.5">
-            <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-primary shadow-[0_0_8px_hsl(var(--primary)/0.65)]" />
+            <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-primary shadow-[0_0_8px_color-mix(in_srgb,var(--primary)_65%,transparent)]" />
             <div>
               <h3 className="text-sm font-extrabold tracking-tight text-foreground">
                 {t("reports.history.title")}
@@ -160,7 +167,7 @@ export function ReportHistoryList({
             onRefresh={onRefresh}
             isRefreshing={fetching}
             title={t("common.refresh")}
-            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/50 dark:border-white/10 text-foreground/80 cursor-pointer disabled:opacity-50 ${NM.extruded} hover:text-primary active:scale-90`}
+            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-border/50 text-foreground/80 cursor-pointer disabled:opacity-50 ${NM.extruded} hover:text-primary active:scale-90`}
             iconClassName="h-3.5 w-3.5"
           />
         </div>
@@ -169,12 +176,15 @@ export function ReportHistoryList({
         <div className="grid grid-cols-2 gap-2">
           <div className="relative col-span-2">
             <select
+              id="reports-history-site"
+              name="historySiteId"
               value={selectedSiteId}
+              disabled={siteLocked}
               onChange={(e) => onSiteChange(e.target.value)}
               aria-label={t("reports.history.site")}
-              className={`h-8.5 w-full appearance-none rounded-xl border border-transparent bg-background/70 pl-3 pr-7 text-[11px] font-bold text-foreground transition-all cursor-pointer focus:border-primary/40 focus:outline-none ${NM.recessed}`}
+              className={`h-8.5 w-full appearance-none rounded-xl border border-transparent bg-background/70 pl-3 pr-7 text-[11px] font-bold text-foreground transition-all cursor-pointer focus:border-primary/40 focus:outline-none disabled:opacity-75 disabled:cursor-not-allowed ${NM.recessed}`}
             >
-              <option value="">{t("reports.toolbar.allSites")}</option>
+              {!siteLocked && <option value="">{t("reports.toolbar.allSites")}</option>}
               {sites.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
@@ -188,6 +198,8 @@ export function ReportHistoryList({
 
           <div className="relative">
             <select
+              id="reports-history-type"
+              name="historyType"
               value={selectedType}
               onChange={(e) => onTypeChange(e.target.value)}
               aria-label={t("reports.history.type")}
@@ -206,7 +218,7 @@ export function ReportHistoryList({
               {["DAILY", "WEEKLY", "MONTHLY", "VIOLATION_SUMMARY", "AI_PERFORMANCE"].map(
                 (val) => (
                   <option key={val} value={val}>
-                    {val}
+                    {formatReportTypeLabel(val, locale)}
                   </option>
                 ),
               )}
@@ -218,6 +230,8 @@ export function ReportHistoryList({
 
           <div className="relative">
             <select
+              id="reports-history-status"
+              name="historyStatus"
               value={selectedStatus}
               onChange={(e) => onStatusChange(e.target.value)}
               aria-label={t("reports.history.status")}
@@ -228,7 +242,7 @@ export function ReportHistoryList({
               </option>
               {["COMPLETED", "PROCESSING", "PENDING", "FAILED"].map((val) => (
                 <option key={val} value={val}>
-                  {val}
+                  {formatReportStatusLabel(val, locale)}
                 </option>
               ))}
             </select>
@@ -282,36 +296,33 @@ export function ReportHistoryList({
                 minute: "2-digit",
               });
 
+              const displayTitle = item.template
+                ? formatTemplateDisplayName(item.template, locale)
+                : item.fileName || `report_${item.id.slice(0, 8)}`;
+
               return (
                 <div
                   key={item.id}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => onSelectReport(item)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      onSelectReport(item);
-                    }
-                  }}
-                  className={`group relative flex cursor-pointer items-start justify-between gap-2 rounded-2xl p-2.5 text-left transition-all duration-200 select-none ${isSelected
+                  className={`group relative flex items-start justify-between gap-2 rounded-2xl p-2.5 transition-all duration-200 ${isSelected
                       ? `${NM.extruded} bg-background/75 border border-primary/35`
                       : "border border-transparent bg-white/25 dark:bg-white/[0.02] hover:bg-white/50 dark:hover:bg-white/[0.05]"
                     }`}
                 >
                   {/* Thanh LED phát sáng bên trái khi Active */}
                   {isSelected && (
-                    <span className="absolute inset-y-2.5 left-1 w-1 rounded-full bg-primary shadow-[0_0_8px_hsl(var(--primary)/0.75)]" />
+                    <span className="absolute inset-y-2.5 left-1 w-1 rounded-full bg-primary shadow-[0_0_8px_color-mix(in_srgb,var(--primary)_75%,transparent)]" />
                   )}
 
-                  <div
-                    className={`flex min-w-0 flex-1 items-start gap-2.5 transition-all ${isSelected ? "pl-1.5" : ""
+                  <button
+                    type="button"
+                    onClick={() => onSelectReport(item)}
+                    className={`flex min-w-0 flex-1 items-start gap-2.5 text-left transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded-xl ${isSelected ? "pl-1.5" : ""
                       }`}
                   >
                     {/* Hốc Icon */}
                     <div
                       className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-all duration-200 ${isSelected
-                          ? "bg-primary text-primary-foreground shadow-[0_4px_12px_-2px_hsl(var(--primary)/0.55)]"
+                          ? "bg-primary text-primary-foreground shadow-[0_4px_12px_-2px_color-mix(in_srgb,var(--primary)_55%,transparent)]"
                           : `${NM.recessed} text-primary group-hover:scale-105`
                         }`}
                     >
@@ -332,13 +343,13 @@ export function ReportHistoryList({
                             : "text-foreground group-hover:text-primary"
                           }`}
                       >
-                        {item.template?.name || item.fileName || `report_${item.id.slice(0, 8)}`}
+                        {displayTitle}
                       </p>
 
                       {/* Badges khắc chìm */}
                       <div className="flex flex-wrap items-center gap-1">
-                        <span className="rounded-md bg-primary/10 px-1.5 py-0.5 font-mono text-[9px] font-bold text-primary">
-                          {item.reportType}
+                        <span className="rounded-md bg-primary/10 px-1.5 py-0.5 text-[9.5px] font-bold text-primary">
+                          {formatReportTypeLabel(item.reportType, locale)}
                         </span>
                         <span className="rounded-md bg-black/[0.04] dark:bg-white/[0.06] px-1.5 py-0.5 font-mono text-[9px] font-bold text-muted-foreground shadow-[inset_1px_1px_2px_rgba(0,0,0,0.06)]">
                           {format}
@@ -358,7 +369,7 @@ export function ReportHistoryList({
                         </span>
                       </div>
                     </div>
-                  </div>
+                  </button>
 
                   {/* Cột phải: Thời gian + Nút tải xuống nổi */}
                   <div className="flex shrink-0 flex-col items-end justify-between gap-2 self-stretch">
@@ -370,16 +381,14 @@ export function ReportHistoryList({
                       <button
                         type="button"
                         disabled={!canAccess || downloadingId === item.id}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void handleDownload(item);
-                        }}
+                        aria-label={t("reports.history.download")}
+                        onClick={() => void handleDownload(item)}
                         title={
                           !canAccess
                             ? t("reports.history.restrictedAccess")
                             : t("reports.history.download")
                         }
-                        className={`flex h-7 w-7 items-center justify-center rounded-lg border border-white/40 dark:border-white/10 text-primary transition-all cursor-pointer disabled:opacity-40 ${isSelected
+                        className={`flex h-7 w-7 items-center justify-center rounded-lg border border-border/50 text-primary transition-all cursor-pointer disabled:opacity-40 ${isSelected
                             ? `${NM.recessed} hover:bg-primary hover:text-primary-foreground`
                             : `${NM.extruded} hover:bg-primary hover:text-primary-foreground`
                           } active:scale-90`}

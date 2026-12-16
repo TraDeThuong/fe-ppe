@@ -14,12 +14,12 @@ export function useIsUserAccessAdmin(): boolean {
 
 export function adminOnlyStatusHint(isVietnamese: boolean): string {
   return isVietnamese
-    ? "Chỉ Quản trị viên (Admin) mới được kích hoạt hoặc vô hiệu hóa tài khoản."
+    ? "Chỉ Quản trị viên mới được kích hoạt hoặc vô hiệu hóa tài khoản."
     : "Only administrators can activate or deactivate accounts.";
 }
 
 export function adminOnlySitesHint(isVietnamese: boolean): string {
   return isVietnamese
-    ? "Chỉ Quản trị viên (Admin) mới được phân công công trường."
+    ? "Chỉ Quản trị viên mới được phân công công trường."
     : "Only administrators can assign sites.";
 }

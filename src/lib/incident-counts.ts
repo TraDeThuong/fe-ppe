@@ -285,27 +285,3 @@ export interface SeverityStatusCounts {
 }
 
 export type SeverityStatusMatrix = Record<IncidentSeverity, SeverityStatusCounts>;
-
-/**
- * Số sự cố theo từng mức độ × trạng thái (16 request nhỏ: tổng + 3 hàng chờ cho mỗi mức độ).
- * `resolved` = phần còn lại (RESOLVED + CLOSED) vì năm trạng thái phủ kín tập sự cố.
- */
-export async function fetchSeverityStatusMatrix(
-  fetchPage: IncidentPageFetcher,
-  filters: IncidentCountFilters,
-): Promise<SeverityStatusMatrix> {
-  const rows = await Promise.all(
-    INCIDENT_COUNT_SEVERITIES.map(async (severity) => {
-      const base = { ...scopedParams(filters), severity };
-      const [total, pending, confirmed, dismissed] = await Promise.all([
-        countIncidents(fetchPage, base),
-        countIncidents(fetchPage, { ...base, status: "PENDING_REVIEW" }),
-        countIncidents(fetchPage, { ...base, status: "CONFIRMED" }),
-        countIncidents(fetchPage, { ...base, status: "DISMISSED" }),
-      ]);
-      const resolved = Math.max(0, total - pending - confirmed - dismissed);
-      return [severity, { total, pending, confirmed, resolved, dismissed }] as const;
-    }),
-  );
-  return Object.fromEntries(rows) as SeverityStatusMatrix;
-}

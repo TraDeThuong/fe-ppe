@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Building2, MapPin, ShieldAlert } from "lucide-react";
+import { Archive, Building2, Loader2, MapPin, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
 import { mapTableSort } from "@/lib/table-utils";
 import { useTableState } from "@/hooks/use-table-state";
 import { useDebounce } from "@/hooks/use-debounce";
@@ -102,14 +103,24 @@ export default function SitesContent() {
     sortOrder: apiSorting.order,
     search: debouncedSearch.trim() || undefined,
     status: statusFilter || undefined,
-
   });
+  const sitesRawCount = data?.items?.length ?? 0;
+  const needsFullCatalog =
+    Boolean(data) &&
+    ((data?.meta?.total ?? 0) > sitesRawCount ||
+      Boolean(selectedStat) ||
+      Boolean(search.trim()) ||
+      Boolean(statusFilter));
   const {
-    data: rawSitesCatalog = EMPTY_SITES,
-    isLoading: catalogLoading,
+    data: fetchedCatalog,
+    isLoading: catalogQueryLoading,
     isFetching: catalogFetching,
     refetch: refetchCatalog,
-  } = useSitesCatalog();
+  } = useSitesCatalog({ enabled: needsFullCatalog });
+  const rawSitesCatalog = needsFullCatalog
+    ? (fetchedCatalog ?? EMPTY_SITES)
+    : (data?.items ?? EMPTY_SITES);
+  const catalogLoading = needsFullCatalog ? catalogQueryLoading : isLoading;
 
   const {
     sites,
@@ -126,7 +137,7 @@ export default function SitesContent() {
   const handleRefreshAll = () => {
     void Promise.all([
       refetch(),
-      refetchCatalog(),
+      needsFullCatalog ? refetchCatalog() : Promise.resolve(),
       refetchCameraCounts?.(),
     ]);
   };
@@ -145,6 +156,7 @@ export default function SitesContent() {
   const [zonesDrawerOpen, setZonesDrawerOpen] = useState(false);
   const [zonesDrawerTab, setZonesDrawerTab] = useState<SiteZonesTab>("zones");
   const [selectedSite, setSelectedSite] = useState<SiteItem | null>(null);
+  const [archiveTarget, setArchiveTarget] = useState<SiteItem | null>(null);
 
   const filteredSites = sites;
 
@@ -204,47 +216,45 @@ export default function SitesContent() {
     await deleteSite.mutateAsync({ id, name, force });
   };
 
-  const handleArchive = async (site: SiteItem) => {
-    await archiveSite.mutateAsync({ id: site.id, name: site.name });
+  const handleArchive = (site: SiteItem) => {
+    setArchiveTarget(site);
+  };
+
+  const confirmArchive = async () => {
+    if (!archiveTarget || archiveSite.isPending) return;
+    try {
+      await archiveSite.mutateAsync({
+        id: archiveTarget.id,
+        name: archiveTarget.name,
+      });
+      setArchiveTarget(null);
+    } catch {
+      // Toast from mutation handles API errors; keep dialog open so user can cancel or retry.
+    }
   };
 
   const toolbar = (<SiteToolbar
-
     search={search}
-
     onSearchChange={setSearch}
-
     statusFilter={statusFilter}
-
     onStatusFilterChange={setStatusFilter}
-
     viewMode={viewMode}
-
     onViewModeChange={setViewMode}
-
     onCreateSite={handleOpenCreate}
-
+    canCreate={isAdmin}
     onRefresh={viewMode !== "table" ? handleRefreshAll : undefined}
-
     isRefreshing={isRefreshingAll}
-
   />);
 
   return (
     <div className="space-y-6">
       {/* Page Header */}
       <PageHeader
-
         icon={Building2}
-
         title={t("sites.title")}
-
         description={t("sites.description")}
-
-        badge="Spatial Safety"
-
+        badge={isVietnamese ? "An toàn công trường" : "Site Safety"}
         badgeIcon={MapPin}
-
       />
 
       {/* KPI Bento Summary */}
@@ -259,14 +269,15 @@ export default function SitesContent() {
       {/* Toolbar & Filters */}
       {viewMode !== "table" ? toolbar : null}
 
-      {/* Tenancy Notice Banner for unassigned personnel (chỉ hiện khi không có bộ lọc nào đang bật) */}
+      {/* Tenancy Notice Banner for unassigned personnel (chỉ hiện khi không có lỗi và không bật bộ lọc) */}
       {!isAdmin &&
         !isLoading &&
+        !error &&
         !search.trim() &&
         !statusFilter &&
         sites.length === 0 && (
         <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4 sm:p-5 flex items-start gap-3.5 shadow-sm">
-          <ShieldAlert className="h-5 w-5 text-amber-500 shrink-0 mt-0.5" />
+          <ShieldAlert className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
           <div className="space-y-1">
             <h4 className="text-xs sm:text-sm font-bold text-foreground">
               {isVietnamese
@@ -275,8 +286,8 @@ export default function SitesContent() {
             </h4>
             <p className="text-[11px] sm:text-xs text-muted-foreground leading-relaxed">
               {isVietnamese
-                ? "Theo chính sách bảo mật phạm vi công trường (Site Tenancy Scoping), bạn chỉ xem được các công trường mà Quản trị viên (Admin) chỉ định. Vui lòng liên hệ Quản trị viên để được cấp quyền theo dõi công trường."
-                : "Under site tenancy scoping policy, you can only view sites assigned by an Administrator. Please contact your Admin to assign your responsible sites."}
+                ? "Theo chính sách phân quyền phạm vi công trường, bạn chỉ xem được các công trường mà Quản trị viên chỉ định. Vui lòng liên hệ Quản trị viên để được cấp quyền theo dõi."
+                : "Under site tenancy scoping policy, you can only view sites assigned by an Administrator. Please contact your Administrator to request site access."}
             </p>
           </div>
         </div>
@@ -285,37 +296,26 @@ export default function SitesContent() {
       {/* Main View (Grid or Table) */}
       {viewMode === "grid" ? (
         <SiteCardGrid
-
           sites={filteredSites}
-
           onManageZones={handleManageZones}
-
           onSafetyConfig={handleSafetyConfig}
-
           onEdit={handleOpenEdit}
-
           onDelete={handleOpenDelete}
-
           onArchive={handleArchive}
-
+          canDelete={isAdmin}
+          error={error}
+          onRetry={handleRefreshAll}
           loading={isLoading}
-
         />
       ) : (
         <SiteTable
-
           sites={filteredSites}
-
           onManageZones={handleManageZones}
-
           onSafetyConfig={handleSafetyConfig}
-
           onEdit={handleOpenEdit}
-
           onDelete={handleOpenDelete}
-
           onArchive={handleArchive}
-
+          canDelete={isAdmin}
           loading={isLoading}
 
           tableState={{
@@ -437,6 +437,61 @@ export default function SitesContent() {
         site={selectedSite}
         initialTab={zonesDrawerTab}
       />
+
+      {/* Archive Confirmation Modal */}
+      <Modal
+        open={Boolean(archiveTarget)}
+        onOpenChange={(next) => {
+          if (!next && !archiveSite.isPending) setArchiveTarget(null);
+        }}
+        title={isVietnamese ? "Lưu trữ công trường" : "Archive Site"}
+        description={
+          isVietnamese
+            ? "Công trường được lưu trữ sẽ khóa chỉnh sửa và bảo toàn dữ liệu đối soát."
+            : "Archiving locks edits on this site while preserving audit records."
+        }
+        icon={<Archive className="h-5 w-5 text-amber-600 dark:text-amber-400" />}
+        preventClose={archiveSite.isPending}
+        size="sm"
+        footer={
+          <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row sm:items-center sm:justify-end sm:gap-2.5">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setArchiveTarget(null)}
+              disabled={archiveSite.isPending}
+              className="w-full sm:w-auto"
+            >
+              {t("common.cancel")}
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              onClick={() => void confirmArchive()}
+              disabled={archiveSite.isPending}
+              className="w-full sm:w-auto flex items-center justify-center gap-2 bg-amber-600 hover:bg-amber-700 text-white"
+            >
+              {archiveSite.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Archive className="h-4 w-4" />
+              )}
+              <span>{isVietnamese ? "Xác nhận lưu trữ" : "Archive site"}</span>
+            </Button>
+          </div>
+        }
+      >
+        {archiveTarget && (
+          <div className="rounded-xl border border-amber-300/60 bg-amber-50/70 p-3 text-center dark:border-amber-700/50 dark:bg-amber-950/30">
+            <p className="font-mono text-sm font-bold text-amber-800 dark:text-amber-300 break-all">
+              {archiveTarget.code}
+            </p>
+            <p className="mt-1 text-xs font-semibold text-foreground break-words">
+              {archiveTarget.name}
+            </p>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

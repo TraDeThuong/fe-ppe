@@ -43,6 +43,7 @@ export interface MediaFileItemDto {
   isPublic: boolean;
   isConfirmed: boolean;
   url?: string;
+  presignedUrl?: string;
   metadata?: unknown;
   createdAt: string;
   updatedAt: string;

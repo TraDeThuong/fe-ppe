@@ -1,6 +1,13 @@
 export type AiTestViewTab = "live" | "player" | "gallery";
 
-export type JobStatus = "idle" | "queued" | "running" | "done" | "error";
+export type JobStatus =
+  | "idle"
+  | "uploaded"
+  | "queued"
+  | "running"
+  | "processing"
+  | "done"
+  | "error";
 
 export type ViolationFilterType =
   | "ALL"
@@ -355,6 +362,8 @@ export interface LiveSyncTriggerPayload {
 }
 
 export interface LiveRuntimeConfigResponse {
+  supported?: boolean;
+  offline_jobs_supported?: boolean;
   max_sessions: number;
   active_sessions: number;
   dispatch_enabled: boolean;

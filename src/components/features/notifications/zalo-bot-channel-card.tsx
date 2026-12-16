@@ -1,13 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import QRCode from "qrcode";
 import {
   Check,
   Copy,
+  ExternalLink,
   Link2,
   Link2Off,
   LoaderCircle,
   MessageCircle,
+  QrCode,
   RefreshCw,
   Send,
   Settings2,
@@ -79,11 +82,11 @@ export function computeZaloTokenDeadline(token: ZaloLinkTokenDto, receivedAt: nu
 }
 
 const SEVERITY_OPTIONS: Array<{ value: NotificationSeverity; vi: string; en: string }> = [
-  { value: "LOW", vi: "Mức thấp (LOW) — Mọi vi phạm", en: "LOW — All alerts" },
-  { value: "NORMAL", vi: "Bình thường (NORMAL) — Bỏ qua mức thấp", en: "NORMAL — Ignore low alerts" },
-  { value: "MEDIUM", vi: "Trung bình (MEDIUM) — Từ trung bình trở lên", en: "MEDIUM — Medium & above" },
-  { value: "HIGH", vi: "Mức cao (HIGH) — Khuyến nghị cho Zalo", en: "HIGH — Recommended for Zalo" },
-  { value: "CRITICAL", vi: "Khẩn cấp (CRITICAL) — Chỉ vi phạm đặc biệt", en: "CRITICAL — Critical only" },
+  { value: "LOW", vi: "Mức thấp — Mọi vi phạm", en: "Low — All alerts" },
+  { value: "NORMAL", vi: "Bình thường — Bỏ qua mức thấp", en: "Normal — Ignore low alerts" },
+  { value: "MEDIUM", vi: "Trung bình — Từ trung bình trở lên", en: "Medium — Medium & above" },
+  { value: "HIGH", vi: "Mức cao — Khuyến nghị cho Zalo", en: "High — Recommended for Zalo" },
+  { value: "CRITICAL", vi: "Khẩn cấp — Chỉ vi phạm đặc biệt", en: "Critical — Critical only" },
 ];
 
 const CARD_CLASS =
@@ -272,6 +275,8 @@ function ZaloAdminSection() {
             }}
           >
             <input
+              id="zalo-admin-webhook-url"
+              name="zaloWebhookUrl"
               type="url"
               inputMode="url"
               value={url}
@@ -340,6 +345,28 @@ export function ZaloBotChannelCard({ className = "" }: { className?: string }) {
   const [rateLimitUntil, setRateLimitUntil] = useState<number | null>(null);
   const [inlineError, setInlineError] = useState<string | null>(null);
   const [confirmUnlink, setConfirmUnlink] = useState(false);
+  const [showQr, setShowQr] = useState(false);
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+
+  const botUrl = (status?.botUrl || token?.data?.botUrl || "").trim() || null;
+
+  useEffect(() => {
+    if (!showQr || !botUrl || typeof window === "undefined") {
+      setQrDataUrl(null);
+      return;
+    }
+    let cancelled = false;
+    QRCode.toDataURL(botUrl, { width: 180, margin: 1 })
+      .then((url) => {
+        if (!cancelled) setQrDataUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setQrDataUrl(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [showQr, botUrl]);
 
   // Khi trạng thái liên kết đổi (SSE zalo_linked/zalo_unlinked hoặc thao tác Web) → bỏ mã cũ, reset lỗi
   const [prevLinked, setPrevLinked] = useState(linked);
@@ -348,16 +375,19 @@ export function ZaloBotChannelCard({ className = "" }: { className?: string }) {
     setToken(null);
     setInlineError(null);
     setCopied(false);
+    setShowQr(false);
   }
 
   const [now, refreshNow] = useNowTicker(Boolean(token) || rateLimitUntil !== null);
   const remainingSeconds = token ? Math.ceil((token.deadline - now) / 1000) : 0;
   const rateLimitSeconds = rateLimitUntil ? Math.ceil((rateLimitUntil - now) / 1000) : 0;
   const isRateLimited = rateLimitSeconds > 0;
-  if (rateLimitUntil !== null && !isRateLimited) {
-    // Hết thời gian chờ → dừng đồng hồ
-    setRateLimitUntil(null);
-  }
+  useEffect(() => {
+    if (rateLimitUntil !== null && !isRateLimited) {
+      // Hết thời gian chờ → dừng đồng hồ
+      setRateLimitUntil(null);
+    }
+  }, [rateLimitUntil, isRateLimited]);
 
   const handleRateLimit = (error: unknown) => {
     const retryAfter = getRetryAfterSeconds(error);
@@ -474,7 +504,7 @@ export function ZaloBotChannelCard({ className = "" }: { className?: string }) {
           >
             <span
               className={`size-1.5 rounded-full ${
-                linked && zaloPref.enabled ? "bg-primary shadow-[0_0_5px_hsl(var(--primary))]" : "bg-muted-foreground/40"
+                linked && zaloPref.enabled ? "bg-primary shadow-[0_0_5px_var(--primary)]" : "bg-muted-foreground/40"
               }`}
             />
           </span>
@@ -526,6 +556,53 @@ export function ZaloBotChannelCard({ className = "" }: { className?: string }) {
               </ol>
             </div>
 
+            {botUrl && (
+              <div className="space-y-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <a
+                    href={botUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-testid="zalo-open-bot-link"
+                    className={SECONDARY_BUTTON_CLASS}
+                  >
+                    <ExternalLink className="size-3.5" aria-hidden="true" />
+                    <span>{isVietnamese ? "Mở Zalo Bot ↗" : "Open Zalo Bot ↗"}</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => setShowQr((prev) => !prev)}
+                    aria-expanded={showQr}
+                    data-testid="zalo-toggle-qr-btn"
+                    className={SECONDARY_BUTTON_CLASS}
+                  >
+                    <QrCode className="size-3.5" aria-hidden="true" />
+                    <span>{isVietnamese ? "Mã QR Zalo Bot" : "Zalo Bot QR Code"}</span>
+                  </button>
+                </div>
+                {showQr && qrDataUrl && (
+                  <div
+                    data-testid="zalo-qr-box"
+                    className={`flex flex-col items-center gap-1.5 p-3 text-center ${INSET_CLASS}`}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={qrDataUrl}
+                      alt={isVietnamese ? "Mã QR mở Zalo Bot" : "Zalo Bot QR Code"}
+                      width={180}
+                      height={180}
+                      className="size-36 rounded-lg bg-white p-1.5"
+                    />
+                    <span className="text-[11px] text-muted-foreground">
+                      {isVietnamese
+                        ? "Quét bằng ứng dụng Zalo để mở nhanh cuộc trò chuyện với Bot"
+                        : "Scan with Zalo app to open the bot conversation"}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+
             {token ? (
               <>
                 <ZaloLinkCommandBox
@@ -566,8 +643,12 @@ export function ZaloBotChannelCard({ className = "" }: { className?: string }) {
             <ZaloBindingInfo binding={status.binding} />
 
             <div className="flex flex-col gap-2">
-              <span className="font-semibold text-foreground">{t("notifications.preferences.threshold")}:</span>
+              <label htmlFor="zalo-severity-threshold" className="font-semibold text-foreground">
+                {t("notifications.preferences.threshold")}:
+              </label>
               <select
+                id="zalo-severity-threshold"
+                name="zaloSeverityThreshold"
                 value={zaloPref.severityThreshold}
                 disabled={!zaloPref.enabled || updatePref.isPending}
                 onChange={(e) =>
@@ -586,6 +667,48 @@ export function ZaloBotChannelCard({ className = "" }: { className?: string }) {
                 ))}
               </select>
             </div>
+
+            {botUrl && (
+              <div className="space-y-2">
+                <div className="grid grid-cols-2 gap-2">
+                  <a
+                    href={botUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-testid="zalo-open-bot-link"
+                    className={SECONDARY_BUTTON_CLASS}
+                  >
+                    <ExternalLink className="size-3.5" aria-hidden="true" />
+                    <span>{isVietnamese ? "Mở Zalo Bot ↗" : "Open Zalo Bot ↗"}</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => setShowQr((prev) => !prev)}
+                    aria-expanded={showQr}
+                    data-testid="zalo-toggle-qr-btn"
+                    className={SECONDARY_BUTTON_CLASS}
+                  >
+                    <QrCode className="size-3.5" aria-hidden="true" />
+                    <span>{isVietnamese ? "Mã QR Zalo Bot" : "Zalo Bot QR Code"}</span>
+                  </button>
+                </div>
+                {showQr && qrDataUrl && (
+                  <div
+                    data-testid="zalo-qr-box"
+                    className={`flex flex-col items-center gap-1.5 p-3 text-center ${INSET_CLASS}`}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={qrDataUrl}
+                      alt={isVietnamese ? "Mã QR mở Zalo Bot" : "Zalo Bot QR Code"}
+                      width={180}
+                      height={180}
+                      className="size-36 rounded-lg bg-white p-1.5"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="grid grid-cols-2 gap-2">
               <button

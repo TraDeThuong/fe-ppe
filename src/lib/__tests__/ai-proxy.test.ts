@@ -382,4 +382,62 @@ describe("AI Engine GET & mutating proxy routes", () => {
     assert.equal(res.status, 503);
     assert.deepEqual(await res.json(), { detail: "AI Engine request timed out" });
   });
+
+  it("propagates stream cancellation and req.signal abort to upstream MJPEG fetch", async () => {
+    let capturedSignal: AbortSignal | undefined;
+    let upstreamCancelled = false;
+
+    globalThis.fetch = (async (_url, init) => {
+      capturedSignal = init?.signal ?? undefined;
+      const body = new ReadableStream<Uint8Array>({
+        cancel() {
+          upstreamCancelled = true;
+        },
+      });
+      return new Response(body, {
+        status: 200,
+        headers: { "content-type": "multipart/x-mixed-replace; boundary=frame" },
+      });
+    }) as typeof fetch;
+
+    const reqController = new AbortController();
+    const res = await getLiveDynamic(
+      new NextRequest("http://localhost:3000/api/live/cam-1/stream", {
+        headers: { cookie: "accessToken=valid" },
+        signal: reqController.signal,
+      }),
+      { params: Promise.resolve({ path: ["cam-1", "stream"] }) },
+    );
+
+    assert.equal(res.status, 200);
+    assert.equal(capturedSignal?.aborted, false);
+    await res.body?.cancel();
+    assert.equal(capturedSignal?.aborted, true);
+    assert.equal(upstreamCancelled, true);
+  });
+
+  it("routes loopback AI_ENGINE_URL through Gateway origin when GATEWAY_INTERNAL_SECRET is unset", async () => {
+    const prevSecret = process.env.GATEWAY_INTERNAL_SECRET;
+    delete process.env.GATEWAY_INTERNAL_SECRET;
+    process.env.AI_ENGINE_URL = "http://127.0.0.1:8000";
+    process.env.NEXT_PUBLIC_API_BASE_URL = "http://gateway.internal/api/v1";
+
+    let capturedUrl = "";
+    globalThis.fetch = (async (url) => {
+      capturedUrl = String(url);
+      return json({ status: "ok" });
+    }) as typeof fetch;
+
+    try {
+      const req = new NextRequest("http://localhost:3000/api/live/config", {
+        headers: { cookie: "accessToken=valid" },
+      });
+      const res = await getLiveConfig(req);
+      assert.equal(res.status, 200);
+      assert.equal(capturedUrl, "http://gateway.internal/api/live/config");
+    } finally {
+      if (prevSecret === undefined) delete process.env.GATEWAY_INTERNAL_SECRET;
+      else process.env.GATEWAY_INTERNAL_SECRET = prevSecret;
+    }
+  });
 });

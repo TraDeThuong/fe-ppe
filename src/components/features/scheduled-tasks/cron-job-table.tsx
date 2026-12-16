@@ -20,8 +20,9 @@ import {
 } from "@/components/ui/table";
 import {
   calculateNextRun,
-  getCronScheduleLabel,
   detectCronConflicts,
+  getCronJobDescription,
+  getCronScheduleLabel,
 } from "@/lib/cron";
 import { useLocale } from "@/providers/locale-provider";
 import type { CronJobItem } from "@/types/cron.types";
@@ -65,7 +66,7 @@ export function CronJobTable({
           const blocked = blockedJobs.has(job.name);
 
           return (
-            <div className="flex items-start gap-3 py-1 min-w-56 max-w-sm">
+            <div className="flex items-start gap-3 py-1 min-w-36 max-w-[230px]">
               <span
                 aria-hidden="true"
                 className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary shadow-[inset_1px_1px_2px_rgba(0,0,0,0.08)] dark:bg-primary/15 dark:shadow-[inset_1px_1px_2px_rgba(0,0,0,0.35)]"
@@ -85,7 +86,7 @@ export function CronJobTable({
                   {job.name}
                 </p>
                 <p className="text-xs leading-relaxed text-muted-foreground line-clamp-2">
-                  {job.description}
+                  {getCronJobDescription(job, t)}
                 </p>
                 {blocked && (
                   <Badge variant="warning" size="sm" className="mt-1">
@@ -101,6 +102,10 @@ export function CronJobTable({
         id: "cron",
         accessorKey: "cron",
         header: t("cron.table.expression"),
+        meta: {
+          headerClassName: "hidden 2xl:table-cell",
+          cellClassName: "hidden 2xl:table-cell",
+        },
         cell: ({ row }) => (
           <code className="inline-block font-mono text-xs font-semibold text-foreground whitespace-nowrap rounded-lg border border-border/40 bg-muted/50 px-2.5 py-1">
             {row.original.cron}
@@ -114,10 +119,13 @@ export function CronJobTable({
           const job = row.original;
           const conflict = detectCronConflicts(job.name, allJobs, t);
           return (
-            <div className="space-y-1 py-1 whitespace-nowrap">
-              <div className="text-xs sm:text-sm text-foreground font-medium">
+            <div className="space-y-1 py-1 max-w-[190px]">
+              <div className="text-xs sm:text-sm text-foreground font-medium leading-snug">
                 {getCronScheduleLabel(job, t)}
               </div>
+              <code className="inline-block 2xl:hidden font-mono text-[11px] font-semibold text-muted-foreground rounded border border-border/40 bg-muted/40 px-1.5 py-0.5">
+                {job.cron}
+              </code>
               {conflict.hasConflict && (
                 <div
                   title={conflict.description}
@@ -161,10 +169,15 @@ export function CronJobTable({
       {
         id: "lastRun",
         header: t("cron.table.lastRun"),
+        meta: {
+          headerClassName: "hidden 2xl:table-cell",
+          cellClassName: "hidden 2xl:table-cell",
+        },
         cell: ({ row }) => (
           <CronLastRunBadge
             execution={recentExecutions[row.original.name]}
             t={t}
+            locale={locale}
           />
         ),
       },
@@ -235,6 +248,7 @@ export function CronJobTable({
         id: "actions",
         header: t("cron.table.actions"),
         enableSorting: false,
+        meta: { stickyRight: true },
         cell: ({ row }) => {
           const job = row.original;
           const isActionDisabled = (item: CronJobItem) =>

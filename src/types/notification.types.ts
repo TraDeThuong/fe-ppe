@@ -344,6 +344,7 @@ export interface ZaloBotStatusDto {
   botConfigured: boolean;
   botMode: ZaloBotMode;
   botAccountName: string | null;
+  botUrl?: string | null;
   canJoinGroups: boolean;
   linked: boolean;
   binding: ZaloBotBindingDto | null;
@@ -357,6 +358,7 @@ export interface ZaloLinkTokenDto {
   expiresAt: string;
   expiresInSeconds: number;
   botAccountName: string | null;
+  botUrl?: string | null;
   botConfigured: boolean;
 }
 

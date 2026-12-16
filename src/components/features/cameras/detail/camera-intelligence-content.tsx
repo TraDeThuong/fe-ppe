@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArrowLeft, Camera } from "lucide-react";
 import { NM } from "@/components/features/ai-test/nm-styles";
 import { EvidenceLightboxModal } from "@/components/features/ai-test/evidence-lightbox-modal";
-import { EditCameraModal } from "@/components/features/cameras";
+import { DeleteCameraDialog, EditCameraModal } from "@/components/features/cameras";
 import { RestrictedAreaDrawer } from "@/components/features/sites/restricted-area-drawer";
 import { Loader } from "@/components/ui/loader";
 import { CameraDeviceDiagnosticsTab } from "./camera-device-diagnostics-tab";
@@ -24,8 +24,10 @@ export function CameraIntelligenceContent({
 }: CameraIntelligenceContentProps) {
   const {
     isVietnamese,
+    isAdmin,
     getSiteName,
     canManage,
+    canDelete,
     canManageSafety,
     canPlotRoi,
     camera,
@@ -82,11 +84,14 @@ export function CameraIntelligenceContent({
     isResettingRules,
     isRefreshing,
     isUpdatingCamera,
+    isDeletingCamera,
     liveEvidences,
     totalIncidentsCount,
     cameraRoiPointsCount,
     editOpen,
     setEditOpen,
+    deleteOpen,
+    setDeleteOpen,
     restrictedModalOpen,
     setRestrictedModalOpen,
     lightbox,
@@ -99,6 +104,7 @@ export function CameraIntelligenceContent({
     handleSaveCameraPolygon,
     handleOpenLightbox,
     handleEditCamera,
+    handleDeleteCamera,
     handleJumpToOverrideTab,
     handleJumpToDiagnosticsTab,
     handleApplyOverrideClick,
@@ -177,9 +183,11 @@ export function CameraIntelligenceContent({
         incidentsCount={totalIncidentsCount}
         isRefreshing={isRefreshing}
         canManage={canManage}
+        canDelete={canDelete}
         onRefreshAll={handleRefreshAll}
         onOpenPing={handleJumpToDiagnosticsTab}
         onOpenEdit={() => setEditOpen(true)}
+        onOpenDelete={() => setDeleteOpen(true)}
       />
 
       {/* Tab 01: Live AI Monitor */}
@@ -248,7 +256,7 @@ export function CameraIntelligenceContent({
             canManageCamera={canManage}
             onStartStream={handleStartDefaultStream}
             onReloadStream={() => setStreamNonce(Date.now())}
-            onOpenDeviceTab={canManage ? handleJumpToOverrideTab : undefined}
+            onOpenDeviceTab={isAdmin ? handleJumpToOverrideTab : undefined}
           />
 
           <CameraLiveTelemetry
@@ -316,6 +324,15 @@ export function CameraIntelligenceContent({
         loading={isUpdatingCamera}
       />
 
+      {/* Delete Confirmation Dialog */}
+      <DeleteCameraDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        camera={camera}
+        onConfirm={handleDeleteCamera}
+        loading={isDeletingCamera}
+      />
+
       {/* Camera-specific Restricted Area (ROI) Plotting Modal */}
       {canPlotRoi && (
         <RestrictedAreaDrawer
@@ -333,7 +350,11 @@ export function CameraIntelligenceContent({
             streamUrl: effectiveSource || camera.streamUrl,
             snapshotUrl: camera.snapshotUrl,
           }}
-          initialPoints={cameraConfig?.roiPolygon ?? null}
+          initialPoints={
+            cameraConfig?.roiPolygons?.[0]?.points ??
+            cameraConfig?.roiPolygon ??
+            null
+          }
           onSaveCameraPolygon={handleSaveCameraPolygon}
         />
       )}

@@ -27,7 +27,7 @@ import {
   type SystemStatKey,
   type SystemTabKey,
 } from "@/components/features/system";
-import { AdminOrphanMediaCleanupDialog } from "@/components/features/system/system-info-panel";
+import { AdminOrphanMediaCleanupDialog, normalizeCleanupCounts } from "@/components/features/system/system-info-panel";
 import { isAdminRole } from "@/lib/roles";
 import {
   useDebounce,
@@ -161,6 +161,9 @@ export default function SystemContent() {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [toggleDialogOpen, setToggleDialogOpen] = useState(false);
   const [cleanupMediaOpen, setCleanupMediaOpen] = useState(false);
+  const [lastCleanupResult, setLastCleanupResult] = useState<ReturnType<
+    typeof normalizeCleanupCounts
+  > | null>(null);
 
   const [selectedConfig, setSelectedConfig] = useState<SystemConfigItem | null>(null);
   const [pendingFlag, setPendingFlag] = useState<SystemConfigItem | null>(null);
@@ -180,7 +183,7 @@ export default function SystemContent() {
     { enabled: canReadSystem && isConfigsTab },
   );
 
-  // Truy vấn danh sách cấu hình tổng thể (tối đa 100 bản ghi) để thống kê đúng phân bổ Category và Public/Private
+  // Truy vấn danh sách cấu hình tổng thể (tối đa 100 bản ghi) để thống kê đúng phân bổ Category, Feature Flags và Public/Private
   const {
     data: allConfigsData,
     isLoading: isLoadingAllConfigs,
@@ -194,15 +197,33 @@ export default function SystemContent() {
     { enabled: canReadSystem },
   );
 
+  const needsExtraFeatureFlagsFetch =
+    (allConfigsData?.meta?.total ?? 0) > 100;
+
   const {
-    data: featureFlags = [],
-    isLoading: isLoadingFlags,
+    data: fetchedFeatureFlags = [],
+    isLoading: isLoadingFetchedFlags,
     isFetching: isFetchingFlags,
     error: flagsError,
     refetch: refetchFlags,
     toggleFlag,
     isToggling,
-  } = useFeatureFlags({ enabled: canReadSystem });
+  } = useFeatureFlags({
+    enabled: canReadSystem && needsExtraFeatureFlagsFetch,
+  });
+
+  const featureFlags = useMemo(
+    () =>
+      needsExtraFeatureFlagsFetch
+        ? fetchedFeatureFlags
+        : (allConfigsData?.items ?? []).filter(
+            (item) => item.category === "FEATURE_FLAG",
+          ),
+    [needsExtraFeatureFlagsFetch, fetchedFeatureFlags, allConfigsData?.items],
+  );
+  const isLoadingFlags = needsExtraFeatureFlagsFetch
+    ? isLoadingFetchedFlags
+    : isLoadingAllConfigs;
 
   const shouldPollHealth =
     activeTab === "health" ||
@@ -327,38 +348,29 @@ export default function SystemContent() {
   const handleRefreshAll = () => {
     void Promise.all([
       refetchHealth(),
-      refetchFlags(),
+      needsExtraFeatureFlagsFetch ? refetchFlags() : undefined,
       // refetch() bỏ qua `enabled` → chỉ tải lại bảng phân trang khi đang mở tab "configs"
       isConfigsTab ? refetchConfigs() : undefined,
       refetchAllConfigs(),
     ]);
   };
 
+  const actionLinkClass =
+    "relative isolate inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-xl text-xs font-medium bg-background text-foreground border border-border/70 shadow-[10px_10px_20px_var(--shadow-dark),-10px_-10px_20px_var(--shadow-light)] hover:shadow-[14px_14px_26px_var(--shadow-dark),-14px_-14px_26px_var(--shadow-light)] active:shadow-[inset_6px_6px_12px_var(--shadow-dark),inset_-6px_-6px_12px_var(--shadow-light)] transition-[box-shadow,transform,background-color,color] duration-300 ease-out hover:text-primary";
+
   const headerActions = (
     <div className="flex items-center gap-2 flex-wrap">
       {canAccessMaintenance && (
-        <Link href="/maintenance">
-          <Button
-            variant="outline"
-            size="sm"
-            className="flex items-center gap-1.5 rounded-xl text-xs h-8 hover:text-primary transition-colors"
-          >
-            <Wrench className="h-3.5 w-3.5 text-primary" />
-            <span>{t("nav.maintenance")}</span>
-          </Button>
+        <Link href="/maintenance" className={actionLinkClass}>
+          <Wrench className="h-3.5 w-3.5 text-primary" />
+          <span>{t("nav.maintenance")}</span>
         </Link>
       )}
 
       {canReadAuditLogs && (
-        <Link href="/audit-logs?search=SYSTEM_CONFIG">
-          <Button
-            variant="outline"
-            size="sm"
-            className="flex items-center gap-1.5 rounded-xl text-xs h-8"
-          >
-            <ScrollText className="h-3.5 w-3.5 text-muted-foreground" />
-            <span>{t("system.auditLogsBtn")}</span>
-          </Button>
+        <Link href="/audit-logs?tab=configChanges" className={actionLinkClass}>
+          <ScrollText className="h-3.5 w-3.5 text-muted-foreground" />
+          <span>{t("system.auditLogsBtn")}</span>
         </Link>
       )}
 
@@ -571,7 +583,14 @@ export default function SystemContent() {
       )}
 
       {/* Tab 4: Platform & Build Info */}
-      {activeTab === "platform" && <SystemInfoPanel healthReport={healthReport} />}
+      {activeTab === "platform" && (
+        <SystemInfoPanel
+          healthReport={healthReport}
+          configs={allConfigs}
+          onOpenCleanupMedia={() => setCleanupMediaOpen(true)}
+          lastCleanupResult={lastCleanupResult}
+        />
+      )}
 
       {/* Modals & Dialogs */}
       <CreateConfigModal
@@ -634,6 +653,7 @@ export default function SystemContent() {
         <AdminOrphanMediaCleanupDialog
           open={cleanupMediaOpen}
           onClose={() => setCleanupMediaOpen(false)}
+          onCompleted={setLastCleanupResult}
         />
       )}
     </div>

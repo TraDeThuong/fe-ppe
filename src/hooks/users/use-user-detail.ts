@@ -16,11 +16,13 @@ export interface UseUserDetailOptions
  * Hook lấy thông tin chi tiết của 1 người dùng theo ID.
  */
 export function useUserDetail(id: string, options?: UseUserDetailOptions) {
+  const { enabled = true, ...restOptions } = options ?? {};
+
   return useQuery({
     queryKey: userKeys.detail(id),
     queryFn: () => userService.getUserById(id),
-    enabled: Boolean(id) && (options?.enabled !== undefined ? options.enabled : true),
     staleTime: 60 * 1000,
-    ...options,
+    ...restOptions,
+    enabled: Boolean(id) && enabled,
   });
 }

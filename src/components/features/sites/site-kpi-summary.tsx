@@ -56,7 +56,6 @@ export function SiteKpiSummary({
   const activeSites = sites.filter((s) => s.status === "ACTIVE").length;
   const activeRate =
     totalSites > 0 ? Math.round((activeSites / totalSites) * 100) : 0;
-  const activeRateDisplay = `${activeRate}%`;
 
   const totalZones = sites.reduce(
     (acc, s) =>
@@ -106,7 +105,7 @@ export function SiteKpiSummary({
           showGlow={false}
           description={t("sites.kpi.totalZonesDesc")}
           onClick={() => handleToggle("totalZones")}
-          className={`cursor-pointer transition-all duration-200 ${
+          className={`cursor-pointer transition-all duration-200 [&_.min-w-0>p]:line-clamp-2 ${
             activeStat === "totalZones" ? sunkenClass : "hover:border-primary/30"
           }`}
           footer={
@@ -134,7 +133,7 @@ export function SiteKpiSummary({
           showGlow={false}
           description={t("sites.kpi.restrictedAreasDesc")}
           onClick={() => handleToggle("restrictedAreas")}
-          className={`cursor-pointer transition-all duration-200 ${
+          className={`cursor-pointer transition-all duration-200 [&_.min-w-0>p]:line-clamp-2 ${
             activeStat === "restrictedAreas"
               ? sunkenClass
               : "hover:border-primary/30"
@@ -156,7 +155,7 @@ export function SiteKpiSummary({
 
         {/* 4. Công trường đang hoạt động (Không click mở panel) */}
         <StatsCard
-          title={isVietnamese ? "Công trường hoạt động" : "Active Sites"}
+          title={isVietnamese ? "Đang hoạt động" : "Active Sites"}
           value={loading ? "..." : `${activeSites}/${totalSites}`}
           icon={ShieldCheck}
           variant="soft-extruded"
@@ -164,11 +163,11 @@ export function SiteKpiSummary({
           showGlow={false}
           description={
             isVietnamese
-              ? `${activeRateDisplay} đang vận hành & áp dụng quy tắc PPE`
-              : `${activeRateDisplay} operational & enforcing PPE rules`
+              ? "Đang áp dụng quy tắc bảo hộ"
+              : "Enforcing PPE safety rules"
           }
           progress={activeRate}
-          progressLabel={activeRateDisplay}
+          progressLabel={isVietnamese ? "Tỷ lệ hoạt động" : "Active ratio"}
         />
       </div>
 

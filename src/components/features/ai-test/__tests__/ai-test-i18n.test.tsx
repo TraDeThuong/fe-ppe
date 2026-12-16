@@ -60,6 +60,7 @@ function setupDom() {
   });
   const prev = {
     window: globalThis.window,
+    self: (globalThis as { self?: unknown }).self,
     document: globalThis.document,
     navigator: globalThis.navigator,
     localStorage: globalThis.localStorage,
@@ -71,6 +72,7 @@ function setupDom() {
 
   Object.assign(globalThis, {
     window: dom.window,
+    self: dom.window,
     document: dom.window.document,
     localStorage: dom.window.localStorage,
     HTMLElement: dom.window.HTMLElement,
@@ -139,12 +141,12 @@ describe("AI Test Page i18n (vi-VN & en-US)", () => {
   });
 
   it("formats violation labels in Vietnamese and English", () => {
-    assert.equal(formatViolationLabel("no_helmet", "vi-VN"), "Thiếu mũ bảo hộ (NO_HELMET)");
-    assert.equal(formatViolationLabel("no_helmet", "en-US"), "Missing Helmet (NO_HELMET)");
-    assert.equal(formatViolationLabel("no_safety_vest", "vi-VN"), "Thiếu áo phản quang (NO_VEST)");
-    assert.equal(formatViolationLabel("no_safety_vest", "en-US"), "Missing Safety Vest (NO_VEST)");
-    assert.equal(formatViolationLabel("restricted_area", "vi-VN"), "Vùng nguy hiểm (RESTRICTED_AREA)");
-    assert.equal(formatViolationLabel("restricted_area", "en-US"), "Restricted Area (RESTRICTED_AREA)");
+    assert.equal(formatViolationLabel("no_helmet", "vi-VN"), "Thiếu mũ bảo hộ");
+    assert.equal(formatViolationLabel("no_helmet", "en-US"), "Missing Helmet");
+    assert.equal(formatViolationLabel("no_safety_vest", "vi-VN"), "Thiếu áo phản quang");
+    assert.equal(formatViolationLabel("no_safety_vest", "en-US"), "Missing Safety Vest");
+    assert.equal(formatViolationLabel("restricted_area", "vi-VN"), "Vùng nguy hiểm");
+    assert.equal(formatViolationLabel("restricted_area", "en-US"), "Restricted Area");
   });
 
   it("renders all ai-test components in Vietnamese and switches cleanly to English", async () => {

@@ -13,22 +13,29 @@ import {
   useMaintenanceConfig,
   useMaintenanceMutations,
 } from "@/hooks/maintenance";
+import { useAuth } from "@/contexts/AuthContext";
 import { useCan } from "@/hooks/use-can";
 import { useLocale } from "@/providers/locale-provider";
+import { PageSkeleton } from "@/components/features/app-shell/page-skeleton";
 import type { MaintenanceConfig } from "@/types";
 
 export default function MaintenanceContent() {
   const { t, locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
+  const { status: authStatus } = useAuth();
   const can = useCan();
+  const canReadMaintenance =
+    authStatus === "authenticated" &&
+    (can("MAINTENANCE_READ") || can("MAINTENANCE_MANAGE"));
   const canManage = can("MAINTENANCE_MANAGE");
+  const canReadSystem = can("SYSTEM_CONFIG_READ");
 
   const {
     data: config,
     isLoading,
     refetch,
     isFetching,
-  } = useMaintenanceConfig();
+  } = useMaintenanceConfig({ enabled: canReadMaintenance });
 
   const {
     enableMaintenance,
@@ -61,14 +68,18 @@ export default function MaintenanceContent() {
         : [
             {
               label: isVietnamese ? "Quản trị" : "Admin",
-              href: "/system",
+              ...(canReadSystem ? { href: "/system" } : {}),
             },
             {
               label: t("maintenance.title"),
             },
           ],
-    [isFullMaintenance, isVietnamese, t],
+    [isFullMaintenance, isVietnamese, canReadSystem, t],
   );
+
+  if (authStatus === "loading") {
+    return <PageSkeleton variant="table" />;
+  }
 
   return (
     <div className="space-y-6">

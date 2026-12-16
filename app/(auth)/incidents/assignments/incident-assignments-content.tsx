@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { PageSkeleton } from "@/components/features/app-shell/page-skeleton";
+import { formatViolationLabel } from "@/components/features/incidents/viewer/evidence-media-utils";
 import { useAuth } from "@/contexts/AuthContext";
 import { useRealtime } from "@/contexts/RealtimeContext";
 import { useSite } from "@/contexts/SiteContext";
@@ -65,10 +67,11 @@ export default function IncidentAssignmentsContent() {
   const { t, locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
   const queryClient = useQueryClient();
-  const { user } = useAuth();
+  const { user, status: authStatus } = useAuth();
   const { lastAlert, isConnected } = useRealtime();
-  const { siteId: globalSiteId, setSiteId: setGlobalSiteId } = useSite();
+  const { siteId: globalSiteId, isReady: isSiteReady, setSiteId: setGlobalSiteId } = useSite();
   const can = useCan();
+  const canReadIncidents = authStatus === "authenticated" && can("PPE_INCIDENT_READ");
 
   const role = normalizeRoleName(user?.role);
   const isAdminRole = checkIsAdminRole(role);
@@ -91,6 +94,8 @@ export default function IncidentAssignmentsContent() {
   const [managerTab, setManagerTab] = useState<ManagerTabKey>("triage");
   const [officerTab, setOfficerTab] = useState<OfficerTabKey>("pending");
   const [siteFilter, setSiteFilter] = useState<string>(globalSiteId || "");
+  const [fromDate, setFromDate] = useState<string>("");
+  const [toDate, setToDate] = useState<string>("");
   const [expandedKeys, setExpandedKeys] = useState<Record<string, boolean>>({});
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
@@ -107,7 +112,12 @@ export default function IncidentAssignmentsContent() {
   };
 
   const { sites, getSiteName, getCameraCode, getCameraName } =
-    useEntityLookup();
+    useEntityLookup({ enabled: canReadIncidents });
+
+  const normalizedFromDate =
+    fromDate && toDate && fromDate > toDate ? toDate : fromDate || undefined;
+  const normalizedToDate =
+    fromDate && toDate && fromDate > toDate ? fromDate : toDate || undefined;
 
   // Chỉ tải các trạng thái mà màn hình đang cần:
   // - Officer: lọc ở server `assignedToMe` (CONFIRMED đang giao, RESOLVED/CLOSED đã từng giao cho mình).
@@ -115,9 +125,13 @@ export default function IncidentAssignmentsContent() {
   // - Admin: giám sát toàn cục nên tải đủ.
   // KPI tổng dùng `/incidents/status-counts` (1 request) nên không cần tải hết danh sách để đếm.
   const statusCountsQuery = useIncidentStatusCounts(
-    { siteId: siteFilter || undefined },
     {
-      enabled: !isOfficerRole,
+      siteId: siteFilter || undefined,
+      fromDate: normalizedFromDate,
+      toDate: normalizedToDate,
+    },
+    {
+      enabled: canReadIncidents && isSiteReady && !isOfficerRole,
       // SSE online → hook tự invalidate khi có sự kiện; chỉ poll khi mất SSE.
       refetchInterval: isConnected ? false : 30 * 1000,
     },
@@ -157,10 +171,13 @@ export default function IncidentAssignmentsContent() {
     isRefetching,
   } = useAssignmentIncidents({
     siteId: siteFilter || undefined,
+    fromDate: normalizedFromDate,
+    toDate: normalizedToDate,
     includeAssignments: true,
     includeClosedAssignments: isOfficerRole,
     assignedToMe: isOfficerRole,
     buckets: bucketPlan,
+    enabled: canReadIncidents && isSiteReady,
   });
 
   const assignmentTotals = useMemo<AssignmentIncidentTotals>(() => {
@@ -273,24 +290,11 @@ export default function IncidentAssignmentsContent() {
   const resolveSiteLabel = (sid: string, fallback?: string) =>
     fallback || getSiteName(sid);
 
-  const formatViolation = (type: string) => {
-    switch (type) {
-      case "NO_HELMET":
-        return t("incidents.violation.noHelmet");
-      case "NO_VEST":
-        return t("incidents.violation.noVest");
-      case "RESTRICTED_AREA":
-        return t("incidents.violation.restrictedArea");
-      case "MULTI_VIOLATION":
-        return t("incidents.violation.multi");
-      default:
-        return type;
-    }
-  };
+  const formatViolation = (type: string) => formatViolationLabel(type, isVietnamese);
 
   const formatters = useMemo(
     () => ({ resolveSiteLabel, resolveCameraLabel, formatViolation }),
-    [getSiteName, getCameraCode, getCameraName, t], // eslint-disable-line react-hooks/exhaustive-deps
+    [getSiteName, getCameraCode, getCameraName, isVietnamese], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   const responsibilityContext = useMemo(
@@ -726,6 +730,16 @@ export default function IncidentAssignmentsContent() {
 
   const selectedSiteName = siteFilter ? getSiteName(siteFilter) : undefined;
 
+  if (!canReadIncidents) {
+    return authStatus === "authenticated" ? (
+      <p role="alert" className="rounded-2xl border border-border bg-surface p-4 text-sm">
+        {t("incidents.scope.forbidden")}
+      </p>
+    ) : (
+      <PageSkeleton variant="table" />
+    );
+  }
+
   return (
     <div className="space-y-6">
       {dispatchResult && (
@@ -804,6 +818,12 @@ export default function IncidentAssignmentsContent() {
           siteFilter={siteFilter}
           onSiteChange={handleSiteChange}
           sites={sites}
+          fromDate={fromDate}
+          toDate={toDate}
+          onDateRangeChange={(nextFrom, nextTo) => {
+            setFromDate(nextFrom);
+            setToDate(nextTo);
+          }}
           incidents={incidents}
           dispatchedGroups={dispatchedGroups}
           usersById={usersById}
@@ -819,6 +839,8 @@ export default function IncidentAssignmentsContent() {
           rowActions={rowActions}
           onBatchDispatch={openBatchDispatch}
           onBatchClose={openBatchClose}
+          loadMore={groupLoadMore("triage")}
+          hasMoreRecords={rawIncidents.length < assignmentTotals.total}
         />
       ) : isOfficerRole ? (
         <OfficerTasksWorkspace

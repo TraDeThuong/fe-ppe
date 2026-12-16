@@ -1,5 +1,5 @@
 "use client";
-import { Table, TableContent, TablePagination } from "@/components/ui/table";
+import { Table, TableContent } from "@/components/ui/table";
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -28,6 +28,8 @@ import { Badge } from "@/components/ui/badge";
 import { PhoneReveal } from "@/components/ui/phone-reveal";
 import { useCan } from "@/hooks/use-can";
 import { userKeys } from "@/hooks/users";
+import { getRoleDescription, getRoleLabel } from "@/lib/roles";
+import { getUserInitials } from "@/components/features/users/user-presentation";
 import { useLocale } from "@/providers/locale-provider";
 import { userService } from "@/services/user.service";
 import type { PermissionDto, RoleDto, ResourceCategory, UserResponseDto } from "@/types";
@@ -54,15 +56,6 @@ export interface RoleStatsDetailPanelProps {
   onClose: () => void;
   onConfigurePermissions?: (role: RoleDto) => void;
   onCreateRole?: () => void;
-}
-
-function getInitials(name?: string | null): string {
-  if (!name) return "U";
-  const parts = name.trim().split(" ");
-  if (parts.length >= 2) {
-    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-  }
-  return name.slice(0, 2).toUpperCase();
 }
 
 function formatDate(dateInput?: string | Date | null, loc: string = "vi-VN"): string {
@@ -351,7 +344,7 @@ export function RoleStatsDetailPanel({
                         href={`/roles/${role.id}`}
                         className="font-mono hover:text-primary hover:underline"
                       >
-                        {role.name}
+                        {getRoleLabel(role.name, t) || role.name}
                       </Link>
                     </div>
                   </div>;
@@ -395,9 +388,7 @@ export function RoleStatsDetailPanel({
                 cell: ({ row }) => {
                   const role = row.original;
                   return <div className={"max-w-[280px] truncate text-muted-foreground"}>
-                    {t(`roles.desc.${role.name}`) !== `roles.desc.${role.name}`
-                      ? t(`roles.desc.${role.name}`)
-                      : role.description || t("roles.detail.noDescription")}
+                    {getRoleDescription(role, t) || t("roles.detail.noDescription")}
                   </div>;
                 }
               },
@@ -467,7 +458,6 @@ export function RoleStatsDetailPanel({
               }}
             >
               <TableContent />
-              <TablePagination />
             </Table>
           </div>
         </div>
@@ -496,9 +486,7 @@ export function RoleStatsDetailPanel({
                     </Badge>
                   </div>
                   <p className="text-[11px] text-muted-foreground line-clamp-2">
-                    {t(`roles.desc.${role.name}`) !== `roles.desc.${role.name}`
-                      ? t(`roles.desc.${role.name}`)
-                      : role.description || t("roles.badge.systemHelp")}
+                    {getRoleDescription(role, t) || t("roles.badge.systemHelp")}
                   </p>
                 </div>
 
@@ -760,7 +748,7 @@ export function RoleStatsDetailPanel({
                       <div className="flex items-center gap-2.5 min-w-0">
                         {/* Avatar Initials */}
                         <div className="flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg sm:rounded-xl bg-primary/10 text-primary font-bold text-[11px] shadow-[inset_1px_1px_2px_rgba(0,0,0,0.08)]">
-                          {getInitials(user.fullName || user.email)}
+                          {getUserInitials({ fullName: user.fullName, email: user.email })}
                         </div>
 
                         <div className="min-w-0">

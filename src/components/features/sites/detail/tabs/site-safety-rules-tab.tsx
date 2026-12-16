@@ -19,6 +19,9 @@ import {
   ChevronDown,
   Timer,
 } from "lucide-react";
+import { Switch } from "@/components/ui/form";
+import { IncidentSeverityBadge } from "@/components/features/incidents/incident-severity-badge";
+import { useAuth } from "@/contexts/AuthContext";
 import { useCameras } from "@/hooks/cameras";
 import {
   useInvalidateSafetyRuleCache,
@@ -31,6 +34,8 @@ import { useLocale } from "@/providers/locale-provider";
 import { aiMetricsService } from "@/services/ai-metrics.service";
 import {
   clampSiteConfirmationDuration,
+  formatModelVersionLabel,
+  isAdminRole,
   resolveSiteConfirmationDurations,
 } from "@/components/features/sites/site-helpers";
 import type {
@@ -41,6 +46,7 @@ import type {
 
 export interface SiteSafetyRulesTabProps {
   site: SiteItem;
+  cameraCount?: number;
 }
 
 function safeClampDuration(value: number | null | undefined, fallback: number): number {
@@ -72,20 +78,23 @@ function safeResolveDurations(source?: {
   };
 }
 
-export function SiteSafetyRulesTab({ site }: SiteSafetyRulesTabProps) {
+export function SiteSafetyRulesTab({ site, cameraCount }: SiteSafetyRulesTabProps) {
   const { locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
+  const { user: currentUser } = useAuth();
   const can = useCan();
   const canManage = can("PPE_SAFETY_CONFIG_MANAGE");
   const canReadSafety = can("PPE_SAFETY_CONFIG_READ") || canManage;
   const canReadCameras = can("PPE_CAMERA_READ");
   const canReadModels = can("PPE_MODEL_READ");
+  const canChangeAiModel =
+    isAdminRole(currentUser?.role) || can("PPE_MODEL_MANAGE");
   const isSiteActive = site.status === "ACTIVE";
   const isSiteEditable = canManage && isSiteActive;
 
   // Site safety config + system default + models
   const { data: config, isLoading } = useSiteSafetyConfig(site.id, canReadSafety);
-  const { data: systemDefault } = useSystemDefaultSafetyConfig(canReadSafety);
+  const { data: systemDefault } = useSystemDefaultSafetyConfig(isSiteEditable);
   const { data: aiModels = [] } = useQuery<AiModelDto[]>({
     queryKey: ["ai-models", "list"],
     queryFn: () => aiMetricsService.getAiModels(),
@@ -155,10 +164,10 @@ export function SiteSafetyRulesTab({ site }: SiteSafetyRulesTabProps) {
       aiModels.flatMap((m) =>
         (m.versions || []).map((v) => ({
           id: v.id,
-          label: `${m.name} v${v.version} (${v.status})`,
+          label: formatModelVersionLabel(m.name, v.version, v.status, isVietnamese),
         })),
       ),
-    [aiModels],
+    [aiModels, isVietnamese],
   );
 
   const handleSaveSiteConfig = async () => {
@@ -180,13 +189,19 @@ export function SiteSafetyRulesTab({ site }: SiteSafetyRulesTabProps) {
       vestConfirmationDuration: safeVestDuration,
       confidenceThreshold,
       cooldownDuration,
-      modelVersionId: modelVersionId ? modelVersionId : null,
+      ...(canChangeAiModel
+        ? { modelVersionId: modelVersionId ? modelVersionId : null }
+        : {}),
     };
 
-    await updateMutation.mutateAsync({
-      siteId: site.id,
-      payload,
-    });
+    try {
+      await updateMutation.mutateAsync({
+        siteId: site.id,
+        payload,
+      });
+    } catch {
+      // Mutation toast handles API errors.
+    }
   };
 
   const handleApplySystemDefault = () => {
@@ -207,21 +222,24 @@ export function SiteSafetyRulesTab({ site }: SiteSafetyRulesTabProps) {
     setVestConfirmationDuration(defaultDurations.vestConfirmationDuration);
     setConfidenceThreshold(Number(systemDefault.confidenceThreshold) || 0.8);
     setCooldownDuration(systemDefault.cooldownDuration ?? 30);
-    setModelVersionId(systemDefault.modelVersionId ?? "");
+    if (canChangeAiModel) {
+      setModelVersionId(systemDefault.modelVersionId ?? "");
+    }
   };
 
   // ── Cameras inheriting this site standard ─────────────────────────────────
   const { data: camerasData } = useCameras(
     { siteId: site.id, limit: 100 },
-    { enabled: canReadCameras && Boolean(site.id) },
+    { enabled: cameraCount === undefined && canReadCameras && Boolean(site.id) },
   );
-  const cameras = useMemo(() => camerasData?.items ?? [], [camerasData]);
+  const effectiveCameraCount =
+    cameraCount ?? camerasData?.items?.length ?? site.cameraCount ?? 0;
 
   const ppeRules = [
     {
       id: "noHelmet",
-      name: isVietnamese ? "Mũ bảo hộ lao động (Hard Hat)" : "Hard Hat Protection",
-      code: "NO_HELMET",
+      name: isVietnamese ? "Mũ bảo hộ lao động" : "Hard Hat Protection",
+      code: isVietnamese ? "THIẾU MŨ" : "NO_HELMET",
       desc: isVietnamese
         ? "Bắt buộc công nhân và khách tham quan đội mũ bảo hộ khi bước vào công trường."
         : "Mandatory hard hat wearing for all workers and visitors entering the jobsite.",
@@ -232,12 +250,12 @@ export function SiteSafetyRulesTab({ site }: SiteSafetyRulesTabProps) {
     },
     {
       id: "noVest",
-      name: isVietnamese ? "Áo phản quang an toàn (Safety Vest)" : "High-Visibility Safety Vest",
-      code: "NO_VEST",
+      name: isVietnamese ? "Áo phản quang an toàn" : "High-Visibility Safety Vest",
+      code: isVietnamese ? "THIẾU ÁO" : "NO_VEST",
       desc: isVietnamese
         ? "Bắt buộc mặc áo dạ quang nhận diện trong điều kiện ánh sáng yếu và khu vực xe cơ giới."
         : "Mandatory high-visibility vest in low-light conditions and heavy machinery zones.",
-      icon: <Shirt className="h-5 w-5 text-accent" />,
+      icon: <Shirt className="h-5 w-5 text-amber-700 dark:text-amber-400" />,
       checked: enableNoVest,
       onChange: setEnableNoVest,
       riskLevel: "HIGH",
@@ -245,9 +263,9 @@ export function SiteSafetyRulesTab({ site }: SiteSafetyRulesTabProps) {
     {
       id: "restrictedArea",
       name: isVietnamese
-        ? "Kiểm soát Vùng cấm nguy hiểm (Danger Zone)"
+        ? "Kiểm soát Vùng cấm nguy hiểm"
         : "Danger & Restricted Zone Control",
-      code: "RESTRICTED_AREA",
+      code: isVietnamese ? "VÙNG CẤM" : "RESTRICTED_AREA",
       desc: isVietnamese
         ? "Báo động khẩn cấp khi phát hiện người đi vào khu vực cẩu tháp, trạm biến áp, hố ga mở."
         : "Emergency alert when individuals enter crane radius, high-voltage transformers, or open pits.",
@@ -259,7 +277,7 @@ export function SiteSafetyRulesTab({ site }: SiteSafetyRulesTabProps) {
   ];
 
   return (
-<div className="space-y-6">
+<div className="space-y-6 pb-14 sm:pb-16">
   {/* =========================================================
       1. PPE STANDARDS OVERVIEW (HEADER CARD)
   ========================================================= */}
@@ -285,7 +303,7 @@ export function SiteSafetyRulesTab({ site }: SiteSafetyRulesTabProps) {
             {/* Inset Pill Badge */}
             <span className="inline-flex items-center gap-1.5 rounded-full bg-background/60 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-primary shadow-[inset_2px_2px_5px_var(--shadow-dark),inset_-2px_-2px_5px_rgba(255,255,255,0.8)] dark:bg-black/25 dark:shadow-[inset_2px_2px_5px_rgba(0,0,0,0.65)]">
               <span className="h-1.5 w-1.5 rounded-full bg-primary shadow-[0_0_6px_var(--primary)]" />
-              Per-Site
+              {isVietnamese ? "Theo công trường" : "Per Site"}
             </span>
 
             {isDirty && (
@@ -305,7 +323,7 @@ export function SiteSafetyRulesTab({ site }: SiteSafetyRulesTabProps) {
       </div>
 
       {/* Right: Tactile Neumorphic Action Buttons */}
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-2.5 shrink-0">
         {canManage && (
           <button
             type="button"
@@ -371,8 +389,6 @@ export function SiteSafetyRulesTab({ site }: SiteSafetyRulesTabProps) {
   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
     {ppeRules.map((rule) => {
       const isEnabled = rule.checked;
-      const isCritical = rule.riskLevel === "CRITICAL";
-      const isHigh = rule.riskLevel === "HIGH";
 
       return (
         <div
@@ -412,36 +428,13 @@ export function SiteSafetyRulesTab({ site }: SiteSafetyRulesTabProps) {
                 </div>
               </div>
 
-              {/* Tactile Neumorphic Toggle Switch */}
-              <label className="relative inline-flex shrink-0 cursor-pointer items-center pt-0.5">
-                <input
-                  type="checkbox"
-                  checked={rule.checked}
-                  disabled={!isSiteEditable}
-                  onChange={(e) => rule.onChange(e.target.checked)}
-                  className="peer sr-only"
-                />
-                {/* Recessed Track */}
-                <span className="relative h-[28px] w-[52px] rounded-full bg-background/80 shadow-[inset_3px_3px_6px_var(--shadow-dark),inset_-3px_-3px_6px_rgba(255,255,255,0.85)] transition-all duration-300 peer-checked:bg-primary/15 peer-disabled:opacity-50 dark:bg-black/40 dark:shadow-[inset_3px_3px_7px_rgba(0,0,0,0.75),inset_-1px_-1px_3px_rgba(255,255,255,0.04)] peer-checked:dark:bg-primary/20">
-                  {/* Extruded Thumb Knob */}
-                  <span
-                    className={`absolute left-[4px] top-[4px] flex h-[20px] w-[20px] items-center justify-center rounded-full transition-all duration-300 ${
-                      isEnabled
-                        ? "translate-x-[24px] bg-primary shadow-[2px_2px_6px_rgba(0,0,0,0.3),-1px_-1px_3px_rgba(255,255,255,0.4)]"
-                        : "bg-surface shadow-[2px_2px_5px_var(--shadow-dark),-2px_-2px_5px_rgba(255,255,255,0.9)] dark:bg-card dark:shadow-[2px_2px_5px_rgba(0,0,0,0.6),-1px_-1px_3px_rgba(255,255,255,0.05)]"
-                    }`}
-                  >
-                    {/* Tiny LED center dot */}
-                    <span
-                      className={`h-1.5 w-1.5 rounded-full transition-colors ${
-                        isEnabled
-                          ? "bg-white shadow-[0_0_4px_#fff]"
-                          : "bg-muted-foreground/30"
-                      }`}
-                    />
-                  </span>
-                </span>
-              </label>
+              <Switch
+                id={`site-rule-switch-${rule.id}`}
+                checked={rule.checked}
+                disabled={!isSiteEditable}
+                onCheckedChange={rule.onChange}
+                size="sm"
+              />
             </div>
 
             <p className="mt-4 min-h-[36px] text-[11.5px] leading-[1.65] text-muted-foreground">
@@ -449,31 +442,12 @@ export function SiteSafetyRulesTab({ site }: SiteSafetyRulesTabProps) {
             </p>
           </div>
 
-          {/* Grooved Divider + Inset Risk Level Pill */}
+          {/* Grooved Divider + Shared Severity Badge */}
           <div className="relative mt-4 flex items-center justify-between gap-3 pt-3.5 before:absolute before:inset-x-0 before:top-0 before:h-[1px] before:bg-gradient-to-r before:from-transparent before:via-border/40 before:to-transparent">
             <span className="text-[10.5px] font-semibold text-muted-foreground">
               {isVietnamese ? "Mức độ xử lý" : "Severity Level"}
             </span>
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[9.5px] font-extrabold tracking-wider shadow-[inset_2px_2px_4px_var(--shadow-dark),inset_-2px_-2px_4px_rgba(255,255,255,0.75)] dark:shadow-[inset_2px_2px_5px_rgba(0,0,0,0.65)] ${
-                isCritical
-                  ? "bg-danger/10 text-danger"
-                  : isHigh
-                    ? "bg-accent/15 text-accent"
-                    : "bg-primary/10 text-primary"
-              }`}
-            >
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  isCritical
-                    ? "bg-danger shadow-[0_0_6px_var(--danger)]"
-                    : isHigh
-                      ? "bg-accent shadow-[0_0_6px_var(--accent)]"
-                      : "bg-primary shadow-[0_0_6px_var(--primary)]"
-                }`}
-              />
-              {rule.riskLevel}
-            </span>
+            <IncidentSeverityBadge severity={rule.riskLevel} />
           </div>
         </div>
       );
@@ -526,8 +500,8 @@ export function SiteSafetyRulesTab({ site }: SiteSafetyRulesTabProps) {
             disabled={!isSiteEditable}
             aria-label={
               isVietnamese
-                ? "Thời gian xác nhận Mũ bảo hộ (NO_HELMET)"
-                : "Hard Hat confirmation duration (NO_HELMET)"
+                ? "Thời gian xác nhận Mũ bảo hộ"
+                : "Hard Hat confirmation duration"
             }
             value={helmetConfirmationDuration}
             onChange={(e) =>
@@ -549,10 +523,10 @@ export function SiteSafetyRulesTab({ site }: SiteSafetyRulesTabProps) {
         <div className="rounded-[18px] bg-background/60 p-3.5 shadow-[inset_4px_4px_9px_var(--shadow-dark),inset_-4px_-4px_9px_rgba(255,255,255,0.85)] dark:bg-black/30 dark:shadow-[inset_4px_4px_10px_rgba(0,0,0,0.7),inset_-2px_-2px_6px_rgba(255,255,255,0.03)]">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-foreground">
-              <Shirt className="h-3.5 w-3.5 text-accent" />
+              <Shirt className="h-3.5 w-3.5 text-amber-700 dark:text-amber-400" />
               <span>{isVietnamese ? "Áo phản quang" : "Safety Vest"}</span>
             </span>
-            <span className="rounded-xl border border-white/70 bg-surface px-2.5 py-0.5 font-mono text-xs font-black tabular-nums text-accent shadow-[3px_3px_7px_var(--shadow-dark),-3px_-3px_7px_rgba(255,255,255,0.9)] dark:border-white/[0.06] dark:bg-card dark:shadow-[3px_3px_7px_rgba(0,0,0,0.55)]">
+            <span className="rounded-xl border border-white/70 bg-surface px-2.5 py-0.5 font-mono text-xs font-black tabular-nums text-amber-800 shadow-[3px_3px_7px_var(--shadow-dark),-3px_-3px_7px_rgba(255,255,255,0.9)] dark:border-white/[0.06] dark:bg-card dark:text-amber-300 dark:shadow-[3px_3px_7px_rgba(0,0,0,0.55)]">
               {vestConfirmationDuration} {isVietnamese ? "giây" : "sec"}
             </span>
           </div>
@@ -565,14 +539,14 @@ export function SiteSafetyRulesTab({ site }: SiteSafetyRulesTabProps) {
             disabled={!isSiteEditable}
             aria-label={
               isVietnamese
-                ? "Thời gian xác nhận Áo phản quang (NO_VEST)"
-                : "Safety Vest confirmation duration (NO_VEST)"
+                ? "Thời gian xác nhận Áo phản quang"
+                : "Safety Vest confirmation duration"
             }
             value={vestConfirmationDuration}
             onChange={(e) =>
               setVestConfirmationDuration(parseFloat(e.target.value))
             }
-            className="mt-3 h-2.5 w-full cursor-pointer appearance-none rounded-full bg-surface shadow-[inset_2px_2px_4px_var(--shadow-dark),inset_-2px_-2px_4px_rgba(255,255,255,0.8)] accent-accent dark:bg-black/50 dark:shadow-[inset_2px_2px_5px_rgba(0,0,0,0.8)]"
+            className="mt-3 h-2.5 w-full cursor-pointer appearance-none rounded-full bg-surface shadow-[inset_2px_2px_4px_var(--shadow-dark),inset_-2px_-2px_4px_rgba(255,255,255,0.8)] accent-amber-600 dark:bg-black/50 dark:accent-amber-400 dark:shadow-[inset_2px_2px_5px_rgba(0,0,0,0.8)]"
           />
 
           <div className="mt-2 flex justify-between font-mono text-[9.5px] font-semibold text-muted-foreground/75">
@@ -589,7 +563,7 @@ export function SiteSafetyRulesTab({ site }: SiteSafetyRulesTabProps) {
     {/* AI Confidence Threshold (10% - 99%) */}
     <section className="flex flex-col justify-between rounded-[24px] border border-white/60 bg-surface p-5 shadow-[8px_8px_18px_var(--shadow-dark),-8px_-8px_18px_rgba(255,255,255,0.85)] dark:border-white/[0.06] dark:bg-card dark:shadow-[8px_8px_20px_rgba(0,0,0,0.55),-3px_-3px_10px_rgba(255,255,255,0.03)]">
       <div className="flex items-start gap-3.5">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px] border border-white/60 bg-surface text-accent shadow-[4px_4px_10px_var(--shadow-dark),-4px_-4px_10px_rgba(255,255,255,0.85)] dark:border-white/[0.05] dark:bg-card dark:shadow-[4px_4px_10px_rgba(0,0,0,0.45),-2px_-2px_5px_rgba(255,255,255,0.02)]">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px] border border-white/60 bg-surface text-amber-700 shadow-[4px_4px_10px_var(--shadow-dark),-4px_-4px_10px_rgba(255,255,255,0.85)] dark:border-white/[0.05] dark:bg-card dark:text-amber-400 dark:shadow-[4px_4px_10px_rgba(0,0,0,0.45),-2px_-2px_5px_rgba(255,255,255,0.02)]">
           <Sparkles className="h-4.5 w-4.5" />
         </div>
         <div className="min-w-0 flex-1">
@@ -611,7 +585,7 @@ export function SiteSafetyRulesTab({ site }: SiteSafetyRulesTabProps) {
             {isVietnamese ? "Ngưỡng tin cậy" : "Confidence"}
           </span>
           {/* Extruded Digital Readout Badge */}
-          <span className="rounded-xl border border-white/70 bg-surface px-3 py-1 font-mono text-xs font-black tabular-nums text-accent shadow-[3px_3px_7px_var(--shadow-dark),-3px_-3px_7px_rgba(255,255,255,0.9)] dark:border-white/[0.06] dark:bg-card dark:shadow-[3px_3px_7px_rgba(0,0,0,0.55)]">
+          <span className="rounded-xl border border-white/70 bg-surface px-3 py-1 font-mono text-xs font-black tabular-nums text-amber-800 shadow-[3px_3px_7px_var(--shadow-dark),-3px_-3px_7px_rgba(255,255,255,0.9)] dark:border-white/[0.06] dark:bg-card dark:text-amber-300 dark:shadow-[3px_3px_7px_rgba(0,0,0,0.55)]">
             {(confidenceThreshold * 100).toFixed(0)}%
           </span>
         </div>
@@ -624,7 +598,7 @@ export function SiteSafetyRulesTab({ site }: SiteSafetyRulesTabProps) {
           disabled={!isSiteEditable}
           value={confidenceThreshold}
           onChange={(e) => setConfidenceThreshold(parseFloat(e.target.value))}
-          className="mt-3.5 h-2.5 w-full cursor-pointer appearance-none rounded-full bg-surface shadow-[inset_2px_2px_4px_var(--shadow-dark),inset_-2px_-2px_4px_rgba(255,255,255,0.8)] accent-accent dark:bg-black/50 dark:shadow-[inset_2px_2px_5px_rgba(0,0,0,0.8)]"
+          className="mt-3.5 h-2.5 w-full cursor-pointer appearance-none rounded-full bg-surface shadow-[inset_2px_2px_4px_var(--shadow-dark),inset_-2px_-2px_4px_rgba(255,255,255,0.8)] accent-amber-600 dark:bg-black/50 dark:accent-amber-400 dark:shadow-[inset_2px_2px_5px_rgba(0,0,0,0.8)]"
         />
 
         <div className="mt-2.5 flex justify-between font-mono text-[9.5px] font-semibold text-muted-foreground/75">
@@ -646,7 +620,7 @@ export function SiteSafetyRulesTab({ site }: SiteSafetyRulesTabProps) {
         <div className="min-w-0 flex-1">
           <h4 className="text-[13px] font-extrabold text-foreground">
             {isVietnamese
-              ? "Thời gian Cooldown chống lặp cảnh báo"
+              ? "Thời gian chờ chống lặp cảnh báo"
               : "Alert Cooldown Duration"}
           </h4>
           <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
@@ -661,7 +635,7 @@ export function SiteSafetyRulesTab({ site }: SiteSafetyRulesTabProps) {
       <div className="mt-4 rounded-[18px] bg-background/60 p-4 shadow-[inset_4px_4px_9px_var(--shadow-dark),inset_-4px_-4px_9px_rgba(255,255,255,0.85)] dark:bg-black/30 dark:shadow-[inset_4px_4px_10px_rgba(0,0,0,0.7),inset_-2px_-2px_6px_rgba(255,255,255,0.03)]">
         <div className="flex items-center justify-between gap-3">
           <span className="text-[11px] font-bold text-muted-foreground">
-            Cooldown
+            {isVietnamese ? "Thời gian chờ" : "Cooldown"}
           </span>
           {/* Extruded Digital Readout Badge */}
           <span className="rounded-xl border border-white/70 bg-surface px-3 py-1 font-mono text-xs font-black tabular-nums text-primary shadow-[3px_3px_7px_var(--shadow-dark),-3px_-3px_7px_rgba(255,255,255,0.9)] dark:border-white/[0.06] dark:bg-card dark:shadow-[3px_3px_7px_rgba(0,0,0,0.55)]">
@@ -704,26 +678,26 @@ export function SiteSafetyRulesTab({ site }: SiteSafetyRulesTabProps) {
           </h4>
           <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
             {isVietnamese
-              ? "Chọn phiên bản trọng số YOLO riêng cho công trường hoặc dùng phiên bản Active toàn hệ thống."
+              ? "Chọn phiên bản mô hình AI riêng cho công trường hoặc dùng cấu hình mặc định toàn hệ thống."
               : "Bind a specific AI model version to this site or inherit the global active model."}
           </p>
         </div>
       </div>
 
       {/* Recessed Select Slot */}
-      <div className="mt-4 rounded-[18px] bg-background/60 p-3 shadow-[inset_4px_4px_9px_var(--shadow-dark),inset_-4px_-4px_9px_rgba(255,255,255,0.85)] dark:bg-black/30 dark:shadow-[inset_4px_4px_10px_rgba(0,0,0,0.7),inset_-2px_-2px_6px_rgba(255,255,255,0.03)]">
+      <div className="mt-4 space-y-2 rounded-[18px] bg-background/60 p-3 shadow-[inset_4px_4px_9px_var(--shadow-dark),inset_-4px_-4px_9px_rgba(255,255,255,0.85)] dark:bg-black/30 dark:shadow-[inset_4px_4px_10px_rgba(0,0,0,0.7),inset_-2px_-2px_6px_rgba(255,255,255,0.03)]">
         <div className="relative">
           <select
             value={modelVersionId}
-            disabled={!isSiteEditable}
+            disabled={!isSiteEditable || !canChangeAiModel}
             onChange={(e) => setModelVersionId(e.target.value)}
             aria-label={isVietnamese ? "Phiên bản mô hình AI" : "AI Model Version"}
             className="w-full cursor-pointer appearance-none rounded-[13px] border border-white/70 bg-surface py-2.5 pl-3.5 pr-9 text-xs font-bold text-foreground shadow-[3px_3px_8px_var(--shadow-dark),-3px_-3px_8px_rgba(255,255,255,0.9)] transition-all focus:border-primary/40 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/[0.06] dark:bg-card dark:shadow-[3px_3px_8px_rgba(0,0,0,0.55)]"
           >
             <option value="">
               {isVietnamese
-                ? "Mặc định hệ thống (Active Global Model)"
-                : "System Default (Active Global Model)"}
+                ? "Mặc định toàn hệ thống"
+                : "System global default"}
             </option>
             {modelVersions.map((ver) => (
               <option key={ver.id} value={ver.id}>
@@ -733,6 +707,13 @@ export function SiteSafetyRulesTab({ site }: SiteSafetyRulesTabProps) {
           </select>
           <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         </div>
+        {!canChangeAiModel && (
+          <p className="text-[11px] text-muted-foreground">
+            {isVietnamese
+              ? "Chỉ Quản trị viên hoặc tài khoản có quyền quản lý mô hình AI mới được thay đổi phiên bản mô hình."
+              : "Only Administrators or users with AI model management permission can change the model version."}
+          </p>
+        )}
       </div>
     </section>
   </div>
@@ -756,8 +737,8 @@ export function SiteSafetyRulesTab({ site }: SiteSafetyRulesTabProps) {
           </h4>
           <p className="max-w-3xl text-[11.5px] leading-relaxed text-muted-foreground">
             {isVietnamese
-              ? `Tiêu chuẩn trên tự động áp dụng cho toàn bộ ${cameras.length} camera thuộc công trường này. Nếu một camera cần cấu hình riêng (ví dụ góc quay khu vực cẩu tháp), hãy vào Camera Studio của camera đó để ghi đè — có thể khôi phục về chuẩn công trường bất cứ lúc nào.`
-              : `This standard automatically applies to all ${cameras.length} cameras at this site. To customize a single camera, open its Camera Studio and override there — you can reset to the site standard anytime.`}
+              ? `Tiêu chuẩn trên tự động áp dụng cho toàn bộ ${effectiveCameraCount} camera thuộc công trường này. Nếu một camera cần cấu hình riêng (ví dụ góc quay khu vực cẩu tháp), hãy mở trang chi tiết của camera đó để ghi đè — có thể khôi phục về chuẩn công trường bất cứ lúc nào.`
+              : `This standard automatically applies to all ${effectiveCameraCount} cameras at this site. To customize a single camera, open its detail page and override there — you can reset to the site standard anytime.`}
           </p>
 
           {/* Inset Inheritance Pipeline */}
@@ -778,17 +759,19 @@ export function SiteSafetyRulesTab({ site }: SiteSafetyRulesTabProps) {
       </div>
 
       {/* Tactile Link Button */}
-      <Link
-        href={`/cameras?siteId=${site.id}`}
-        className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-[14px] border border-white/70 bg-surface px-4 text-xs font-extrabold text-primary shadow-[4px_4px_10px_var(--shadow-dark),-4px_-4px_10px_rgba(255,255,255,0.85)] transition-all duration-150 hover:brightness-105 active:shadow-[inset_3px_3px_7px_var(--shadow-dark),inset_-3px_-3px_7px_rgba(255,255,255,0.85)] dark:border-white/[0.06] dark:bg-card dark:shadow-[4px_4px_10px_rgba(0,0,0,0.45),-2px_-2px_6px_rgba(255,255,255,0.03)] dark:active:shadow-[inset_3px_3px_7px_rgba(0,0,0,0.65)]"
-      >
-        <Camera className="h-3.5 w-3.5" />
-        <span>
-          {isVietnamese
-            ? `Xem ${cameras.length} camera`
-            : `View ${cameras.length} cameras`}
-        </span>
-      </Link>
+      {canReadCameras && (
+        <Link
+          href={`/cameras?siteId=${site.id}`}
+          className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-[14px] border border-white/70 bg-surface px-4 text-xs font-extrabold text-primary shadow-[4px_4px_10px_var(--shadow-dark),-4px_-4px_10px_rgba(255,255,255,0.85)] transition-all duration-150 hover:brightness-105 active:shadow-[inset_3px_3px_7px_var(--shadow-dark),inset_-3px_-3px_7px_rgba(255,255,255,0.85)] dark:border-white/[0.06] dark:bg-card dark:shadow-[4px_4px_10px_rgba(0,0,0,0.45),-2px_-2px_6px_rgba(255,255,255,0.03)] dark:active:shadow-[inset_3px_3px_7px_rgba(0,0,0,0.65)]"
+        >
+          <Camera className="h-3.5 w-3.5" />
+          <span>
+            {isVietnamese
+              ? `Xem ${effectiveCameraCount} camera`
+              : `View ${effectiveCameraCount} ${effectiveCameraCount === 1 ? "camera" : "cameras"}`}
+          </span>
+        </Link>
+      )}
     </div>
   </section>
 </div>

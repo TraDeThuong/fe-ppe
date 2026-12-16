@@ -6,6 +6,7 @@ import {
   Check,
   ExternalLink,
   Eye,
+  Loader2,
   Mail,
   Phone,
   Search,
@@ -20,10 +21,9 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { SculptedModal } from "@/components/ui/modal";
 import { PhoneReveal } from "@/components/ui/phone-reveal";
-import {
-  AssignUserRoleModal,
-  UserDetailModal,
-} from "@/components/features/users/modals";
+import { AssignUserRoleModal } from "@/components/features/users/modals";
+import { getUserInitials } from "@/components/features/users/user-presentation";
+import { getRoleLabel } from "@/lib/roles";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAssignUserRole } from "@/hooks/rbac";
 import { useCan } from "@/hooks/use-can";
@@ -37,15 +37,6 @@ export interface RoleUsersTabProps {
   roleUsers: UserResponseDto[];
   allUsers: UserResponseDto[];
   loading?: boolean;
-}
-
-function getInitials(name?: string | null): string {
-  if (!name) return "U";
-  const parts = name.trim().split(" ");
-  if (parts.length >= 2) {
-    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-  }
-  return name.slice(0, 2).toUpperCase();
 }
 
 export function RoleUsersTab({
@@ -66,9 +57,7 @@ export function RoleUsersTab({
     "ALL" | "ACTIVE" | "LOCKED" | "2FA"
   >("ALL");
 
-  // Modals for viewing user detail or changing role
-  const [selectedUserForDetail, setSelectedUserForDetail] =
-    useState<UserResponseDto | null>(null);
+  // Modal for changing role
   const [selectedUserForRoleChange, setSelectedUserForRoleChange] =
     useState<UserResponseDto | null>(null);
 
@@ -263,13 +252,19 @@ export function RoleUsersTab({
 
       {/* ── PERSONNEL CARDS GRID ──────────────────────────────────────── */}
       {loading ? (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {[1, 2, 3].map((i) => (
-            <div
-              key={i}
-              className="h-44 animate-pulse rounded-2xl bg-surface-elevated/40"
-            />
-          ))}
+        <div className="space-y-4">
+          <div className="flex items-center justify-center gap-2 py-4 text-xs text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin text-primary" />
+            <span>{isVietnamese ? "Đang tải danh sách nhân sự..." : "Loading assigned personnel..."}</span>
+          </div>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {[1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="h-44 animate-pulse rounded-2xl bg-surface-elevated/40"
+              />
+            ))}
+          </div>
         </div>
       ) : filteredRoleUsers.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/50 bg-surface p-12 text-center space-y-3">
@@ -323,17 +318,20 @@ export function RoleUsersTab({
                             className="h-full w-full rounded-xl object-cover"
                           />
                         ) : (
-                          getInitials(user.fullName || user.email)
+                          getUserInitials(user)
                         )}
                       </div>
 
                       <div className="min-w-0">
-                        <h4 className="truncate text-sm font-bold text-foreground">
+                        <Link
+                          href={`/users/${user.id}`}
+                          className="block truncate text-sm font-bold text-foreground hover:text-primary hover:underline"
+                        >
                           {user.fullName || t("roles.detail.unnamed")}
-                        </h4>
-                        <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold text-primary">
+                        </Link>
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-primary">
                           <Shield className="h-3 w-3" />
-                          {role.name}
+                          {getRoleLabel(role.name, t) || role.name}
                         </span>
                       </div>
                     </div>
@@ -402,16 +400,17 @@ export function RoleUsersTab({
                   </span>
 
                   <div className="flex items-center gap-1.5">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setSelectedUserForDetail(user)}
-                      className="h-7 px-2 text-xs text-primary hover:text-primary gap-1"
-                    >
-                      <Eye className="h-3.5 w-3.5" />
-                      <span>{t("roles.detail.detailBtn")}</span>
-                    </Button>
+                    <Link href={`/users/${user.id}`}>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2 text-xs text-primary hover:text-primary gap-1"
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                        <span>{t("roles.detail.detailBtn")}</span>
+                      </Button>
+                    </Link>
 
                     {canAssignUserRole && (
                       <Button
@@ -434,16 +433,7 @@ export function RoleUsersTab({
         </div>
       )}
 
-      {/* ── MODAL 1: VIEW USER PROFILE & SESSIONS ─────────────────────── */}
-      <UserDetailModal
-        open={Boolean(selectedUserForDetail)}
-        onOpenChange={(open) => {
-          if (!open) setSelectedUserForDetail(null);
-        }}
-        user={selectedUserForDetail}
-      />
-
-      {/* ── MODAL 2: CHANGE USER'S ROLE ───────────────────────────────── */}
+      {/* ── MODAL: CHANGE USER'S ROLE ───────────────────────────────── */}
       <AssignUserRoleModal
         open={Boolean(selectedUserForRoleChange)}
         onOpenChange={(open) => {
@@ -534,7 +524,7 @@ export function RoleUsersTab({
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 font-mono text-xs font-bold text-primary">
-                        {getInitials(candidate.fullName || candidate.email)}
+                        {getUserInitials(candidate)}
                       </div>
                       <div className="min-w-0">
                         <p className="font-bold text-foreground truncate">

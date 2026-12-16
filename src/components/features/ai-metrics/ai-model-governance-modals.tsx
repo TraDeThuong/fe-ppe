@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { AlertCircle, Cpu, Layers, Plus, RefreshCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -27,7 +27,7 @@ export const MODEL_CODE_REGEX = /^[a-zA-Z0-9._-]+$/;
 export const SEMVER_REGEX = /^v?\d+\.\d+\.\d+$/;
 export const INPUT_SIZE_REGEX = /^\d+x\d+$/i;
 export const MODEL_PATH_REGEX =
-  /^(s3:\/\/[a-zA-Z0-9_-]+\/|models\/)(?!.*\.\.)[a-zA-Z0-9._/-]+\.(pt|onnx|engine|tflite|bin)$/i;
+  /^models\/(?!.*\.\.)[a-zA-Z0-9._/-]+\.(pt|onnx)$/i;
 
 export function formatVersionTag(version: string): string {
   const clean = version.trim().replace(/^v/i, "");
@@ -70,15 +70,6 @@ export function suggestNextVersion(model?: AiModelDto): string {
   return candidate;
 }
 
-function getTodayVietnamDate(): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Ho_Chi_Minh",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
-}
-
 export interface CreateAiModelModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -87,11 +78,18 @@ export interface CreateAiModelModalProps {
   models: AiModelDto[];
 }
 
-const MODEL_TYPE_OPTIONS: SelectOption[] = [
-  { value: "OBJECT_DETECTION", label: "OBJECT_DETECTION" },
-  { value: "TRACKING", label: "TRACKING" },
-  { value: "CLASSIFICATION", label: "CLASSIFICATION" },
-];
+function getLocalizedModelType(type: string, isVi: boolean): string {
+  switch (type) {
+    case "OBJECT_DETECTION":
+      return isVi ? "Phát hiện đối tượng" : "Object Detection";
+    case "TRACKING":
+      return isVi ? "Theo dõi đối tượng" : "Object Tracking";
+    case "CLASSIFICATION":
+      return isVi ? "Phân loại hình ảnh" : "Image Classification";
+    default:
+      return type;
+  }
+}
 
 export function CreateAiModelModal({
   open,
@@ -102,6 +100,15 @@ export function CreateAiModelModal({
 }: CreateAiModelModalProps) {
   const { locale } = useLocale();
   const isVi = locale === "vi-VN";
+  const fieldPrefix = useId().replace(/:/g, "");
+  const modelTypeOptions = useMemo<SelectOption[]>(
+    () => [
+      { value: "OBJECT_DETECTION", label: getLocalizedModelType("OBJECT_DETECTION", isVi) },
+      { value: "TRACKING", label: getLocalizedModelType("TRACKING", isVi) },
+      { value: "CLASSIFICATION", label: getLocalizedModelType("CLASSIFICATION", isVi) },
+    ],
+    [isVi],
+  );
   const existingModelCodes = useMemo(
     () => models.map((m) => m.code),
     [models],
@@ -217,7 +224,11 @@ export function CreateAiModelModal({
       open={open}
       onOpenChange={onOpenChange}
       title={isVi ? "Đăng ký Mô hình AI mới" : "Register New AI Model"}
-      description="POST /api/v1/ai-models"
+      description={
+        isVi
+          ? "Khai báo mô hình mới trong danh mục quản trị AI."
+          : "Register a new AI model family in the governance catalog."
+      }
       size="md"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -233,10 +244,12 @@ export function CreateAiModelModal({
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1">
-            <label className="text-xs font-bold text-foreground">
+            <label htmlFor={`${fieldPrefix}-name`} className="text-xs font-bold text-foreground">
               {isVi ? "Tên mô hình *" : "Model Name *"}
             </label>
             <Input
+              id={`${fieldPrefix}-name`}
+              name="modelName"
               required
               minLength={2}
               maxLength={150}
@@ -261,7 +274,7 @@ export function CreateAiModelModal({
           </div>
           <div className="space-y-1">
             <div className="flex items-center justify-between gap-2">
-              <label className="text-xs font-bold text-foreground">
+              <label htmlFor={`${fieldPrefix}-code`} className="text-xs font-bold text-foreground">
                 {isVi ? "Mã định danh" : "Model Code"}
               </label>
               <button
@@ -276,10 +289,12 @@ export function CreateAiModelModal({
                 }
               >
                 <RefreshCw className="h-3 w-3" />
-                <span>{isVi ? "Random mã" : "Randomize"}</span>
+                <span>{isVi ? "Tạo mã mới" : "Randomize"}</span>
               </button>
             </div>
             <Input
+              id={`${fieldPrefix}-code`}
+              name="modelCode"
               maxLength={50}
               value={code}
               error={isDuplicateCode}
@@ -298,7 +313,7 @@ export function CreateAiModelModal({
             {isDuplicateCode && (
               <p className="text-[11px] font-medium text-danger">
                 {isVi
-                  ? "Mã mô hình đã tồn tại. Bấm 'Random mã' để đổi mã mới."
+                  ? "Mã mô hình đã tồn tại. Bấm 'Tạo mã mới' để đổi mã."
                   : "This model code already exists. Click 'Randomize' to generate a unique code."}
               </p>
             )}
@@ -306,22 +321,26 @@ export function CreateAiModelModal({
         </div>
 
         <div className="space-y-1">
-          <label className="text-xs font-bold text-foreground">
+          <label htmlFor={`${fieldPrefix}-type`} className="text-xs font-bold text-foreground">
             {isVi ? "Loại mô hình" : "Model Type"}
           </label>
           <Select
+            id={`${fieldPrefix}-type`}
+            name="modelType"
             size="sm"
-            options={MODEL_TYPE_OPTIONS}
+            options={modelTypeOptions}
             value={modelType}
             onValueChange={setModelType}
           />
         </div>
 
         <div className="space-y-1">
-          <label className="text-xs font-bold text-foreground">
+          <label htmlFor={`${fieldPrefix}-desc`} className="text-xs font-bold text-foreground">
             {isVi ? "Mô tả" : "Description"}
           </label>
           <Textarea
+            id={`${fieldPrefix}-desc`}
+            name="description"
             rows={3}
             maxLength={1000}
             value={description}
@@ -362,6 +381,7 @@ export function CreateModelVersionModal({
 }: CreateModelVersionModalProps) {
   const { locale } = useLocale();
   const isVi = locale === "vi-VN";
+  const fieldPrefix = useId().replace(/:/g, "");
 
   const [modelId, setModelId] = useState(defaultModelId || models[0]?.id || "");
   const [version, setVersion] = useState("1.0.0");
@@ -448,8 +468,8 @@ export function CreateModelVersionModal({
     if (!trimmedPath || !MODEL_PATH_REGEX.test(trimmedPath)) {
       setFormError(
         isVi
-          ? "Weight Path bắt buộc bắt đầu bằng models/ hoặc s3://<bucket>/ và kết thúc bằng .pt, .onnx, .engine, .tflite hoặc .bin (không chứa '..')."
-          : "Weight Path must start with models/ or s3://<bucket>/ and end in .pt, .onnx, .engine, .tflite, or .bin (no '..').",
+          ? "Đường dẫn trọng số bắt buộc bắt đầu bằng models/ và kết thúc bằng .pt hoặc .onnx (không chứa '..')."
+          : "Weight Path must start with models/ and end in .pt or .onnx (no '..').",
       );
       return;
     }
@@ -472,8 +492,12 @@ export function CreateModelVersionModal({
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
-      title={isVi ? "Thêm Phiên bản Model (Version)" : "Register Model Version"}
-      description="POST /api/v1/ai-models/:id/versions"
+      title={isVi ? "Thêm Phiên bản Mô hình mới" : "Register Model Version"}
+      description={
+        isVi
+          ? "Khai báo tệp trọng số và thông số đầu vào cho phiên bản mới."
+          : "Register model weights and input parameters for a new version."
+      }
       size="lg"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -489,8 +513,12 @@ export function CreateModelVersionModal({
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1">
-            <label className="text-xs font-bold text-foreground">AI Model *</label>
+            <label htmlFor={`${fieldPrefix}-model`} className="text-xs font-bold text-foreground">
+              {isVi ? "Mô hình AI *" : "AI Model *"}
+            </label>
             <Select
+              id={`${fieldPrefix}-model`}
+              name="modelId"
               size="sm"
               options={modelOptions}
               value={modelId || models[0]?.id || ""}
@@ -498,10 +526,12 @@ export function CreateModelVersionModal({
             />
           </div>
           <div className="space-y-1">
-            <label className="text-xs font-bold text-foreground">
-              Version (SemVer) *
+            <label htmlFor={`${fieldPrefix}-version`} className="text-xs font-bold text-foreground">
+              {isVi ? "Phiên bản *" : "Version *"}
             </label>
             <Input
+              id={`${fieldPrefix}-version`}
+              name="version"
               required
               pattern="^v?\d+\.\d+\.\d+$"
               value={version}
@@ -516,16 +546,24 @@ export function CreateModelVersionModal({
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="space-y-1 sm:col-span-1">
-            <label className="text-xs font-bold text-foreground">Framework</label>
+            <label htmlFor={`${fieldPrefix}-framework`} className="text-xs font-bold text-foreground">
+              {isVi ? "Kiến trúc" : "Framework"}
+            </label>
             <Input
+              id={`${fieldPrefix}-framework`}
+              name="framework"
               value={framework}
               onChange={(e) => setFramework(e.target.value)}
-              placeholder="PyTorch / TensorRT"
+              placeholder="PyTorch / ONNX"
             />
           </div>
           <div className="space-y-1 sm:col-span-1">
-            <label className="text-xs font-bold text-foreground">Input Size</label>
+            <label htmlFor={`${fieldPrefix}-input-size`} className="text-xs font-bold text-foreground">
+              {isVi ? "Kích thước đầu vào" : "Input Size"}
+            </label>
             <Input
+              id={`${fieldPrefix}-input-size`}
+              name="inputSize"
               pattern="^\d+x\d+$"
               value={inputSize}
               onChange={(e) => {
@@ -536,10 +574,12 @@ export function CreateModelVersionModal({
             />
           </div>
           <div className="space-y-1 sm:col-span-1">
-            <label className="text-xs font-bold text-foreground">
-              Weight Path *
+            <label htmlFor={`${fieldPrefix}-weight-path`} className="text-xs font-bold text-foreground">
+              {isVi ? "Đường dẫn trọng số *" : "Weight Path *"}
             </label>
             <Input
+              id={`${fieldPrefix}-weight-path`}
+              name="modelPath"
               required
               value={modelPath}
               onChange={(e) => {
@@ -550,8 +590,8 @@ export function CreateModelVersionModal({
             />
             <p className="text-[10px] text-muted-foreground">
               {isVi
-                ? "models/... hoặc s3://<bucket>/... (.pt, .onnx, .engine, .tflite, .bin)"
-                : "models/... or s3://<bucket>/... (.pt, .onnx, .engine, .tflite, .bin)"}
+                ? "Tệp cục bộ dạng models/... (.pt hoặc .onnx)"
+                : "Local path models/... (.pt or .onnx)"}
             </p>
           </div>
         </div>
@@ -575,9 +615,24 @@ export interface ModelDetailModalProps {
 }
 
 export function ModelDetailModal({ modelId, onClose }: ModelDetailModalProps) {
-  const { locale } = useLocale();
+  const { t, locale } = useLocale();
   const isVi = locale === "vi-VN";
   const { data: model, isLoading } = useAiModelDetail(modelId || "");
+
+  const renderVersionStatusLabel = (status: string) => {
+    switch (status) {
+      case "DEPLOYED":
+      case "ACTIVE":
+        return t("aiMetrics.governance.activeBadge");
+      case "STAGING":
+        return t("aiMetrics.governance.stagingBadge");
+      case "DEVELOPMENT":
+      case "CANDIDATE":
+        return t("aiMetrics.governance.candidateBadge");
+      default:
+        return t("aiMetrics.governance.archivedBadge");
+    }
+  };
 
   return (
     <Dialog
@@ -586,13 +641,17 @@ export function ModelDetailModal({ modelId, onClose }: ModelDetailModalProps) {
         if (!open) onClose();
       }}
       title={model?.name || (isVi ? "Chi tiết Mô hình AI" : "AI Model Detail")}
-      description={model ? `${model.code} · ${model.modelType}` : ""}
+      description={
+        model ? `${model.code} · ${getLocalizedModelType(model.modelType, isVi)}` : ""
+      }
       size="lg"
     >
       {isLoading ? (
         <div className="h-36 animate-pulse rounded-2xl bg-surface-elevated/40" />
       ) : !model ? (
-        <p className="text-xs text-muted-foreground">No model data</p>
+        <p className="text-xs text-muted-foreground">
+          {isVi ? "Không tìm thấy thông tin mô hình." : "No model data available."}
+        </p>
       ) : (
         <div className="space-y-4 text-xs">
           {model.description && (
@@ -604,9 +663,9 @@ export function ModelDetailModal({ modelId, onClose }: ModelDetailModalProps) {
             <h5 className="flex items-center gap-1.5 font-bold text-foreground">
               <Layers className="h-4 w-4 text-primary" />
               <span>
-                {isVi
-                  ? `Phiên bản đã đăng ký (${model.versions?.length ?? 0})`
-                  : `Registered Versions (${model.versions?.length ?? 0})`}
+                {t("aiMetrics.governance.versionsRegistered", {
+                  count: model.versions?.length ?? 0,
+                })}
               </span>
             </h5>
             <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
@@ -622,7 +681,7 @@ export function ModelDetailModal({ modelId, onClose }: ModelDetailModalProps) {
                         {formatVersionTag(v.version)}
                       </span>
                       <Badge variant={v.status === "DEPLOYED" ? "success" : "default"}>
-                        {v.status}
+                        {renderVersionStatusLabel(v.status)}
                       </Badge>
                     </div>
                     <p className="mt-0.5 text-[11px] text-muted-foreground">

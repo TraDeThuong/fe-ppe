@@ -105,12 +105,60 @@ export function suggestSiteRoleTitle(
 ): string | null {
   const upper = (roleName || "").toUpperCase();
   if (upper === "SAFETY_MANAGER" || upper === "MANAGER") {
-    return isVietnamese ? "Trưởng ban an toàn (Lead)" : "Lead Safety Officer";
+    return isVietnamese ? "Trưởng ban an toàn" : "Lead Safety Officer";
   }
   if (upper === "SAFETY_OFFICER") {
-    return isVietnamese ? "Cán bộ giám sát an toàn (Officer)" : "Safety Supervision Officer";
+    return isVietnamese ? "Cán bộ giám sát an toàn" : "Safety Supervision Officer";
   }
   return null;
+}
+
+const LEGACY_ROLE_NORMALIZATION: Record<string, { vi: string; en: string }> = {
+  "trưởng ban an toàn (lead)": { vi: "Trưởng ban an toàn", en: "Lead Safety Officer" },
+  "phó ban an toàn (deputy)": { vi: "Phó ban an toàn", en: "Deputy Safety Officer" },
+  "cán bộ giám sát an toàn (officer)": {
+    vi: "Cán bộ giám sát an toàn",
+    en: "Safety Supervision Officer",
+  },
+};
+
+export function normalizeOfficerRoleTitle(
+  raw: string | undefined,
+  isVietnamese: boolean,
+): string {
+  const trimmed = (raw || "").trim();
+  if (!trimmed) {
+    return isVietnamese ? "Trưởng ban an toàn" : "Lead Safety Officer";
+  }
+  const legacy = LEGACY_ROLE_NORMALIZATION[trimmed.toLowerCase()];
+  if (legacy) {
+    return isVietnamese ? legacy.vi : legacy.en;
+  }
+  return trimmed;
+}
+
+const MODEL_VERSION_STATUS_LABELS: Record<string, { vi: string; en: string }> = {
+  DEPLOYED: { vi: "Đang triển khai", en: "Deployed" },
+  ACTIVE: { vi: "Đang hoạt động", en: "Active" },
+  STAGING: { vi: "Thử nghiệm", en: "Staging" },
+  ARCHIVED: { vi: "Đã lưu trữ", en: "Archived" },
+  DEPRECATED: { vi: "Ngừng dùng", en: "Deprecated" },
+  DRAFT: { vi: "Bản nháp", en: "Draft" },
+};
+
+export function formatModelVersionLabel(
+  modelName: string,
+  version: string,
+  status: string,
+  isVietnamese: boolean,
+): string {
+  const mapped = MODEL_VERSION_STATUS_LABELS[(status || "").toUpperCase()];
+  const localizedStatus = mapped
+    ? isVietnamese
+      ? mapped.vi
+      : mapped.en
+    : status;
+  return `${modelName} v${version} (${localizedStatus})`;
 }
 
 /**

@@ -317,8 +317,8 @@ describe("Notifications UI & Logic", () => {
 
   it("renders In-App, Email and Zalo Bot cards (no Webhook) for personal channel preferences", () => {
     const html = renderNotifications(<NotificationPreferencesCard />, ADMIN_USER);
-    assert.match(html, /<h3[^>]*>(Thông báo Web|Web Notifications) \(In-App\)<\/h3>/);
-    assert.match(html, /<h3[^>]*>(Thư điện tử|Electronic Mail) \(Email\)<\/h3>/);
+    assert.match(html, /<h3[^>]*>(Thông báo trên hệ thống|Web Notifications \(In-App\))<\/h3>/);
+    assert.match(html, /<h3[^>]*>(Thư điện tử|Electronic Mail \(Email\))<\/h3>/);
     assert.match(html, /<h3[^>]*>Zalo Bot<\/h3>/);
     assert.ok(html.includes('data-testid="zalo-bot-card"'));
     assert.ok(html.includes("xl:grid-cols-3"));
@@ -1136,11 +1136,15 @@ describe("Notifications R2 (unread-count, archive & zero-404 stale incidentId gu
     }
   });
 
-  it("renders Archive button only when !isArchived and user has NOTIFICATION_UPDATE", () => {
+  it("renders Archive button only when !isArchived and user has NOTIFICATION_READ", () => {
     const activeItem: NotificationItemDto = { ...SAMPLE_ITEMS[0], archivedAt: null };
     const archivedItem: NotificationItemDto = {
       ...SAMPLE_ITEMS[0],
       archivedAt: "2026-11-25T10:00:00.000Z",
+    };
+    const noNotifReadUser: MeDto = {
+      ...SAFETY_MANAGER_USER,
+      permissions: ["PPE_INCIDENT_MANAGE"],
     };
 
     const allowedHtml = renderNotifications(
@@ -1151,6 +1155,15 @@ describe("Notifications R2 (unread-count, archive & zero-404 stale incidentId gu
       ADMIN_USER,
     );
     assert.ok(allowedHtml.includes('aria-label="Lưu trữ"') || allowedHtml.includes('aria-label="Archive"'));
+
+    const smAllowedHtml = renderNotifications(
+      React.createElement(NotificationItem, {
+        notification: activeItem,
+        onArchive: () => {},
+      }),
+      SAFETY_MANAGER_USER,
+    );
+    assert.ok(smAllowedHtml.includes('aria-label="Lưu trữ"') || smAllowedHtml.includes('aria-label="Archive"'));
 
     const detailAllowedHtml = renderNotifications(
       React.createElement(NotificationDetailPanel, {
@@ -1178,7 +1191,7 @@ describe("Notifications R2 (unread-count, archive & zero-404 stale incidentId gu
         notification: activeItem,
         onArchive: () => {},
       }),
-      SAFETY_MANAGER_USER,
+      noNotifReadUser,
     );
     assert.equal(
       noPermHtml.includes('aria-label="Lưu trữ"') || noPermHtml.includes('aria-label="Archive"'),

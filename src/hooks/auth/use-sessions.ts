@@ -5,6 +5,7 @@ import { useContext } from "react";
 import { AuthContext } from "@/contexts/AuthContext";
 import { eventBus } from "@/lib/event-bus";
 import { pickLocaleText } from "@/lib/i18n-runtime";
+import { clearLoginPersistence } from "@/lib/session-manager";
 import { toast } from "@/lib/toast";
 import { tokenStore } from "@/lib/token";
 import { authService } from "@/services/auth.service";
@@ -63,12 +64,13 @@ export function useRevokeSession(
       return authService.revokeSession(id);
     },
     onSuccess: async (...args) => {
-      const [data, variables] = args;
+      const [, variables] = args;
       const isCurrent = typeof variables === "string" ? false : Boolean(variables.isCurrent);
 
       if (isCurrent) {
         tokenStore.clear();
         queryClient.clear();
+        clearLoginPersistence();
         auth?.setUser(null);
         eventBus.emit("auth:session-expired");
         toast.success(
@@ -80,11 +82,10 @@ export function useRevokeSession(
       } else {
         await queryClient.invalidateQueries({ queryKey: authKeys.sessions() });
         toast.success(
-          data.message ||
-            pickLocaleText(
-              "Thu hồi phiên đăng nhập thành công!",
-              "Session revoked successfully!",
-            ),
+          pickLocaleText(
+            "Thu hồi phiên đăng nhập thành công!",
+            "Session revoked successfully!",
+          ),
         );
       }
 
@@ -111,14 +112,12 @@ export function useRevokeOtherSessions(
     ...restOptions,
     mutationFn: (variables) => authService.revokeOtherSessions(variables || undefined),
     onSuccess: async (...args) => {
-      const [data] = args;
       await queryClient.invalidateQueries({ queryKey: authKeys.sessions() });
       toast.success(
-        data.message ||
-          pickLocaleText(
-            "Đã thu hồi tất cả các phiên đăng nhập khác!",
-            "All other sessions have been revoked!",
-          ),
+        pickLocaleText(
+          "Đã thu hồi tất cả các phiên đăng nhập khác!",
+          "All other sessions have been revoked!",
+        ),
       );
       await onSuccess?.(...args);
     },

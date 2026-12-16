@@ -1,11 +1,15 @@
 import { resolveEvidenceUrl } from "@/lib/evidence-url";
 import { pickLocaleText } from "@/lib/i18n-runtime";
+import { parseCameraMediaFileId } from "./camera-video-upload";
 import {
   EVIDENCE_TYPE,
   type CameraConfigItem,
   type CameraItem,
   type EffectiveSafetyConfigResponse,
   type IncidentItem,
+  type RestrictedAreaItem,
+  type RestrictedAreaPoint,
+  type RoiPolygonItem,
 } from "@/types";
 import type {
   EvidenceItem,
@@ -118,6 +122,10 @@ export function isSupportedLiveSource(
   }
 
   if (isHttpVideoStreamUrl(src)) {
+    return true;
+  }
+
+  if (parseCameraMediaFileId(src)) {
     return true;
   }
 
@@ -235,6 +243,9 @@ export function canAutoStartCameraSource(
   options: LiveSourceModeOptions = {},
 ): boolean {
   const dbUrl = (camera.streamUrl ?? "").trim();
+  if (parseCameraMediaFileId(dbUrl)) {
+    return Boolean(options.productionMode);
+  }
   if (hasMaskedCredentials(dbUrl)) {
     return Boolean(options.productionMode) && isSupportedLiveSource(dbUrl, uploadedVideos);
   }
@@ -255,6 +266,16 @@ export function resolveCameraSourceIssue(
     return pickLocaleText(
       "Camera chưa có URL nguồn trong hồ sơ DB. Mở Tab 03 → Nguồn chạy thử AI (Override) nếu cần test.",
       "Camera has no stream URL in DB. Open Tab 03 → AI Test Source (Override) to test.",
+    );
+  }
+
+  if (parseCameraMediaFileId(dbUrl)) {
+    if (options.productionMode) {
+      return null;
+    }
+    return pickLocaleText(
+      "Video camera riêng tư (media://) cần AI Production Server (24/7) để giải mã presigned URL khi chạy AI Live.",
+      "Private camera video (media://) requires the AI Production Server (24/7) to resolve presigned URLs for Live AI.",
     );
   }
 
@@ -303,7 +324,7 @@ export function resolveInitialCameraSource(
   const dbUrl = (camera.streamUrl ?? "").trim();
 
   if (
-    (!hasMaskedCredentials(dbUrl) || options.productionMode) &&
+    ((!hasMaskedCredentials(dbUrl) && !parseCameraMediaFileId(dbUrl)) || options.productionMode) &&
     isSupportedLiveSource(dbUrl, uploadedVideos)
   ) {
     return {
@@ -403,16 +424,12 @@ export interface CameraLiveFormValues {
   enableRestrictedArea: boolean;
   enableSceneCut: boolean;
   roiPolygon?: ReadonlyArray<{ x: number; y: number }> | null;
+  roiPolygons?: ReadonlyArray<RoiPolygonItem> | null;
 }
 
-/**
- * Chuyển đổi mảng điểm `{ x, y }` từ CameraConfig.roiPolygon hoặc RestrictedArea.boundary
- * sang định dạng `number[][][]` (`[[[x, y], ...]]`) của AI Engine.
- * Tự động bỏ qua đa giác placeholder (0,0) có diện tích bằng 0.
- */
-export function toLiveRoiPolygons(
+function normalizeLivePolygonCoords(
   points?: ReadonlyArray<{ x: number; y: number }> | unknown,
-): number[][][] | null {
+): number[][] | null {
   if (!Array.isArray(points) || points.length < 3 || points.length > 50) {
     return null;
   }
@@ -428,8 +445,87 @@ export function toLiveRoiPolygons(
   }
   if (coords.length < 3) return null;
   const hasNonZero = coords.some(([x, y]) => x > 0.0001 || y > 0.0001);
-  if (!hasNonZero) return null;
-  return [coords];
+  return hasNonZero ? coords : null;
+}
+
+/**
+ * Chuyển đổi mảng điểm `{ x, y }` từ CameraConfig.roiPolygon hoặc RestrictedArea.boundary
+ * sang định dạng `number[][][]` (`[[[x, y], ...]]`) của AI Engine.
+ * Tự động bỏ qua đa giác placeholder (0,0) có diện tích bằng 0.
+ */
+export function toLiveRoiPolygons(
+  points?: ReadonlyArray<{ x: number; y: number }> | unknown,
+): number[][][] | null {
+  const coords = normalizeLivePolygonCoords(points);
+  return coords ? [coords] : null;
+}
+
+/**
+ * Ưu tiên danh sách đa giác `roiPolygons` nếu hợp lệ; fallback về `roiPolygon` đơn lẻ.
+ */
+export function toLiveRoiPolygonsFromConfig(
+  roiPolygons?: ReadonlyArray<RoiPolygonItem> | null,
+  roiPolygon?: ReadonlyArray<{ x: number; y: number }> | unknown,
+): number[][][] | null {
+  if (Array.isArray(roiPolygons) && roiPolygons.length > 0) {
+    const valid: number[][][] = [];
+    for (const item of roiPolygons) {
+      const coords = normalizeLivePolygonCoords(item?.points);
+      if (coords) {
+        valid.push(coords);
+      }
+    }
+    if (valid.length > 0) {
+      return valid;
+    }
+  }
+  return toLiveRoiPolygons(roiPolygon);
+}
+
+/**
+ * Gộp đa giác vừa vẽ theo Vùng cấm vào danh sách `roiPolygons` của CameraConfig.
+ */
+export function mergeSavedCameraRoiPolygons(
+  existing?: ReadonlyArray<RoiPolygonItem> | null,
+  points?: ReadonlyArray<RestrictedAreaPoint> | null,
+  savedArea?: Pick<RestrictedAreaItem, "id" | "name"> | null,
+): RoiPolygonItem[] {
+  const base = Array.isArray(existing)
+    ? existing.filter((item) => Array.isArray(item?.points) && item.points.length >= 3)
+    : [];
+  const validPoints = Array.isArray(points)
+    ? points.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y))
+    : [];
+  const targetKey = savedArea?.id ?? null;
+
+  if (validPoints.length < 3) {
+    if (!targetKey) return [];
+    return base.filter(
+      (item) => (item.restrictedAreaId ?? item.id ?? null) !== targetKey,
+    );
+  }
+
+  const nextEntry: RoiPolygonItem = {
+    ...(savedArea?.id ? { id: savedArea.id, restrictedAreaId: savedArea.id } : {}),
+    ...(savedArea?.name ? { name: savedArea.name } : {}),
+    points: validPoints.map((p) => ({ x: p.x, y: p.y })),
+  };
+
+  if (!targetKey) {
+    const hasScopedEntries = base.some((item) => Boolean(item.restrictedAreaId || item.id));
+    if (!hasScopedEntries) {
+      return [nextEntry];
+    }
+    return [...base, nextEntry];
+  }
+
+  const idx = base.findIndex(
+    (item) => (item.restrictedAreaId ?? item.id ?? null) === targetKey,
+  );
+  if (idx >= 0) {
+    return base.map((item, i) => (i === idx ? nextEntry : item));
+  }
+  return [...base, nextEntry];
 }
 
 function clampFps(value: number, fallback: number): number {
@@ -592,7 +688,7 @@ export function buildCameraStartPayload(
   options: LiveStartOptions = {},
 ): LiveStartPayload {
   const trimmedSource = values.source.trim();
-  const roiPolygons = toLiveRoiPolygons(values.roiPolygon);
+  const roiPolygons = toLiveRoiPolygonsFromConfig(values.roiPolygons, values.roiPolygon);
   const base: LiveStartPayload = {
     camera_id: toSafeLiveCameraId(camera),
     source: trimmedSource,
@@ -638,7 +734,7 @@ export function buildCameraStartPayload(
 export function buildCameraHotConfigPayload(
   values: Omit<CameraLiveFormValues, "source" | "model">,
 ): LiveConfigPayload {
-  const roiPolygons = toLiveRoiPolygons(values.roiPolygon);
+  const roiPolygons = toLiveRoiPolygonsFromConfig(values.roiPolygons, values.roiPolygon);
   const payload: LiveConfigPayload = {
     target_fps: clampFps(values.targetFps, 25),
     ai_fps: clampFps(values.aiFps, 15),

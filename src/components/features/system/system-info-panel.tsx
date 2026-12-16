@@ -8,10 +8,11 @@ import { env } from "@/config/env";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCan } from "@/hooks/use-can";
 import { isAdminRole } from "@/lib/roles";
+import { SYSTEM_CONFIG_KEYS } from "@/lib/system-config";
 import { toast } from "@/lib/toast";
 import { useLocale } from "@/providers/locale-provider";
 import { mediaService } from "@/services/media.service";
-import type { CleanupFilesResponse, SystemHealthReport } from "@/types";
+import type { CleanupFilesResponse, SystemConfigItem, SystemHealthReport } from "@/types";
 
 export const DEFAULT_UNCONFIRMED_MAX_AGE_HOURS = 24;
 export const MIN_SOFT_DELETED_RETENTION_DAYS = 30;
@@ -54,18 +55,28 @@ export function AdminOrphanMediaCleanupDialog({
 }) {
   const { locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
-  const [unconfirmedHours, setUnconfirmedHours] = useState(
-    DEFAULT_UNCONFIRMED_MAX_AGE_HOURS,
+  const [unconfirmedHoursInput, setUnconfirmedHoursInput] = useState(
+    String(DEFAULT_UNCONFIRMED_MAX_AGE_HOURS),
   );
-  const [retentionDays, setRetentionDays] = useState(
-    MIN_SOFT_DELETED_RETENTION_DAYS,
+  const [retentionDaysInput, setRetentionDaysInput] = useState(
+    String(MIN_SOFT_DELETED_RETENTION_DAYS),
   );
   const [loading, setLoading] = useState(false);
+
+  const normalizeInputs = () => {
+    const payload = buildOrphanCleanupPayload(
+      Number(unconfirmedHoursInput),
+      Number(retentionDaysInput),
+    );
+    setUnconfirmedHoursInput(String(payload.unconfirmedMaxAgeHours));
+    setRetentionDaysInput(String(payload.softDeletedRetentionDays));
+    return payload;
+  };
 
   const handleConfirm = async () => {
     setLoading(true);
     try {
-      const payload = buildOrphanCleanupPayload(unconfirmedHours, retentionDays);
+      const payload = normalizeInputs();
       const res = await mediaService.cleanupOrphanFiles(payload);
       const summary = normalizeCleanupCounts(res);
       toast.success(
@@ -115,12 +126,15 @@ export function AdminOrphanMediaCleanupDialog({
             type="number"
             min={1}
             step={1}
-            value={unconfirmedHours}
-            onChange={(e) =>
-              setUnconfirmedHours(
-                Math.max(1, Number(e.target.value) || DEFAULT_UNCONFIRMED_MAX_AGE_HOURS),
-              )
-            }
+            value={unconfirmedHoursInput}
+            onChange={(e) => setUnconfirmedHoursInput(e.target.value)}
+            onBlur={() => {
+              const payload = buildOrphanCleanupPayload(
+                Number(unconfirmedHoursInput),
+                Number(retentionDaysInput),
+              );
+              setUnconfirmedHoursInput(String(payload.unconfirmedMaxAgeHours));
+            }}
             disabled={loading}
             className="w-full rounded-lg border border-border/50 bg-background px-2.5 py-1.5 font-mono text-xs text-foreground"
           />
@@ -135,15 +149,15 @@ export function AdminOrphanMediaCleanupDialog({
             type="number"
             min={MIN_SOFT_DELETED_RETENTION_DAYS}
             step={1}
-            value={retentionDays}
-            onChange={(e) =>
-              setRetentionDays(
-                Math.max(
-                  MIN_SOFT_DELETED_RETENTION_DAYS,
-                  Number(e.target.value) || MIN_SOFT_DELETED_RETENTION_DAYS,
-                ),
-              )
-            }
+            value={retentionDaysInput}
+            onChange={(e) => setRetentionDaysInput(e.target.value)}
+            onBlur={() => {
+              const payload = buildOrphanCleanupPayload(
+                Number(unconfirmedHoursInput),
+                Number(retentionDaysInput),
+              );
+              setRetentionDaysInput(String(payload.softDeletedRetentionDays));
+            }}
             disabled={loading}
             className="w-full rounded-lg border border-border/50 bg-background px-2.5 py-1.5 font-mono text-xs text-foreground"
           />
@@ -155,18 +169,27 @@ export function AdminOrphanMediaCleanupDialog({
 
 export interface SystemInfoPanelProps {
   healthReport?: SystemHealthReport;
+  configs?: SystemConfigItem[];
+  onOpenCleanupMedia?: () => void;
+  lastCleanupResult?: ReturnType<typeof normalizeCleanupCounts> | null;
 }
 
-export function SystemInfoPanel({ healthReport }: SystemInfoPanelProps) {
+export function SystemInfoPanel({
+  healthReport,
+  configs = [],
+  onOpenCleanupMedia,
+  lastCleanupResult,
+}: SystemInfoPanelProps) {
   const { t, locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
   const { user } = useAuth();
   const can = useCan();
   const canCleanupMedia = isAdminRole(user?.role) && can("FILE_MANAGE");
   const [cleanupOpen, setCleanupOpen] = useState(false);
-  const [lastCleanup, setLastCleanup] = useState<ReturnType<
+  const [localLastCleanup, setLocalLastCleanup] = useState<ReturnType<
     typeof normalizeCleanupCounts
   > | null>(null);
+  const lastCleanup = lastCleanupResult ?? localLastCleanup;
 
   const healthy = healthReport?.healthyCount ?? 0;
   const total = healthReport?.totalServices ?? 0;
@@ -177,13 +200,52 @@ export function SystemInfoPanel({ healthReport }: SystemInfoPanelProps) {
   const databaseService =
     healthReport?.services?.find((s) => s.serviceCode === "postgres-db") ??
     identityService;
+  const redisService = healthReport?.services?.find(
+    (s) => s.serviceCode === "redis-cache",
+  );
+  const storageService = healthReport?.services?.find(
+    (s) => s.serviceCode === "minio-storage",
+  );
   const readinessVersion =
     typeof identityService?.details?.version === "string"
       ? identityService.details.version
       : undefined;
+  const runtimeEnvironment =
+    typeof identityService?.details?.environment === "string"
+      ? identityService.details.environment
+      : undefined;
+  const timezoneConfig = configs.find(
+    (item) => item.key === SYSTEM_CONFIG_KEYS.timezone,
+  );
+  const serverTimezone =
+    typeof timezoneConfig?.value === "string" && timezoneConfig.value.trim()
+      ? timezoneConfig.value.trim()
+      : Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Ho_Chi_Minh";
   const gatewayRoot = env.apiBaseUrl.replace(/\/api\/v1\/?$/, "");
   const docsUrl = `${gatewayRoot}/api/docs`;
   const securityTxtUrl = `${gatewayRoot}/.well-known/security.txt`;
+
+  const formatNodeStatus = (
+    status: string | undefined,
+    latencyMs: number | undefined,
+    labelPrefix: string,
+    fallback: string,
+  ): string => {
+    if (status === "HEALTHY") {
+      return isVietnamese
+        ? `${labelPrefix} Sẵn sàng (${latencyMs ?? "--"}ms)`
+        : `${labelPrefix} Healthy (${latencyMs ?? "--"}ms)`;
+    }
+    if (status === "DEGRADED") {
+      return isVietnamese
+        ? `${labelPrefix} Phản hồi chậm (${latencyMs ?? "--"}ms)`
+        : `${labelPrefix} Slow (${latencyMs ?? "--"}ms)`;
+    }
+    if (status === "DOWN") {
+      return isVietnamese ? `${labelPrefix} Mất kết nối` : `${labelPrefix} Offline`;
+    }
+    return fallback;
+  };
 
   const infoItems = [
     {
@@ -196,40 +258,45 @@ export function SystemInfoPanel({ healthReport }: SystemInfoPanelProps) {
       icon: Layers,
     },
     {
-      label: t("system.platform.contract"),
-      value: healthReport?.overallStatus ?? "UNKNOWN",
-      icon: Shield,
-    },
-    {
       label: t("system.platform.environment"),
-      value: gatewayRoot || "Traefik Gateway",
+      value: runtimeEnvironment
+        ? `${runtimeEnvironment} · ${gatewayRoot}`
+        : gatewayRoot || "Traefik Gateway",
       icon: Info,
     },
     {
       label: t("system.platform.timezone"),
-      value: Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Ho_Chi_Minh",
+      value: serverTimezone,
       icon: Clock,
     },
     {
       label: t("system.platform.database"),
-      value:
-        databaseService?.status === "HEALTHY"
-          ? isVietnamese
-            ? `PostgreSQL Sẵn sàng (${databaseService.latencyMs ?? "--"}ms)`
-            : `PostgreSQL Healthy (${databaseService.latencyMs ?? "--"}ms)`
-          : databaseService?.status ?? "CHECKING",
+      value: formatNodeStatus(
+        databaseService?.status,
+        databaseService?.latencyMs,
+        "PostgreSQL",
+        databaseService?.status ?? "CHECKING",
+      ),
       icon: Database,
     },
     {
-      label: t("system.platform.broker"),
-      value: "Kafka / Redis EventBus",
+      label: t("system.platform.cache"),
+      value: formatNodeStatus(
+        redisService?.status,
+        redisService?.latencyMs,
+        "Redis",
+        redisService?.status ?? "CHECKING",
+      ),
       icon: Radio,
     },
     {
       label: t("system.platform.storage"),
-      value:
-        healthReport?.services?.find((s) => s.name.toLowerCase().includes("minio"))
-          ?.status ?? "MinIO / R2 S3",
+      value: formatNodeStatus(
+        storageService?.status,
+        storageService?.latencyMs,
+        "MinIO S3",
+        "MinIO S3",
+      ),
       icon: HardDrive,
     },
     {
@@ -354,8 +421,8 @@ export function SystemInfoPanel({ healthReport }: SystemInfoPanelProps) {
             <HardDrive className="h-4 w-4 text-warning" />
             <h4 className="text-sm font-extrabold text-foreground">
               {isVietnamese
-                ? "Dọn dẹp tệp mồ côi (Media Storage)"
-                : "Cleanup Orphan Media (Media Storage)"}
+                ? "Dọn dẹp tệp mồ côi trên Object Storage"
+                : "Cleanup Orphan Media on Object Storage"}
             </h4>
           </div>
           <p className="text-xs text-muted-foreground">
@@ -376,7 +443,7 @@ export function SystemInfoPanel({ healthReport }: SystemInfoPanelProps) {
           type="button"
           variant="outline"
           size="sm"
-          onClick={() => setCleanupOpen(true)}
+          onClick={() => (onOpenCleanupMedia ? onOpenCleanupMedia() : setCleanupOpen(true))}
           className="shrink-0 gap-1.5 rounded-xl border-warning/40 text-xs font-bold text-warning hover:bg-warning/10"
         >
           <Trash2 className="h-3.5 w-3.5" />
@@ -386,11 +453,13 @@ export function SystemInfoPanel({ healthReport }: SystemInfoPanelProps) {
         </Button>
       </div>
 
-      <AdminOrphanMediaCleanupDialog
-        open={cleanupOpen}
-        onClose={() => setCleanupOpen(false)}
-        onCompleted={setLastCleanup}
-      />
+      {!onOpenCleanupMedia && (
+        <AdminOrphanMediaCleanupDialog
+          open={cleanupOpen}
+          onClose={() => setCleanupOpen(false)}
+          onCompleted={setLocalLastCleanup}
+        />
+      )}
     </section>
   )}
 </div>

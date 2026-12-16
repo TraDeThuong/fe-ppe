@@ -94,7 +94,7 @@ export function SecuritySettingsContent() {
         <nav
           aria-label={t("security.title")}
           role="tablist"
-          className="flex gap-1.5 overflow-x-auto no-scrollbar sm:grid sm:grid-cols-3 lg:grid-cols-5"
+          className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar sm:grid sm:grid-cols-3 sm:pb-0 lg:grid-cols-5"
         >
           {TABS.map(({ id, icon: Icon }) => {
             const active = tab === id;

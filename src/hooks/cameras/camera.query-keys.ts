@@ -5,8 +5,8 @@ export const cameraKeys = {
   lists: () => [...cameraKeys.all, "list"] as const,
   list: (params?: CameraQueryParams) => [...cameraKeys.lists(), params] as const,
   statusCountsRoot: () => [...cameraKeys.all, "status-counts"] as const,
-  statusCounts: (siteId?: string | null) =>
-    [...cameraKeys.all, "status-counts", siteId ?? "all"] as const,
+  statusCounts: (siteId?: string | null, includeBreakdown = false) =>
+    [...cameraKeys.all, "status-counts", siteId ?? "all", includeBreakdown] as const,
   countsBySiteRoot: () => [...cameraKeys.all, "counts-by-site"] as const,
   countsBySite: (siteIds?: string[]) =>
     [...cameraKeys.all, "counts-by-site", siteIds ?? []] as const,
@@ -16,4 +16,6 @@ export const cameraKeys = {
   config: (id: string) => [...cameraKeys.configs(), id] as const,
   streams: (id: string) => [...cameraKeys.all, "streams", id] as const,
   healthLogs: (id: string) => [...cameraKeys.all, "health-logs", id] as const,
+  auditLogs: (id: string, params?: { page?: number; limit?: number }) =>
+    [...cameraKeys.all, "audit-logs", id, params ?? {}] as const,
 };

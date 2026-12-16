@@ -18,6 +18,7 @@ export const CAMERA_STATUS = {
   CONNECTING: "CONNECTING",
   ERROR: "ERROR",
   MAINTENANCE: "MAINTENANCE",
+  DEGRADED: "DEGRADED",
 } as const;
 
 export type CameraStatus = (typeof CAMERA_STATUS)[keyof typeof CAMERA_STATUS];
@@ -59,6 +60,13 @@ export interface RoiPoint {
 
 export type RoiPolygon = RoiPoint[];
 
+export interface RoiPolygonItem {
+  id?: string;
+  name?: string;
+  restrictedAreaId?: string | null;
+  points: RoiPoint[];
+}
+
 // ============================================================================
 // 3. CAMERA DTOs
 // ============================================================================
@@ -85,6 +93,7 @@ export interface CameraConfigItem {
   resolution: string;
   processingEnabled: boolean;
   roiPolygon?: RoiPolygon | null;
+  roiPolygons?: RoiPolygonItem[] | null;
   dangerZoneCoordinates?: unknown;
   motionSensitivity?: number;
   createdAt: string;
@@ -98,6 +107,27 @@ export interface CameraHealthLogItem {
   latencyMs?: number | null;
   errorMessage?: string | null;
   checkedAt: string;
+}
+
+export interface CameraAuditLogItem {
+  id: string;
+  cameraId: string;
+  actorId?: string | null;
+  action: string;
+  details?: Record<string, unknown> | null;
+  ipAddress?: string | null;
+  userAgent?: string | null;
+  createdAt: string;
+}
+
+export interface CameraStatusCountsItem {
+  total: number;
+  online: number;
+  offline: number;
+  offlineOnly?: number;
+  error?: number;
+  maintenance?: number;
+  connecting?: number;
 }
 
 export interface CameraItem {
@@ -186,6 +216,7 @@ export interface UpdateCameraConfigPayload {
   resolution?: string;
   processingEnabled?: boolean;
   roiPolygon?: RoiPolygon | null;
+  roiPolygons?: RoiPolygonItem[] | null;
   motionSensitivity?: number;
 }
 

@@ -152,6 +152,7 @@ export const systemService = {
       type: "SERVICE" | "INFRASTRUCTURE";
       probeTarget?: "ai" | "traefik" | "minio";
       isDbProbe?: boolean;
+      isRedisProbe?: boolean;
     }
 
     const serviceTargets: HealthTarget[] = [
@@ -174,7 +175,23 @@ export const systemService = {
     ];
 
     const infraTargets: HealthTarget[] = [
-      { name: "PostgreSQL Database", code: "postgres-db", port: 5432, path: "/health/readiness", type: "INFRASTRUCTURE", isDbProbe: true },
+      {
+        name: "PostgreSQL Database",
+        code: "postgres-db",
+        port: 5432,
+        path: "/health/readiness",
+        type: "INFRASTRUCTURE",
+        isDbProbe: true,
+      },
+      {
+        name: "Redis Cache & Pub/Sub",
+        code: "redis-cache",
+        port: 6379,
+        path: "/health/readiness",
+        displayEndpoint: "/health/readiness (:6379)",
+        type: "INFRASTRUCTURE",
+        isRedisProbe: true,
+      },
       {
         name: "MinIO S3 Object Storage",
         code: "minio-storage",
@@ -198,6 +215,18 @@ export const systemService = {
     const allTargets: HealthTarget[] = [...serviceTargets, ...infraTargets];
     const HEALTHY_THRESHOLD_MS = 800;
     const probeRequestOptions = { timeout: 3000, suppressToast: true };
+    let readinessProbePromise: Promise<unknown> | null = null;
+    const fetchReadinessShared = (): Promise<unknown> => {
+      if (!readinessProbePromise) {
+        readinessProbePromise = apiClient.get<never, unknown>(
+          "/health/readiness",
+          {
+            ...probeRequestOptions,
+          },
+        );
+      }
+      return readinessProbePromise;
+    };
 
     const formatUptimeStr = (seconds?: number): string => {
       if (typeof seconds !== "number" || isNaN(seconds) || seconds <= 0) return "--";
@@ -329,9 +358,12 @@ export const systemService = {
           } else {
             // apiClient interceptor đã unwrap response.data thành JSON body (không còn .status HTTP).
             // Nếu promise resolve không ném ApiError nghĩa là HTTP 2xx thành công.
-            const res = await apiClient.get<never, unknown>(tgt.path, {
-              ...probeRequestOptions,
-            });
+            const res =
+              tgt.path === "/health/readiness"
+                ? await fetchReadinessShared()
+                : await apiClient.get<never, unknown>(tgt.path, {
+                    ...probeRequestOptions,
+                  });
             probeLatency = Math.round(performance.now() - start);
             resData =
               res && typeof res === "object"
@@ -386,6 +418,27 @@ export const systemService = {
             }
           }
 
+          if (tgt.isRedisProbe) {
+            const redisCheck = (
+              resData?.checks as
+                | { redis?: { status?: string; latencyMs?: number } }
+                | undefined
+            )?.redis;
+            if (
+              redisCheck &&
+              redisCheck.status &&
+              redisCheck.status !== "healthy" &&
+              redisCheck.status !== "ok"
+            ) {
+              isHealthy = false;
+              failureKind = "PAYLOAD_UNHEALTHY";
+              failureReason = `Redis status: ${redisCheck.status}`;
+            }
+            if (redisCheck && typeof redisCheck.latencyMs === "number") {
+              probeLatency = redisCheck.latencyMs;
+            }
+          }
+
           const latencyMs = Math.max(probeLatency, 1);
           const status: ServiceHealthItem["status"] = isHealthy
             ? latencyMs < HEALTHY_THRESHOLD_MS
@@ -411,6 +464,10 @@ export const systemService = {
               thresholdMs: HEALTHY_THRESHOLD_MS,
               ...(typeof resData?.version === "string" && resData.version.trim()
                 ? { version: resData.version.trim() }
+                : {}),
+              ...(typeof resData?.environment === "string" &&
+              resData.environment.trim()
+                ? { environment: resData.environment.trim() }
                 : {}),
               ...(status === "DOWN" ? { probeDurationMs: latencyMs } : {}),
               ...(failureKind ? { failureKind } : {}),

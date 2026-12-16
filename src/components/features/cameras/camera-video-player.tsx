@@ -4,13 +4,13 @@ import { memo, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Play, Radio, Square } from "lucide-react";
 import { NM } from "@/components/features/ai-test/nm-styles";
+import { useResolvedCameraMediaUrl } from "@/hooks/cameras";
 import { useCan } from "@/hooks/use-can";
 import { aiTestService } from "@/services/ai-test.service";
 import { useLocale } from "@/providers/locale-provider";
 import {
   getYouTubeEmbedUrl,
   hasMaskedCredentials,
-  isHtml5VideoUrl,
   toSafeLiveCameraId,
 } from "./camera-live-helpers";
 import type { LiveSessionInfo } from "@/types/ai-test.types";
@@ -110,12 +110,13 @@ export const CameraVideoPlayer = memo(function CameraVideoPlayer({
     metrics?.counts?.person ?? metrics?.active_persons ?? 0;
   const activeViolations = metrics?.active_violations ?? 0;
 
-  const html5PreviewUrl =
-    !isRunning && isHtml5VideoUrl(camera.streamUrl)
-      ? camera.streamUrl.trim()
-      : null;
+  const {
+    playbackUrl: html5PreviewUrl,
+    isPrivateMedia,
+    refreshUrl: refreshPrivateMediaUrl,
+  } = useResolvedCameraMediaUrl(camera.streamUrl, !isRunning && isVisible);
   const youtubeEmbedUrl =
-    !isRunning && !html5PreviewUrl
+    !isRunning && !html5PreviewUrl && !isPrivateMedia
       ? getYouTubeEmbedUrl(camera.streamUrl)
       : null;
 
@@ -139,31 +140,39 @@ export const CameraVideoPlayer = memo(function CameraVideoPlayer({
             ? isVietnamese
               ? `Camera đang ${camera.status}`
               : `Camera is ${camera.status}`
-            : isMaskedRtsp
-              ? productionMode
-                ? isVietnamese
-                  ? "RTSP bảo mật (M2M sẵn sàng)"
-                  : "Secure RTSP (M2M ready)"
+            : isPrivateMedia
+              ? isVietnamese
+                ? "Video lưu trữ riêng tư (Sẵn sàng)"
+                : "Private stored video (Ready)"
+              : isMaskedRtsp
+                ? productionMode
+                  ? isVietnamese
+                    ? "RTSP bảo mật (M2M sẵn sàng)"
+                    : "Secure RTSP (M2M ready)"
+                  : isVietnamese
+                    ? "RTSP đang ẩn mật khẩu (:***@)"
+                    : "RTSP password masked (:***@)"
                 : isVietnamese
-                  ? "RTSP đang ẩn mật khẩu (:***@)"
-                  : "RTSP password masked (:***@)"
-              : isVietnamese
-                ? "Chế độ chờ (Chưa chạy AI Live)"
-                : "Standby (AI Live inactive)";
+                  ? "Chế độ chờ (Chưa chạy AI Live)"
+                  : "Standby (AI Live inactive)";
 
   const standbySubtext = !isDbOnline
     ? isVietnamese
       ? "Thiết bị hiện không ở trạng thái ONLINE để phát tự động."
       : "Device is not currently ONLINE for auto-streaming."
-    : isMaskedRtsp
-      ? productionMode
-        ? isVietnamese
-          ? "AI Engine tự tra cứu luồng RTSP gốc nội bộ qua M2M token khi khởi chạy."
-          : "AI Engine resolves the internal RTSP feed via M2M token on start."
-        : isVietnamese
-          ? "Backend đang che mật khẩu RTSP — mở Studio để nhập nguồn hoặc xem hướng dẫn BE."
-          : "Backend masks RTSP password — open Studio to provide source or check docs."
-      : camera.streamUrl || (isVietnamese ? "Chưa gắn streamUrl" : "No streamUrl configured");
+    : isPrivateMedia
+      ? isVietnamese
+        ? "Đang cấp presigned URL ngắn hạn theo phiên đăng nhập để xem trước và chạy AI."
+        : "Resolving short-lived presigned URL for private preview and AI processing."
+      : isMaskedRtsp
+        ? productionMode
+          ? isVietnamese
+            ? "AI Engine tự tra cứu luồng RTSP gốc nội bộ qua M2M token khi khởi chạy."
+            : "AI Engine resolves the internal RTSP feed via M2M token on start."
+          : isVietnamese
+            ? "Backend đang che mật khẩu RTSP — mở Studio để chỉnh nguồn hoặc thiết lập."
+            : "Backend masks RTSP password — open Studio to provide source or check docs."
+        : camera.streamUrl || (isVietnamese ? "Chưa gắn streamUrl" : "No streamUrl configured");
 
   return (
     <div
@@ -244,6 +253,11 @@ export const CameraVideoPlayer = memo(function CameraVideoPlayer({
             muted
             loop
             playsInline
+            onError={() => {
+              if (isPrivateMedia) {
+                void refreshPrivateMediaUrl();
+              }
+            }}
             className="h-full w-full object-contain"
           />
           <span className="pointer-events-none absolute left-2.5 top-2.5 rounded-lg bg-background/85 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-foreground backdrop-blur-md">

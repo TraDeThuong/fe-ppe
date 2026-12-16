@@ -41,13 +41,18 @@ async function fetchStreamTicket(signal: AbortSignal): Promise<string> {
 }
 
 export function RealtimeProvider({ children }: { children: React.ReactNode }) {
-  const { status } = useAuth();
+  const { status, user } = useAuth();
+  const userId = user?.id;
   const queryClient = useQueryClient();
   const [isConnected, setIsConnected] = useState(false);
   const [lastAlert, setLastAlert] = useState<PpeAlertEvent | null>(null);
 
   useEffect(() => {
-    if (status !== "authenticated") return;
+    if (status !== "authenticated") {
+      setIsConnected(false);
+      setLastAlert(null);
+      return;
+    }
 
     const controller = new AbortController();
     const { signal } = controller;
@@ -121,7 +126,8 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (readSyncEventSet.has(eventName)) {
-        void queryClient.invalidateQueries({ queryKey: notificationKeys.all });
+        void queryClient.invalidateQueries({ queryKey: notificationKeys.lists() });
+        void queryClient.invalidateQueries({ queryKey: notificationKeys.unreadCount() });
         return;
       }
 
@@ -194,9 +200,6 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
           // Bỏ qua lỗi parse payload SSE và luôn invalidate query bên dưới
         }
         void queryClient.invalidateQueries({ queryKey: authKeys.config() });
-        void queryClient.invalidateQueries({
-          queryKey: systemQueryKeys.featureFlags(),
-        });
         void queryClient.invalidateQueries({ queryKey: systemQueryKeys.all });
       }
     };
@@ -250,8 +253,9 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
         clearTimeout(inboxInvalidateTimer);
       }
       setIsConnected(false);
+      setLastAlert(null);
     };
-  }, [status, queryClient]);
+  }, [status, userId, queryClient]);
 
   const contextValue = useMemo(
     () => ({ isConnected, lastAlert }),

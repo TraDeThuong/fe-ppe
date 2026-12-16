@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import {
   Laptop,
   Smartphone,
@@ -7,6 +8,7 @@ import {
   Loader2,
   Trash2,
 } from "lucide-react";
+import { ConfirmDialog } from "@/components/ui/dialog";
 import {
   useUserSessions,
   useRevokeUserSession,
@@ -16,6 +18,7 @@ import {
 } from "@/hooks/users";
 import { useCan } from "@/hooks/use-can";
 import { useLocale } from "@/providers/locale-provider";
+import { useIsUserAccessAdmin } from "../../user-access";
 import type { UserResponseDto } from "@/types";
 
 export interface UserSessionsTabProps {
@@ -23,16 +26,26 @@ export interface UserSessionsTabProps {
 }
 
 export function UserSessionsTab({ user }: UserSessionsTabProps) {
-  const { locale } = useLocale();
+  const { t, locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
   const canUpdate = useCan()("USER_UPDATE");
+  const isAccessAdmin = useIsUserAccessAdmin();
+  const canQuerySessions = isAccessAdmin && Boolean(user.id) && !user.deletedAt;
 
-  const { data: sessions = [], isLoading: isLoadingSessions } = useUserSessions(user.id);
-  const { data: devices = [], isLoading: isLoadingDevices } = useUserDevices(user.id);
+  const { data: sessions = [], isLoading: isLoadingSessions } = useUserSessions(user.id, {
+    enabled: canQuerySessions,
+  });
+  const { data: devices = [], isLoading: isLoadingDevices } = useUserDevices(user.id, {
+    enabled: canQuerySessions,
+  });
 
   const revokeSessionMutation = useRevokeUserSession();
   const revokeAllSessionsMutation = useRevokeAllUserSessions();
   const deleteDeviceMutation = useDeleteUserDevice();
+
+  const [pendingRevokeId, setPendingRevokeId] = useState<string | null>(null);
+  const [confirmRevokeAll, setConfirmRevokeAll] = useState(false);
+  const [pendingDeleteDeviceId, setPendingDeleteDeviceId] = useState<string | null>(null);
 
   const handleRevoke = async (sessionId: string) => {
     try {
@@ -40,6 +53,7 @@ export function UserSessionsTab({ user }: UserSessionsTabProps) {
         userId: user.id,
         sessionId,
       });
+      setPendingRevokeId(null);
     } catch {
       // Handled by toast
     }
@@ -48,6 +62,7 @@ export function UserSessionsTab({ user }: UserSessionsTabProps) {
   const handleRevokeAll = async () => {
     try {
       await revokeAllSessionsMutation.mutateAsync(user.id);
+      setConfirmRevokeAll(false);
     } catch {
       // Handled by toast
     }
@@ -59,6 +74,7 @@ export function UserSessionsTab({ user }: UserSessionsTabProps) {
         userId: user.id,
         deviceId,
       });
+      setPendingDeleteDeviceId(null);
     } catch {
       // Handled by toast
     }
@@ -95,7 +111,7 @@ export function UserSessionsTab({ user }: UserSessionsTabProps) {
           {canUpdate && sessions.length > 0 && (
             <button
               type="button"
-              onClick={handleRevokeAll}
+              onClick={() => setConfirmRevokeAll(true)}
               disabled={revokeAllSessionsMutation.isPending}
               className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full bg-background px-3.5 text-xs font-bold text-danger shadow-[3.5px_3.5px_8px_var(--shadow-dark),-3.5px_-3.5px_8px_var(--shadow-light)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[5px_5px_10px_var(--shadow-dark),-5px_-5px_10px_var(--shadow-light)] active:translate-y-0 active:shadow-[inset_2px_2px_4px_var(--shadow-dark),inset_-2px_-2px_4px_var(--shadow-light)] disabled:opacity-50"
             >
@@ -148,7 +164,7 @@ export function UserSessionsTab({ user }: UserSessionsTabProps) {
                     >
                       <Laptop size={17} strokeWidth={2.2} />
                       {session.isCurrent && (
-                        <span className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-primary shadow-[0_0_6px_hsl(var(--primary))]" />
+                        <span className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-primary shadow-[0_0_6px_var(--primary)]" />
                       )}
                     </div>
 
@@ -199,7 +215,7 @@ export function UserSessionsTab({ user }: UserSessionsTabProps) {
                   {canUpdate && !session.isCurrent && (
                     <button
                       type="button"
-                      onClick={() => handleRevoke(session.id)}
+                      onClick={() => setPendingRevokeId(session.id)}
                       disabled={revokeSessionMutation.isPending}
                       className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-background px-3 text-xs font-bold text-danger shadow-[3px_3px_6px_var(--shadow-dark),-3px_-3px_6px_var(--shadow-light)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[4px_4px_8px_var(--shadow-dark),-4px_-4px_8px_var(--shadow-light)] active:translate-y-0 active:shadow-[inset_2px_2px_4px_var(--shadow-dark),inset_-2px_-2px_4px_var(--shadow-light)] disabled:opacity-50"
                       title={isVietnamese ? "Đóng phiên này" : "Revoke session"}
@@ -300,7 +316,7 @@ export function UserSessionsTab({ user }: UserSessionsTabProps) {
                   {canUpdate && (
                     <button
                       type="button"
-                      onClick={() => handleDeleteDevice(device.id)}
+                      onClick={() => setPendingDeleteDeviceId(device.id)}
                       disabled={deleteDeviceMutation.isPending}
                       className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-background text-danger shadow-[3px_3px_6px_var(--shadow-dark),-3px_-3px_6px_var(--shadow-light)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[4px_4px_8px_var(--shadow-dark),-4px_-4px_8px_var(--shadow-light)] active:translate-y-0 active:shadow-[inset_2px_2px_4px_var(--shadow-dark),inset_-2px_-2px_4px_var(--shadow-light)] disabled:opacity-50"
                       title={isVietnamese ? "Xóa thiết bị tin cậy" : "Remove trusted device"}
@@ -314,6 +330,62 @@ export function UserSessionsTab({ user }: UserSessionsTabProps) {
           )}
         </div>
       </div>
+
+      <ConfirmDialog
+        open={Boolean(pendingRevokeId)}
+        onClose={() => {
+          if (!revokeSessionMutation.isPending) setPendingRevokeId(null);
+        }}
+        onConfirm={() => pendingRevokeId ? handleRevoke(pendingRevokeId) : Promise.resolve()}
+        loading={revokeSessionMutation.isPending}
+        variant="danger"
+        title={isVietnamese ? "Thu hồi phiên đăng nhập" : "Revoke Session"}
+        description={
+          isVietnamese
+            ? "Phiên đăng nhập này sẽ bị đóng ngay lập tức. Bạn có chắc muốn tiếp tục?"
+            : "This session will be terminated immediately. Continue?"
+        }
+        confirmText={t("common.confirm")}
+        cancelText={t("common.cancel")}
+      />
+
+      <ConfirmDialog
+        open={confirmRevokeAll}
+        onClose={() => {
+          if (!revokeAllSessionsMutation.isPending) setConfirmRevokeAll(false);
+        }}
+        onConfirm={handleRevokeAll}
+        loading={revokeAllSessionsMutation.isPending}
+        variant="danger"
+        title={isVietnamese ? "Đăng xuất tất cả phiên" : "Revoke All Sessions"}
+        description={
+          isVietnamese
+            ? "Toàn bộ các phiên đăng nhập đang hoạt động của tài khoản này sẽ bị thu hồi."
+            : "All active login sessions for this account will be revoked immediately."
+        }
+        confirmText={t("common.confirm")}
+        cancelText={t("common.cancel")}
+      />
+
+      <ConfirmDialog
+        open={Boolean(pendingDeleteDeviceId)}
+        onClose={() => {
+          if (!deleteDeviceMutation.isPending) setPendingDeleteDeviceId(null);
+        }}
+        onConfirm={() =>
+          pendingDeleteDeviceId ? handleDeleteDevice(pendingDeleteDeviceId) : Promise.resolve()
+        }
+        loading={deleteDeviceMutation.isPending}
+        variant="danger"
+        title={isVietnamese ? "Xóa thiết bị tin cậy" : "Remove Trusted Device"}
+        description={
+          isVietnamese
+            ? "Thiết bị này sẽ bị xóa khỏi danh sách tin cậy của tài khoản."
+            : "This device will be removed from the account's trusted list."
+        }
+        confirmText={t("common.confirm")}
+        cancelText={t("common.cancel")}
+      />
     </div>
   );
 }

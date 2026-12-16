@@ -290,7 +290,7 @@ export function useNotificationEnrichment(
   const { getCameraCode, getSiteName } = useEntityLookup({ enabled });
 
   const query = useQuery({
-    queryKey: ["notifications", "incident-enrichment", maxIncidents],
+    queryKey: ["incident-enrichment", "notifications", maxIncidents],
     queryFn: ({ signal }) => fetchRecentIncidentsForEnrichment(maxIncidents, signal),
     enabled,
     staleTime: 60_000,

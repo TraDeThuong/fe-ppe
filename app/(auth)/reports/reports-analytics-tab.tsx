@@ -2,33 +2,37 @@ import { useEffect, useMemo, useState } from "react";
 import { ReportCameraRanking } from "@/components/features/reports/report-camera-ranking";
 import { ReportFilterToolbar } from "@/components/features/reports/report-filter-toolbar";
 import { ReportKpiSummary } from "@/components/features/reports/report-kpi-summary";
-import { ReportResolutionFunnelCard } from "@/components/features/reports/report-resolution-funnel-card";
+import {
+  ReportResolutionFunnelCard,
+  type FunnelCardViewMode,
+} from "@/components/features/reports/report-resolution-funnel-card";
 import type { ReportStatKey } from "@/components/features/reports/report-stats-detail-panel";
 import { ReportTrendChart, type TrendGroupBy } from "@/components/features/reports/report-trend-chart";
 import { ReportViolationDonut } from "@/components/features/reports/report-violation-donut";
+import { useAuth } from "@/contexts/AuthContext";
+import { useSite } from "@/contexts/SiteContext";
 import {
   useCameraRankings,
   useReportSummary,
-  useSiteSummaryBreakdown,
+  useSiteBreakdown,
   useViolationDistribution,
   useViolationTrends,
+  useZoneBreakdown,
 } from "@/hooks/reporting/use-report-statistics";
 import { addCalendarDays, vietnamToday } from "@/lib/dashboard-data";
 import {
-  outcomeCountsFromSummary,
-  resolutionRate as computeResolutionRate,
-} from "@/lib/metrics/incident-metrics";
-import {
+  buildSiteComparisonFromSummaries,
   computeResolutionFunnelFromSummary,
   getReportDateRange,
   reconcileReportTrends,
-  type SiteComparisonStat,
 } from "@/lib/report-analytics-data";
+import { isAdminRole } from "@/lib/roles";
 import { useLocale } from "@/providers/locale-provider";
-import type { SiteItem, StatisticsSummaryDto, TrendItemDto } from "@/types";
+import type { SiteItem, StatisticsSummaryDto, TrendItemDto, ZoneStatDto } from "@/types";
 
 const MAX_DATE_RANGE_DAYS = 90;
 const EMPTY_TRENDS: TrendItemDto[] = [];
+const EMPTY_ZONES: ZoneStatDto[] = [];
 
 function normalizeSummary(summary?: StatisticsSummaryDto) {
   if (!summary || summary.meanTimeToResolveHours > 0 || !summary.severityBreakdown) {
@@ -62,17 +66,39 @@ export function useReportsAnalytics({
   sites: SiteItem[];
 }) {
   const { t } = useLocale();
-  const [selectedSiteId, setSelectedSiteId] = useState(siteIdParam);
+  const { user } = useAuth();
+  const isAdmin = isAdminRole(user?.role);
+  const { siteId: globalSiteId, setSiteId: setGlobalSiteId } = useSite();
+  const lockedSingleSiteId = !isAdmin && sites.length === 1 ? sites[0].id : "";
+
+  const [selectedSiteId, setSelectedSiteIdState] = useState(
+    () => lockedSingleSingleFallback(lockedSingleSiteId, siteIdParam, globalSiteId),
+  );
   const [period, setPeriod] = useState("30d");
   const [customStartDate, setCustomStartDate] = useState(
     () => addCalendarDays(vietnamToday(), -29),
   );
   const [customEndDate, setCustomEndDate] = useState(() => vietnamToday());
   const [trendGroupBy, setTrendGroupBy] = useState<TrendGroupBy>("DAY");
+  const [funnelViewMode, setFunnelViewMode] = useState<FunnelCardViewMode>("funnel");
 
   useEffect(() => {
-    setSelectedSiteId(siteIdParam);
-  }, [siteIdParam]);
+    if (lockedSingleSiteId) {
+      setSelectedSiteIdState(lockedSingleSiteId);
+      return;
+    }
+    if (siteIdParam) {
+      setSelectedSiteIdState(siteIdParam);
+      return;
+    }
+    setSelectedSiteIdState(globalSiteId || "");
+  }, [lockedSingleSiteId, siteIdParam, globalSiteId]);
+
+  const setSelectedSiteId = (nextId: string) => {
+    const resolved = lockedSingleSiteId || nextId;
+    setSelectedSiteIdState(resolved);
+    setGlobalSiteId(resolved || null);
+  };
 
   const { startDate, endDate } = useMemo(
     () => getReportDateRange(period, customStartDate, customEndDate),
@@ -117,52 +143,71 @@ export function useReportsAnalytics({
   );
   const resolutionFunnel = useMemo(() => computeResolutionFunnelFromSummary(summary), [summary]);
 
-  // BE develop không trả `siteBreakdown` → gộp summary của từng công trường ở FE.
-  const breakdownSiteIds = useMemo(
-    () => (!selectedSiteId && !rawSummary?.siteBreakdown && sites.length > 1 ? sites.map((site) => site.id) : []),
-    [selectedSiteId, rawSummary?.siteBreakdown, sites],
-  );
-  const { siteBreakdown: fetchedSiteBreakdown } = useSiteSummaryBreakdown(
+  const siteBreakdownQuery = useSiteBreakdown(
     { startDate, endDate },
-    breakdownSiteIds,
-    queryOptions,
+    {
+      enabled:
+        queryOptions.enabled &&
+        funnelViewMode === "sites" &&
+        !selectedSiteId &&
+        sites.length > 1,
+    },
+  );
+  const zoneBreakdownQuery = useZoneBreakdown(
+    { ...filterParams, limit: 10 },
+    { enabled: queryOptions.enabled && funnelViewMode === "zones" },
   );
 
   const unknownSiteName = t("reports.charts.unknownSite");
   const siteComparisonStats = useMemo(() => {
     if (!summary) return [];
 
-    const siteBreakdown = summary.siteBreakdown ?? fetchedSiteBreakdown;
-    const sitesById = new Map(sites.map((site) => [site.id, site]));
-    const bySite = new Map(siteBreakdown?.map((item) => [item.siteId, item]));
-    const siteIds = selectedSiteId
-      ? [selectedSiteId]
-      : siteBreakdown
-        ? Array.from(bySite.keys())
-        : sites.length === 1
-          ? [sites[0].id]
-          : [];
+    if (selectedSiteId) {
+      return buildSiteComparisonFromSummaries(
+        [{ siteId: selectedSiteId, summary }],
+        sites.filter((s) => s.id === selectedSiteId),
+        () => unknownSiteName,
+        (sid) => Boolean(sites.find((s) => s.id === sid)) && !lockedSingleSiteId,
+      );
+    }
 
-    return siteIds.map<SiteComparisonStat>((siteId) => {
-      const site = sitesById.get(siteId);
-      const stats = bySite.get(siteId) ?? summary;
-      const rate = computeResolutionRate(outcomeCountsFromSummary(stats as StatisticsSummaryDto));
-      return {
-        siteId,
-        siteName: site?.name ?? unknownSiteName,
-        siteCode: site?.code ?? siteId.slice(-8),
-        canSelect: Boolean(site),
-        totalIncidents: stats.totalIncidents,
-        pendingReview: stats.openIncidents,
-        confirmedActive: stats.trueViolations,
-        resolvedCount: stats.resolvedIncidents,
-        falseAlarms: stats.falseAlarms,
-        complianceRate: stats.complianceRate,
-        resolutionRate: rate === null ? 100 : Math.round(rate),
-        meanTimeToResolveHours: stats.meanTimeToResolveHours,
-      };
-    }).sort((a, b) => b.totalIncidents - a.totalIncidents || a.complianceRate - b.complianceRate);
-  }, [sites, selectedSiteId, summary, fetchedSiteBreakdown, unknownSiteName]);
+    const batched = siteBreakdownQuery.data;
+    if (batched && batched.length > 0) {
+      return buildSiteComparisonFromSummaries(
+        batched,
+        sites,
+        () => unknownSiteName,
+        (sid) => Boolean(sites.find((s) => s.id === sid)),
+      );
+    }
+
+    if (rawSummary?.siteBreakdown && rawSummary.siteBreakdown.length > 0) {
+      return buildSiteComparisonFromSummaries(
+        rawSummary.siteBreakdown.map((item) => ({
+          siteId: item.siteId,
+          summary: {
+            ...item,
+            periodStart: summary.periodStart,
+            periodEnd: summary.periodEnd,
+          },
+        })),
+        sites,
+        () => unknownSiteName,
+        (sid) => Boolean(sites.find((s) => s.id === sid)),
+      );
+    }
+
+    if (sites.length === 1) {
+      return buildSiteComparisonFromSummaries(
+        [{ siteId: sites[0].id, summary }],
+        sites,
+        () => unknownSiteName,
+        () => false,
+      );
+    }
+
+    return [];
+  }, [sites, selectedSiteId, lockedSingleSiteId, summary, rawSummary?.siteBreakdown, siteBreakdownQuery.data, unknownSiteName]);
 
   const activeDateRangeLabel = startDate === endDate
     ? formatDate(startDate)
@@ -175,11 +220,16 @@ export function useReportsAnalytics({
       trendsQuery.refetch(),
       distributionQuery.refetch(),
       rankingsQuery.refetch(),
+      ...(funnelViewMode === "sites" && !selectedSiteId && sites.length > 1
+        ? [siteBreakdownQuery.refetch()]
+        : []),
+      ...(funnelViewMode === "zones" ? [zoneBreakdownQuery.refetch()] : []),
     ]);
   }
 
   return {
     sites,
+    isSiteLocked: Boolean(lockedSingleSiteId),
     selectedSiteId,
     setSelectedSiteId,
     period,
@@ -194,16 +244,21 @@ export function useReportsAnalytics({
     rangeError,
     trendGroupBy,
     setTrendGroupBy,
+    funnelViewMode,
+    setFunnelViewMode,
     summary,
     trends,
     distribution,
     rankings: rankingsQuery.data,
+    zoneStats: zoneBreakdownQuery.data ?? EMPTY_ZONES,
     resolutionFunnel,
     siteComparisonStats,
     isSummaryLoading: summaryQuery.isLoading,
     isTrendsLoading: trendsQuery.isLoading,
     isDistributionLoading: distributionQuery.isLoading,
     isRankingsLoading: rankingsQuery.isLoading,
+    isSiteStatsLoading: siteBreakdownQuery.isLoading,
+    isZoneStatsLoading: zoneBreakdownQuery.isLoading,
     isStatsUnavailable: [summaryQuery, trendsQuery, distributionQuery, rankingsQuery].some(
       (query) => query.isError && query.data === undefined,
     ),
@@ -214,6 +269,10 @@ export function useReportsAnalytics({
       rankingsQuery.isFetching,
     refresh,
   };
+}
+
+function lockedSingleSingleFallback(locked: string, param: string, globalSiteId: string | null) {
+  return locked || param || globalSiteId || "";
 }
 
 function formatDate(date: string) {
@@ -247,6 +306,7 @@ export function ReportsAnalyticsTab({
         sites={analytics.sites}
         selectedSiteId={analytics.selectedSiteId}
         onSiteChange={analytics.setSelectedSiteId}
+        siteLocked={analytics.isSiteLocked}
         period={analytics.period}
         onPeriodChange={analytics.setPeriod}
         startDate={analytics.customStartDate}
@@ -258,7 +318,7 @@ export function ReportsAnalyticsTab({
       />
 
       {analytics.isStatsUnavailable ? (
-        <p role="alert" className="rounded-xl border border-border p-4 text-sm text-muted-foreground">
+        <p role="alert" className="rounded-xl border border-danger/30 bg-danger/5 p-4 text-sm text-danger">
           {t("reports.analytics.statsUnavailable")}
         </p>
       ) : null}
@@ -288,9 +348,14 @@ export function ReportsAnalyticsTab({
               <ReportResolutionFunnelCard
                 funnel={analytics.resolutionFunnel}
                 siteStats={analytics.siteComparisonStats}
+                zoneStats={analytics.zoneStats}
+                viewMode={analytics.funnelViewMode}
+                onViewModeChange={analytics.setFunnelViewMode}
                 selectedSiteId={analytics.selectedSiteId}
-                onSelectSite={analytics.setSelectedSiteId}
+                onSelectSite={analytics.isSiteLocked ? undefined : analytics.setSelectedSiteId}
                 loading={analytics.isSummaryLoading}
+                sitesLoading={analytics.isSiteStatsLoading}
+                zonesLoading={analytics.isZoneStatsLoading}
               />
             </div>
             <div className="flex flex-col lg:col-span-7">

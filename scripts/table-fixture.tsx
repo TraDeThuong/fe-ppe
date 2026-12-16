@@ -10,7 +10,7 @@ import { SiteTable } from "@/components/features/sites/site-table";
 import { RoleTable } from "@/components/features/roles/role-table";
 import { IncidentTable } from "@/components/features/incidents/incident-table";
 import { AuditLogTable } from "@/components/features/audit-logs/audit-log-table";
-import { ReportHistoryTable } from "@/components/features/reports/report-history-table";
+import { ReportHistoryList } from "@/components/features/reports/report-history-list";
 import { CameraTable } from "@/components/features/cameras/camera-table";
 import { NotificationEmailLogsTab } from "@/components/features/notifications/notification-email-logs-tab";
 import { NotificationTemplatesTab } from "@/components/features/notifications/notification-templates-tab";
@@ -166,7 +166,23 @@ function Demo() {
     />;
     case "incidents": return <IncidentTable incidents={[incident]} onReview={noop} tableState={{ manualPagination: false }} />;
     case "audit": return <AuditLogTable items={[log]} onSelectRecord={noop} tableState={{ manualPagination: false }} />;
-    case "reports": return <ReportHistoryTable history={[report]} tableState={{ manualPagination: false }} />;
+    case "reports": return <ReportHistoryList
+      history={[report]}
+      selectedReportId={report.id}
+      onSelectReport={noop}
+      onRefresh={noop}
+      sites={[site]}
+      selectedSiteId=""
+      onSiteChange={noop}
+      selectedType=""
+      onTypeChange={noop}
+      selectedStatus=""
+      onStatusChange={noop}
+      page={1}
+      pageCount={1}
+      total={1}
+      onPageChange={noop}
+    />;
     case "email": return <NotificationEmailLogsTab />;
     case "templates": return <NotificationTemplatesTab />;
     case "configs": return <SystemConfigTable items={[{ id: "cfg-1", key: "app.name", value: "Smart PPE", category: "GENERAL", isPublic: true } as SystemConfigItem]} onEdit={noop} onDelete={noop} />;

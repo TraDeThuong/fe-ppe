@@ -128,16 +128,3 @@ export interface WebhookActionResultDto {
   message: string;
 }
 
-export interface TriggerDemoJobPayload {
-  taskName: string;
-  data: Record<string, string | number | boolean | null>;
-  simulateError?: boolean;
-}
-
-export interface TriggerDemoJobResponseDto {
-  jobId: string;
-  taskName: string;
-  status: "COMPLETED" | "FAILED" | string;
-  webhooksNotified: number;
-}
-

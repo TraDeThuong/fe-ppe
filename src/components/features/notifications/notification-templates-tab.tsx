@@ -13,7 +13,6 @@ import {
   Send,
   Table2,
   Trash2,
-  Volume2,
   X,
 } from "lucide-react";
 import { Table, TableContent, TablePagination } from "@/components/ui/table";
@@ -26,7 +25,6 @@ import {
 } from "@/components/ui/segmented-control";
 import { usePublicConfig } from "@/hooks/auth";
 import { useNotificationTemplatesCatalog } from "@/hooks/notifications";
-import { useNotificationSound } from "@/hooks/notifications/use-notification-sound";
 import { useDebounce } from "@/hooks/use-debounce";
 import {
   getConfig,
@@ -71,7 +69,6 @@ export function NotificationTemplatesTab({
 }: NotificationTemplatesTabProps) {
   const { locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
-  const { playPreset } = useNotificationSound();
   const { data: publicConfig } = usePublicConfig();
   const notificationsEnabled = isFeatureFlagEnabled(
     getConfig(publicConfig, SYSTEM_CONFIG_KEYS.notificationsEnabled, true),
@@ -100,6 +97,17 @@ export function NotificationTemplatesTab({
     null,
   );
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
+
+  useEffect(() => {
+    if (!mobileDetailOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !(detailMode === "edit" && isEditorDirty)) {
+        setMobileDetailOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileDetailOpen, detailMode, isEditorDirty]);
 
   // Restore saved view mode preference from localStorage
   useEffect(() => {
@@ -333,7 +341,7 @@ export function NotificationTemplatesTab({
             {/* Extruded Neumorphic Medallion */}
             <div className="relative flex size-11 shrink-0 items-center justify-center rounded-2xl border border-white/70 bg-gradient-to-br from-surface-elevated to-surface shadow-[5px_5px_12px_var(--shadow-dark),-5px_-5px_12px_var(--shadow-light)] dark:border-white/10 dark:from-card dark:to-background sm:size-12">
               <div className="absolute inset-1 rounded-xl bg-gradient-to-br from-primary/15 to-accent/10" />
-              <FileText className="relative size-5 text-primary drop-shadow-[0_2px_6px_hsl(var(--primary)/0.35)]" />
+              <FileText className="relative size-5 text-primary drop-shadow-[0_2px_6px_rgba(var(--primary-rgb),0.35)]" />
             </div>
 
             <div>
@@ -391,7 +399,7 @@ export function NotificationTemplatesTab({
                 variant="primary"
                 size="sm"
                 onClick={onCreateTemplate}
-                className="flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-primary to-primary/90 px-4 text-xs font-bold text-primary-foreground shadow-[0_4px_14px_hsl(var(--primary)/0.35)] transition-all hover:brightness-110 active:scale-[0.98]"
+                className="flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-primary to-primary/90 px-4 text-xs font-bold text-primary-foreground shadow-[0_4px_14px_rgba(var(--primary-rgb),0.35)] transition-all hover:brightness-110 active:scale-[0.98]"
               >
                 <Plus className="size-4" />
                 <span>
@@ -411,7 +419,7 @@ export function NotificationTemplatesTab({
               onClick={() => setSelectedType("ALL")}
               className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all duration-200 ${
                 selectedType === "ALL"
-                  ? "bg-gradient-to-r from-primary to-primary/90 text-primary-foreground shadow-[3px_3px_8px_var(--shadow-dark),0_2px_10px_hsl(var(--primary)/0.3)]"
+                  ? "bg-gradient-to-r from-primary to-primary/90 text-primary-foreground shadow-[3px_3px_8px_var(--shadow-dark),0_2px_10px_rgba(var(--primary-rgb),0.3)]"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
@@ -426,7 +434,7 @@ export function NotificationTemplatesTab({
               onClick={() => setSelectedType("SYSTEM")}
               className={`flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all duration-200 ${
                 selectedType === "SYSTEM"
-                  ? "bg-gradient-to-r from-primary to-primary/90 text-primary-foreground shadow-[3px_3px_8px_var(--shadow-dark),0_2px_10px_hsl(var(--primary)/0.3)]"
+                  ? "bg-gradient-to-r from-primary to-primary/90 text-primary-foreground shadow-[3px_3px_8px_var(--shadow-dark),0_2px_10px_rgba(var(--primary-rgb),0.3)]"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
@@ -440,7 +448,7 @@ export function NotificationTemplatesTab({
               onClick={() => setSelectedType("CUSTOM")}
               className={`flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all duration-200 ${
                 selectedType === "CUSTOM"
-                  ? "bg-gradient-to-r from-primary to-primary/90 text-primary-foreground shadow-[3px_3px_8px_var(--shadow-dark),0_2px_10px_hsl(var(--primary)/0.3)]"
+                  ? "bg-gradient-to-r from-primary to-primary/90 text-primary-foreground shadow-[3px_3px_8px_var(--shadow-dark),0_2px_10px_rgba(var(--primary-rgb),0.3)]"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
@@ -453,9 +461,12 @@ export function NotificationTemplatesTab({
           <div className="relative min-w-[250px] sm:min-w-[280px]">
             <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-primary/70" />
             <input
+              id="templates-search-input"
+              name="templateSearch"
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
+              aria-label={isVietnamese ? "Tìm theo mã code hoặc tên mẫu" : "Search by code or title"}
               placeholder={
                 isVietnamese
                   ? "Tìm theo mã code, tên mẫu..."
@@ -581,29 +592,33 @@ export function NotificationTemplatesTab({
               },
             },
             {
-              id: "soundPreset",
-              header: isVietnamese ? "Âm thanh" : "Audio Cue",
-              accessorFn: (tpl) => tpl.soundPreset,
+              id: "status",
+              header: isVietnamese ? "Trạng thái" : "Status",
+              accessorFn: (tpl) => tpl.status,
               enableSorting: true,
               cell: ({ row }) => {
                 const tpl = row.original;
+                const isActive = tpl.status !== "INACTIVE";
                 return (
-                  <div>
-                    <button
-                      type="button"
-                      onClick={() => playPreset(tpl.soundPreset || "info")}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-white/70 bg-surface px-2.5 py-1 text-[11px] font-semibold text-foreground shadow-[3px_3px_7px_var(--shadow-dark),-3px_-3px_7px_var(--shadow-light)] transition-all hover:border-primary/30 hover:text-primary active:shadow-[inset_2px_2px_4px_var(--shadow-dark)] dark:border-white/10 dark:bg-card"
-                      title={
-                        isVietnamese
-                          ? "Bấm để nghe thử âm thanh"
-                          : "Click to test sound"
-                      }
+                  <div className="text-center">
+                    <Badge
+                      variant={isActive ? "outline" : "secondary"}
+                      size="sm"
+                      shape="pill"
+                      className={`px-2.5 text-[10px] font-semibold ${
+                        isActive
+                          ? "border-success/35 bg-success/10 text-success"
+                          : "border-border/50 bg-muted/40 text-muted-foreground"
+                      }`}
                     >
-                      <Volume2 className="size-3.5 text-primary" />
-                      <span className="capitalize">
-                        {tpl.soundPreset || "info"}
-                      </span>
-                    </button>
+                      {isActive
+                        ? isVietnamese
+                          ? "Kích hoạt"
+                          : "Active"
+                        : isVietnamese
+                          ? "Tạm ngừng"
+                          : "Inactive"}
+                    </Badge>
                   </div>
                 );
               },

@@ -60,6 +60,9 @@ export function MobileTopBar({ maintenanceLocked = false }: MobileTopBarProps) {
     }
   };
 
+  const hideSiteSelector =
+    pathname.startsWith("/settings") || pathname.startsWith("/change-password");
+
   return (
     <div className="flex h-14 items-center gap-1 border-b border-border/70 bg-background px-2">
       {backHref ? (
@@ -79,7 +82,9 @@ export function MobileTopBar({ maintenanceLocked = false }: MobileTopBarProps) {
         {title}
       </p>
 
-      {!maintenanceLocked && !backHref && <SiteSelector variant="mobile" />}
+      {!maintenanceLocked && !backHref && !hideSiteSelector && (
+        <SiteSelector variant="mobile" />
+      )}
     </div>
   );
 }

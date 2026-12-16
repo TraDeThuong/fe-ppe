@@ -72,7 +72,6 @@ export interface RestrictedAreaItem {
   description?: string | null;
   boundary: RestrictedAreaPoint[] | unknown;
   status: RestrictedAreaStatus | string;
-  severity?: "CRITICAL" | "HIGH" | "MEDIUM";
   createdAt: string;
   updatedAt: string;
   site?: {
@@ -189,13 +188,13 @@ export interface CreateSitePayload {
 export interface UpdateSitePayload {
   name?: string;
   code?: string;
-  address?: string;
-  description?: string;
+  address?: string | null;
+  description?: string | null;
   status?: SiteStatus;
   startDate?: string | null;
   endDate?: string | null;
-  contactPerson?: string;
-  contactPhone?: string;
+  contactPerson?: string | null;
+  contactPhone?: string | null;
   contactOfficers?: SiteContactOfficer[];
 }
 
@@ -209,10 +208,9 @@ export interface CreateZonePayload {
 export interface CreateRestrictedAreaPayload {
   zoneId?: string | null;
   name: string;
-  description?: string;
+  description?: string | null;
   boundary?: RestrictedAreaPoint[];
   status?: RestrictedAreaStatus;
-  severity?: "CRITICAL" | "HIGH" | "MEDIUM";
 }
 
 export interface UpdateSiteSafetyConfigPayload {
@@ -240,7 +238,6 @@ export interface UpdateRestrictedAreaPayload {
   description?: string | null;
   boundary?: RestrictedAreaPoint[];
   status?: RestrictedAreaStatus;
-  severity?: "CRITICAL" | "HIGH" | "MEDIUM";
 }
 
 export interface InvalidateSafetyRuleCachePayload {

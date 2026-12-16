@@ -2,25 +2,28 @@
 
 import { useQuery, type UseQueryOptions } from "@tanstack/react-query";
 import { cameraService } from "@/services/camera.service";
+import type { CameraStatusCountsItem } from "@/types";
 import { cameraKeys } from "./camera.query-keys";
 
-export interface CameraStatusCountsResult {
-  total: number;
-  online: number;
-  offline: number;
-}
+export type CameraStatusCountsResult = CameraStatusCountsItem;
 
 export type UseCameraStatusCountsOptions = Omit<
   UseQueryOptions<CameraStatusCountsResult, Error>,
   "queryKey" | "queryFn"
->;
+> & {
+  includeBreakdown?: boolean;
+};
 
 async function fetchCameraStatusCounts(
   siteId?: string | null,
+  includeBreakdown = false,
   signal?: AbortSignal,
 ): Promise<CameraStatusCountsResult> {
   try {
-    return await cameraService.getStatusCounts(siteId || undefined);
+    return await cameraService.getStatusCounts(siteId || undefined, {
+      includeBreakdown,
+      signal,
+    });
   } catch (error) {
     const status =
       error && typeof error === "object" && "status" in error
@@ -62,19 +65,21 @@ async function fetchCameraStatusCounts(
 }
 
 /**
- * Lấy bộ đếm trạng thái camera (total, online, offline) theo công trường.
+ * Lấy bộ đếm trạng thái camera theo công trường (hỗ trợ includeBreakdown cho bảng phân rã KPI).
  */
 export function useCameraStatusCounts(
   siteId?: string | null,
   options?: UseCameraStatusCountsOptions,
 ) {
+  const { includeBreakdown = false, ...queryOptions } = options ?? {};
   return useQuery<CameraStatusCountsResult, Error>({
-    queryKey: cameraKeys.statusCounts(siteId),
-    queryFn: ({ signal }) => fetchCameraStatusCounts(siteId, signal),
+    queryKey: cameraKeys.statusCounts(siteId, includeBreakdown),
+    queryFn: ({ signal }) =>
+      fetchCameraStatusCounts(siteId, includeBreakdown, signal),
     staleTime: 30 * 1000,
     refetchInterval: 60 * 1000,
     refetchIntervalInBackground: false,
     retry: false,
-    ...options,
+    ...queryOptions,
   });
 }

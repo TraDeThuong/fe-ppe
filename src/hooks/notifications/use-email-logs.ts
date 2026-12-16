@@ -7,6 +7,9 @@ import {
   keepPreviousData,
   type UseQueryOptions,
 } from "@tanstack/react-query";
+import { useContext } from "react";
+import { AuthContext } from "@/contexts/AuthContext";
+import { useCan } from "@/hooks/use-can";
 import {
   handleMutationError,
   type MutationHookOptions,
@@ -36,12 +39,22 @@ export function useEmailLogs(
   params?: EmailLogsQueryParams,
   options?: UseEmailLogsOptions,
 ) {
+  const auth = useContext(AuthContext);
+  const can = useCan();
+  const isAuthenticated = auth?.status === "authenticated";
+  const canViewEmailLogs =
+    can("NOTIFICATION_TEMPLATE_MANAGE") || can("NOTIFICATION_UPDATE");
+
   return useQuery({
     queryKey: notificationKeys.emailLogs(params),
     queryFn: () => notificationService.getEmailLogs(params),
     placeholderData: keepPreviousData,
     staleTime: 30 * 1000,
     ...options,
+    enabled:
+      isAuthenticated &&
+      canViewEmailLogs &&
+      (options?.enabled !== undefined ? options.enabled : true),
   });
 }
 

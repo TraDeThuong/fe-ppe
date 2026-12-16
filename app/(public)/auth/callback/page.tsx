@@ -86,7 +86,7 @@ export default function GoogleCallbackPage() {
   const linkSocial = useLinkSocial({
     suppressToast: true,
     onSuccess: () => {
-      router.replace("/settings/security");
+      router.replace("/settings/security?tab=social");
     },
     onError: (error) => {
       setStatus({
@@ -172,7 +172,7 @@ export default function GoogleCallbackPage() {
             className="mt-2 w-full"
             onClick={() =>
               router.replace(
-                status.isLinkMode ? "/settings/security" : "/login",
+                status.isLinkMode ? "/settings/security?tab=social" : "/login",
               )
             }
           >

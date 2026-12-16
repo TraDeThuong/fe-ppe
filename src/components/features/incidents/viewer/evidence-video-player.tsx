@@ -31,13 +31,21 @@ function EvidenceVideo({
   const { locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
   const evidenceId = evidence?.id;
-  const directSrc = resolveEvidenceUrl(src || evidence?.url || evidence?.storageKey);
+  const rawStorageKey = evidence?.storageKey?.trim() || "";
+  const isPrivateStorageKey =
+    /^evidences\//i.test(rawStorageKey) && !/^(https?:|data:|blob:)/i.test(rawStorageKey);
+  const directCandidate =
+    src ||
+    evidence?.presignedUrl ||
+    evidence?.url ||
+    (isPrivateStorageKey ? "" : rawStorageKey);
+  const directSrc = resolveEvidenceUrl(directCandidate);
   const [signedUrl, setSignedUrl] = useState("");
-  const [loading, setLoading] = useState(Boolean(evidenceId));
+  const [loading, setLoading] = useState(Boolean(evidenceId && !directSrc));
   const [failedSources, setFailedSources] = useState<string[]>([]);
 
   useEffect(() => {
-    if (!evidenceId) return;
+    if (!evidenceId || directSrc) return;
     const controller = new AbortController();
 
     incidentService
@@ -58,7 +66,7 @@ function EvidenceVideo({
       });
 
     return () => controller.abort();
-  }, [evidenceId]);
+  }, [evidenceId, directSrc]);
 
   const effectiveSrc = loading
     ? undefined

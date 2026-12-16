@@ -5,11 +5,18 @@ import {
   FileSpreadsheet,
   FileText,
   LayoutTemplate,
+  Pencil,
   Plus,
+  Power,
   SendHorizontal,
   Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  formatTemplateDisplayDesc,
+  formatTemplateDisplayName,
+  isDefaultSystemTemplate,
+} from "@/lib/report-archive";
 import { useLocale } from "@/providers/locale-provider";
 import type { ReportTemplateDto } from "@/types";
 
@@ -17,8 +24,11 @@ export interface ReportTemplateCardsProps {
   templates: ReportTemplateDto[];
   onSelectTemplate: (template: ReportTemplateDto) => void;
   onCreateTemplate?: () => void;
+  onEditTemplate?: (template: ReportTemplateDto) => void;
+  onToggleStatus?: (template: ReportTemplateDto) => void;
   onDeleteTemplate?: (template: ReportTemplateDto) => void;
   canExport?: boolean;
+  isAdmin?: boolean;
   hideHeader?: boolean;
 }
 
@@ -26,8 +36,11 @@ export function ReportTemplateCards({
   templates,
   onSelectTemplate,
   onCreateTemplate,
+  onEditTemplate,
+  onToggleStatus,
   onDeleteTemplate,
   canExport = true,
+  isAdmin = false,
   hideHeader = false,
 }: ReportTemplateCardsProps) {
   const { t, locale } = useLocale();
@@ -36,7 +49,7 @@ export function ReportTemplateCards({
   return (
     <section className="space-y-4">
       {/* Section Header */}
-      {(!hideHeader || (canExport && onCreateTemplate)) && (
+      {(!hideHeader || (isAdmin && onCreateTemplate)) && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           {!hideHeader ? (
             <div className="flex items-center gap-3">
@@ -58,7 +71,7 @@ export function ReportTemplateCards({
           )}
 
           <div className="flex items-center gap-2">
-            {canExport && onCreateTemplate && (
+            {isAdmin && onCreateTemplate && (
               <Button
                 size="sm"
                 variant="outline"
@@ -100,6 +113,7 @@ export function ReportTemplateCards({
               tpl.fileType === "EXCEL" || tpl.fileType === "CSV";
             const isInactive =
               Boolean(tpl.status) && tpl.status.toUpperCase() !== "ACTIVE";
+            const isSystemLocked = isDefaultSystemTemplate(tpl.code);
 
             return (
               <article
@@ -158,50 +172,86 @@ export function ReportTemplateCards({
                   {/* Template Information */}
                   <div className="min-w-0">
                     <h5 className="line-clamp-1 text-[13px] font-bold tracking-tight text-foreground">
-                      {tpl.name}
+                      {formatTemplateDisplayName(tpl, locale)}
                     </h5>
 
                     <p className="mt-1 line-clamp-2 min-h-[34px] text-[11px] leading-[1.55] text-muted-foreground">
-                      {tpl.description ||
-                        (isVietnamese
-                          ? "Mẫu xuất báo cáo hệ thống."
-                          : "System report template.")}
+                      {formatTemplateDisplayDesc(tpl, locale)}
                     </p>
                   </div>
                 </div>
 
                 {/* Footer Action */}
-                {canExport && (
-                  <div className="relative mt-3 flex items-center gap-2 border-t border-border/20 pt-3">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={isInactive}
-                      onClick={() => onSelectTemplate(tpl)}
-                      className="
-                        h-9 flex-1 justify-center gap-2 rounded-xl
-                        bg-primary/10 text-primary
-                        text-[11px] font-bold
-                        shadow-[3px_3px_7px_rgba(0,0,0,0.07),-3px_-3px_7px_rgba(255,255,255,0.7)]
-                        transition-all duration-200
-                        hover:bg-primary hover:text-primary-foreground
-                        hover:shadow-[inset_2px_2px_5px_rgba(0,0,0,0.12)]
-                        active:scale-[0.98]
-                        disabled:pointer-events-none disabled:opacity-50
-                        dark:shadow-[3px_3px_7px_rgba(0,0,0,0.3)]
-                      "
-                    >
-                      <SendHorizontal className="h-3.5 w-3.5" />
-                      {isInactive
-                        ? t("reports.templates.inactiveBadge")
-                        : t("reports.templates.generate")}
-                    </Button>
-                    {onDeleteTemplate && (
+                {(canExport || isAdmin) && (
+                  <div className="relative mt-3 flex items-center gap-1.5 border-t border-border/20 pt-3">
+                    {canExport && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={isInactive}
+                        onClick={() => onSelectTemplate(tpl)}
+                        className="
+                          h-9 flex-1 justify-center gap-2 rounded-xl
+                          bg-primary/10 text-primary
+                          text-[11px] font-bold
+                          shadow-[3px_3px_7px_rgba(0,0,0,0.07),-3px_-3px_7px_rgba(255,255,255,0.7)]
+                          transition-all duration-200
+                          hover:bg-primary hover:text-primary-foreground
+                          hover:shadow-[inset_2px_2px_5px_rgba(0,0,0,0.12)]
+                          active:scale-[0.98]
+                          disabled:pointer-events-none disabled:opacity-50
+                          dark:shadow-[3px_3px_7px_rgba(0,0,0,0.3)]
+                        "
+                      >
+                        <SendHorizontal className="h-3.5 w-3.5" />
+                        {isInactive
+                          ? t("reports.templates.inactiveBadge")
+                          : t("reports.templates.generate")}
+                      </Button>
+                    )}
+                    {isAdmin && onEditTemplate && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => onEditTemplate(tpl)}
+                        title={isVietnamese ? "Chỉnh sửa mẫu" : "Edit template"}
+                        aria-label={isVietnamese ? "Chỉnh sửa mẫu" : "Edit template"}
+                        className="h-9 w-9 shrink-0 rounded-xl text-foreground/75 hover:bg-primary/10 hover:text-primary"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
+                    {isAdmin && onToggleStatus && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => onToggleStatus(tpl)}
+                        title={
+                          isInactive
+                            ? (isVietnamese ? "Kích hoạt mẫu" : "Activate template")
+                            : (isVietnamese ? "Tạm ngưng mẫu" : "Deactivate template")
+                        }
+                        aria-label={
+                          isInactive
+                            ? (isVietnamese ? "Kích hoạt mẫu" : "Activate template")
+                            : (isVietnamese ? "Tạm ngưng mẫu" : "Deactivate template")
+                        }
+                        className={`h-9 w-9 shrink-0 rounded-xl ${
+                          isInactive
+                            ? "text-emerald-600 hover:bg-emerald-500/10"
+                            : "text-amber-600 hover:bg-amber-500/10"
+                        }`}
+                      >
+                        <Power className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
+                    {isAdmin && onDeleteTemplate && !isSystemLocked && (
                       <Button
                         size="sm"
                         variant="ghost"
                         onClick={() => onDeleteTemplate(tpl)}
                         title={isVietnamese ? "Xóa mẫu" : "Delete template"}
+                        aria-label={isVietnamese ? "Xóa mẫu" : "Delete template"}
                         className="h-9 w-9 shrink-0 rounded-xl text-danger hover:bg-danger/10"
                       >
                         <Trash2 className="h-3.5 w-3.5" />

@@ -3,6 +3,7 @@ export * from "./camera-kpi-summary";
 export * from "./camera-stats-detail-panel";
 export * from "./camera-toolbar";
 export * from "./camera-card";
+export * from "./camera-status-badge";
 export * from "./camera-table";
 export * from "./camera-video-player";
 export * from "./camera-video-wall";

@@ -150,17 +150,13 @@ export function diagnoseAuditFailure(
       steps: isVi
         ? [
             "Kiểm tra URL endpoint nhận webhook có đang hoạt động và trả về HTTP 2xx hay không.",
-            "Vào trang Tích hợp để kiểm tra log gửi lại (Retry) hoặc cấu hình Secret / API Key.",
+            "Kiểm tra lại thông số cấu hình Secret / API Key và nhật ký phản hồi HTTP từ hệ thống đích.",
           ]
         : [
             "Verify the target webhook endpoint URL is reachable and returns HTTP 2xx.",
-            "Open Integrations to inspect delivery logs, retry delivery, or verify secrets/API keys.",
+            "Verify the webhook Secret / API Key configuration and inspect target HTTP response logs.",
           ],
       rawError,
-      actionLink: {
-        label: isVi ? "Mở trang Tích hợp" : "Open Integrations",
-        href: "/integrations",
-      },
     };
   }
 

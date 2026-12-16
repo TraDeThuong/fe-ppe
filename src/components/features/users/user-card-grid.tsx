@@ -21,7 +21,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { PhoneReveal } from "@/components/ui/phone-reveal";
 import { useLocale } from "@/providers/locale-provider";
-import { isAdminRole } from "@/lib/roles";
+import { getRoleLabel, isAdminRole } from "@/lib/roles";
 import { adminOnlyStatusHint } from "./user-access";
 import type { UserResponseDto } from "@/types";
 import {
@@ -238,6 +238,7 @@ export function UserCardGrid({
       >
         {users.map((user) => {
           const roleName = user.role?.name || "USER";
+          const roleLabel = getRoleLabel(roleName, t) || roleName;
           const roleStyle = getRoleBadgeStyle(roleName);
           const accountStatus = getUserAccountStatus(user);
           const isDeleted = accountStatus === "deleted";
@@ -255,17 +256,8 @@ export function UserCardGrid({
             <article
               key={user.id}
               data-testid={`user-card-${user.id}`}
-              onClick={() => onViewProfile(user)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  onViewProfile(user);
-                }
-              }}
-              role="button"
-              tabIndex={0}
               className={[
-                "group relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-[22px] border border-border/50 bg-surface p-4.5",
+                "group relative flex flex-col justify-between overflow-hidden rounded-[22px] border border-border/50 bg-surface p-4.5",
                 // Neumorphism đa tầng: Bóng nổi sâu + viền phản quang nội khối
                 "shadow-[8px_8px_18px_var(--shadow-dark),-8px_-8px_18px_var(--shadow-light),inset_1px_1px_1px_var(--shadow-light)]",
                 // Hiệu ứng Hover: Nâng khối, viền bắt sáng primary/accent
@@ -322,8 +314,8 @@ export function UserCardGrid({
                       {/* Đèn báo trạng thái gắn trực tiếp trên góc Avatar */}
                       {accountStatus === "active" && (
                         <span className="absolute -bottom-0.5 -right-0.5 flex size-3.5 items-center justify-center rounded-full bg-surface shadow-[1px_1px_2px_var(--shadow-dark)]">
-                          <span className="absolute inline-flex size-2 animate-ping rounded-full bg-primary opacity-60" />
-                          <span className="relative inline-flex size-2 rounded-full bg-primary" />
+                          <span className="absolute inline-flex size-2 animate-ping rounded-full bg-emerald-500 opacity-60" />
+                          <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
                         </span>
                       )}
                     </div>
@@ -382,20 +374,20 @@ export function UserCardGrid({
                       }}
                       title={
                         isVietnamese
-                          ? `Lọc nhanh theo vai trò ${roleName}`
-                          : `Filter by role ${roleName}`
+                          ? `Lọc nhanh theo vai trò ${roleLabel}`
+                          : `Filter by role ${roleLabel}`
                       }
-                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider shadow-[2px_2px_5px_var(--shadow-dark),-2px_-2px_5px_var(--shadow-light)] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:text-primary active:translate-y-0 active:shadow-[inset_2px_2px_4px_var(--shadow-dark),inset_-2px_-2px_4px_var(--shadow-light)] ${roleStyle.badgeClass}`}
+                      className={`inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-1 text-[11px] font-bold tracking-wide whitespace-normal break-words text-left shadow-[2px_2px_5px_var(--shadow-dark),-2px_-2px_5px_var(--shadow-light)] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:text-primary active:translate-y-0 active:shadow-[inset_2px_2px_4px_var(--shadow-dark),inset_-2px_-2px_4px_var(--shadow-light)] ${roleStyle.badgeClass}`}
                     >
                       <Shield size={11} className="shrink-0" />
-                      <span>{roleName}</span>
+                      <span>{roleLabel}</span>
                     </button>
                   ) : (
                     <span
-                      className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider shadow-[2px_2px_5px_var(--shadow-dark),-2px_-2px_5px_var(--shadow-light)] ${roleStyle.badgeClass}`}
+                      className={`inline-flex max-w-full items-center gap-1.5 rounded-xl border px-2.5 py-1 text-[11px] font-bold tracking-wide whitespace-normal break-words text-left shadow-[2px_2px_5px_var(--shadow-dark),-2px_-2px_5px_var(--shadow-light)] ${roleStyle.badgeClass}`}
                     >
                       <Shield size={11} className="shrink-0" />
-                      <span>{roleName}</span>
+                      <span>{roleLabel}</span>
                     </span>
                   )}
 
@@ -403,7 +395,12 @@ export function UserCardGrid({
                     <span className="inline-flex items-center gap-1.5 rounded-xl border border-accent/30 bg-accent/10 px-2.5 py-1 text-[10.5px] font-semibold text-accent-foreground shadow-[2px_2px_4px_var(--shadow-dark),-2px_-2px_4px_var(--shadow-light)]">
                       <Building2 size={11} className="shrink-0 text-primary" />
                       <span>
-                        {siteCount} {isVietnamese ? "công trường" : "sites"}
+                        {siteCount}{" "}
+                        {isVietnamese
+                          ? "công trường"
+                          : siteCount === 1
+                            ? "site"
+                            : "sites"}
                       </span>
                     </span>
                   )}
@@ -538,8 +535,8 @@ export function UserCardGrid({
                           ? t("users.actions.selfDisabled")
                           : !canReadRoles
                             ? isVietnamese
-                              ? "Cần thêm quyền xem danh sách vai trò (ROLE_READ) để dùng chức năng này"
-                              : "Requires permission to view roles (ROLE_READ)"
+                              ? "Cần thêm quyền xem danh sách vai trò để sử dụng chức năng này"
+                              : "Requires permission to view roles"
                           : isVietnamese
                             ? "Phân vai trò RBAC"
                             : "Assign RBAC Role"

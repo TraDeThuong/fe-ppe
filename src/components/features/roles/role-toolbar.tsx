@@ -1,8 +1,10 @@
 "use client";
 
+import { useMemo } from "react";
 import { LayoutGrid, List, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { RefreshIconButton } from "@/components/ui/refresh-action";
+import { SegmentedControl, type SegmentedControlOption } from "@/components/ui/segmented-control";
 import { useCan } from "@/hooks/use-can";
 import { useLocale } from "@/providers/locale-provider";
 
@@ -29,8 +31,25 @@ export function RoleToolbar({
   onRefresh,
   isRefreshing = false,
 }: RoleToolbarProps) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const isVietnamese = locale === "vi-VN";
   const canCreate = useCan()("ROLE_CREATE");
+
+  const viewOptions = useMemo<SegmentedControlOption<"grid" | "table">[]>(
+    () => [
+      {
+        value: "grid",
+        label: isVietnamese ? "Thẻ" : "Grid",
+        icon: <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />,
+      },
+      {
+        value: "table",
+        label: isVietnamese ? "Bảng" : "Table",
+        icon: <List className="h-3.5 w-3.5" aria-hidden="true" />,
+      },
+    ],
+    [isVietnamese],
+  );
 
   return (
     <div className="flex flex-col gap-2 sm:gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -40,7 +59,10 @@ export function RoleToolbar({
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <input
+            id="roles-search-input"
+            name="search"
             type="text"
+            aria-label={t("roles.searchPlaceholderMobile")}
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder={t("roles.searchPlaceholderMobile")}
@@ -50,6 +72,9 @@ export function RoleToolbar({
 
         {/* Filter select */}
         <select
+          id="roles-type-filter"
+          name="systemFilter"
+          aria-label={t("roles.table.type")}
           value={systemFilter}
           onChange={(e) =>
             onSystemFilterChange(e.target.value as "all" | "system" | "custom")
@@ -62,35 +87,16 @@ export function RoleToolbar({
         </select>
       </div>
 
-      {/* Hàng 2 trên Mobile: View Mode + Cẩm nang + Tạo mới */}
+      {/* Hàng 2 trên Mobile: View Mode + Tạo mới */}
       <div className="flex items-center justify-between sm:justify-end gap-1.5 sm:gap-2">
         {/* View mode toggle */}
-        <div className="flex items-center rounded-xl border border-border/40 bg-surface p-0.5 sm:p-1 shadow-[inset_1px_1px_2px_rgba(0,0,0,0.05)] shrink-0">
-          <button
-            type="button"
-            onClick={() => onViewModeChange("grid")}
-            className={`flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-lg transition ${
-              viewMode === "grid"
-                ? "bg-surface-elevated text-primary shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-            aria-label="Grid view"
-          >
-            <LayoutGrid className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => onViewModeChange("table")}
-            className={`flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-lg transition ${
-              viewMode === "table"
-                ? "bg-surface-elevated text-primary shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-            aria-label="Table view"
-          >
-            <List className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-          </button>
-        </div>
+        <SegmentedControl<"grid" | "table">
+          options={viewOptions}
+          value={viewMode}
+          onValueChange={onViewModeChange}
+          aria-label={isVietnamese ? "Chế độ hiển thị" : "View mode"}
+          size="sm"
+        />
 
         {onRefresh ? (
           <RefreshIconButton

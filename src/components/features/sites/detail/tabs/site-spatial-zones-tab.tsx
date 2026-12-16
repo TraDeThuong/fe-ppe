@@ -20,10 +20,12 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
+import { IncidentSeverityBadge } from "@/components/features/incidents/incident-severity-badge";
 import {
   extractPlottedBoundaryPoints,
   RestrictedAreaDrawer,
 } from "@/components/features/sites/restricted-area-drawer";
+import { ZoneStatusBadge } from "@/components/features/sites/site-status-badge";
 import { useCameras } from "@/hooks/cameras";
 import {
   useCreateZone,
@@ -110,10 +112,11 @@ export function SiteSpatialZonesTab({
   const [deleteZoneTarget, setDeleteZoneTarget] = useState<ZoneItem | null>(null);
   const [forceDeleteZone, setForceDeleteZone] = useState(false);
 
-  // Restricted area filter & drawer state
+  // Restricted area filter, delete & drawer state
   const [filterZoneId, setFilterZoneId] = useState<string>("");
   const [areaDrawerOpen, setAreaDrawerOpen] = useState(false);
   const [selectedArea, setSelectedArea] = useState<RestrictedAreaItem | null>(null);
+  const [deleteAreaTarget, setDeleteAreaTarget] = useState<RestrictedAreaItem | null>(null);
 
   const openCreateZone = () => {
     setEditingZone(null);
@@ -208,12 +211,31 @@ export function SiteSpatialZonesTab({
   };
 
   const handleToggleAreaStatus = async (area: RestrictedAreaItem) => {
+    if (!isSiteActive) return;
     const nextStatus = area.status === "INACTIVE" ? "ACTIVE" : "INACTIVE";
-    await updateAreaMutation.mutateAsync({
-      siteId: site.id,
-      areaId: area.id,
-      payload: { status: nextStatus },
-    });
+    try {
+      await updateAreaMutation.mutateAsync({
+        siteId: site.id,
+        areaId: area.id,
+        payload: { status: nextStatus },
+      });
+    } catch {
+      // Mutation toast handles API errors.
+    }
+  };
+
+  const handleConfirmDeleteArea = async () => {
+    if (!deleteAreaTarget || deleteAreaMutation.isPending) return;
+    try {
+      await deleteAreaMutation.mutateAsync({
+        siteId: site.id,
+        areaId: deleteAreaTarget.id,
+        name: deleteAreaTarget.name,
+      });
+      setDeleteAreaTarget(null);
+    } catch {
+      // Mutation toast handles API errors.
+    }
   };
 
   const filteredAreas = useMemo(() => {
@@ -356,7 +378,7 @@ export function SiteSpatialZonesTab({
           </div>
 
           {/* Create / Edit Zone Form */}
-          {showZoneForm && canManageZones && (
+          {showZoneForm && canManageZones && isSiteActive && (
             <form
               onSubmit={handleZoneSubmit}
               className="
@@ -457,9 +479,9 @@ export function SiteSpatialZonesTab({
                   aria-label={isVietnamese ? "Trạng thái phân khu" : "Zone status"}
                   className="h-10 w-full rounded-xl border border-border/15 bg-surface/70 px-3 text-xs font-semibold text-foreground shadow-nm-inset focus:border-primary/30 focus:outline-none"
                 >
-                  <option value="ACTIVE">ACTIVE</option>
-                  <option value="MAINTENANCE">MAINTENANCE</option>
-                  <option value="INACTIVE">INACTIVE</option>
+                  <option value="ACTIVE">{isVietnamese ? "Hoạt động" : "Active"}</option>
+                  <option value="MAINTENANCE">{isVietnamese ? "Bảo trì" : "Maintenance"}</option>
+                  <option value="INACTIVE">{isVietnamese ? "Tạm dừng" : "Inactive"}</option>
                 </select>
               </div>
 
@@ -517,9 +539,13 @@ export function SiteSpatialZonesTab({
               <div className="rounded-2xl border border-dashed border-border/50 bg-background/30 px-4 py-9 text-center dark:border-transparent">
                 <Layers className="mx-auto h-7 w-7 text-muted-foreground/45" />
                 <p className="mx-auto mt-3 max-w-[260px] text-xs leading-relaxed text-muted-foreground">
-                  {isVietnamese
-                    ? 'Chưa có phân khu nào. Nhấn "Thêm khu" để bắt đầu.'
-                    : 'No zones yet. Click "Add zone" to get started.'}
+                  {canManageZones && isSiteActive
+                    ? isVietnamese
+                      ? 'Chưa có phân khu nào. Nhấn "Thêm khu" để bắt đầu.'
+                      : 'No zones yet. Click "Add zone" to get started.'
+                    : isVietnamese
+                      ? "Chưa có phân khu nào được tạo."
+                      : "No zones created yet."}
                 </p>
               </div>
             ) : (
@@ -562,17 +588,7 @@ export function SiteSpatialZonesTab({
                             <span className="rounded-md border border-border/20 bg-background/50 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-muted-foreground">
                               {zone.code}
                             </span>
-                            <span
-                              className={`rounded-md px-1.5 py-0.5 font-mono text-[9px] font-bold ${
-                                zone.status === "ACTIVE"
-                                  ? "bg-primary/10 text-primary"
-                                  : zone.status === "MAINTENANCE"
-                                    ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
-                                    : "bg-muted/40 text-muted-foreground"
-                              }`}
-                            >
-                              {zone.status}
-                            </span>
+                            <ZoneStatusBadge status={zone.status} />
                           </div>
 
                           {zone.description && (
@@ -582,29 +598,31 @@ export function SiteSpatialZonesTab({
                           )}
 
                           <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                            {onViewZoneCameras ? (
-                              <button
-                                type="button"
-                                onClick={() => onViewZoneCameras(zone.id)}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-primary/10 bg-primary/[0.06] px-2 py-1 text-[10px] font-semibold text-primary hover:bg-primary/15 transition"
-                              >
-                                <Camera className="h-3 w-3" />
-                                <span>
-                                  {zoneCameras.length} {isVietnamese ? "camera" : "cameras"}
-                                </span>
-                                <ExternalLink className="h-2.5 w-2.5" />
-                              </button>
-                            ) : (
-                              <Link
-                                href={`/cameras?siteId=${site.id}&zoneId=${zone.id}`}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-primary/10 bg-primary/[0.06] px-2 py-1 text-[10px] font-semibold text-primary hover:bg-primary/15 transition"
-                              >
-                                <Camera className="h-3 w-3" />
-                                <span>
-                                  {zoneCameras.length} {isVietnamese ? "camera" : "cameras"}
-                                </span>
-                                <ExternalLink className="h-2.5 w-2.5" />
-                              </Link>
+                            {canReadCameras && (
+                              onViewZoneCameras ? (
+                                <button
+                                  type="button"
+                                  onClick={() => onViewZoneCameras(zone.id)}
+                                  className="inline-flex items-center gap-1.5 rounded-lg border border-primary/10 bg-primary/[0.06] px-2 py-1 text-[10px] font-semibold text-primary hover:bg-primary/15 transition"
+                                >
+                                  <Camera className="h-3 w-3" />
+                                  <span>
+                                    {zoneCameras.length} {isVietnamese ? "camera" : "cameras"}
+                                  </span>
+                                  <ExternalLink className="h-2.5 w-2.5" />
+                                </button>
+                              ) : (
+                                <Link
+                                  href={`/cameras?siteId=${site.id}&zoneId=${zone.id}`}
+                                  className="inline-flex items-center gap-1.5 rounded-lg border border-primary/10 bg-primary/[0.06] px-2 py-1 text-[10px] font-semibold text-primary hover:bg-primary/15 transition"
+                                >
+                                  <Camera className="h-3 w-3" />
+                                  <span>
+                                    {zoneCameras.length} {isVietnamese ? "camera" : "cameras"}
+                                  </span>
+                                  <ExternalLink className="h-2.5 w-2.5" />
+                                </Link>
+                              )
                             )}
 
                             <button
@@ -640,7 +658,7 @@ export function SiteSpatialZonesTab({
                           </div>
                         </div>
 
-                        {canManageZones && (
+                        {canManageZones && isSiteActive && (
                           <div className="flex items-center gap-1 shrink-0">
                             <button
                               type="button"
@@ -732,6 +750,7 @@ export function SiteSpatialZonesTab({
                   hover:-translate-y-0.5 hover:bg-danger/[0.12]
                   active:translate-y-[1px]
                   dark:border-transparent dark:bg-danger/[0.10]
+                  dark:shadow-[4px_4px_9px_rgba(0,0,0,0.45),-2px_-2px_5px_rgba(255,255,255,0.02)]
                 "
               >
                 <Plus className="h-3.5 w-3.5 transition-transform duration-200 group-hover:rotate-90" />
@@ -819,9 +838,13 @@ export function SiteSpatialZonesTab({
                     ? isVietnamese
                       ? `Chưa có vùng cấm nào gắn với phân khu "${selectedFilterZone.name}".`
                       : `No restricted areas assigned to "${selectedFilterZone.name}".`
-                    : isVietnamese
-                      ? 'Chưa có vùng cấm nguy hiểm. Nhấn "Thêm vùng cấm" để cấu hình giám sát.'
-                      : "No restricted areas defined. Add an area to configure monitoring."}
+                    : canManageAreas && isSiteActive
+                      ? isVietnamese
+                        ? 'Chưa có vùng cấm nguy hiểm. Nhấn "Thêm vùng cấm" để cấu hình giám sát.'
+                        : "No restricted areas defined. Add an area to configure monitoring."
+                      : isVietnamese
+                        ? "Chưa có vùng cấm nguy hiểm nào được thiết lập."
+                        : "No restricted danger areas defined yet."}
                 </p>
               </div>
             ) : (
@@ -871,24 +894,8 @@ export function SiteSpatialZonesTab({
                           </h4>
 
                           <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                            <span
-                              className={`
-                                inline-flex items-center gap-1 rounded-lg border px-2 py-1
-                                text-[9px] font-extrabold tracking-wide
-                                ${
-                                  isAreaActive
-                                    ? "border-danger/20 bg-danger/[0.09] text-danger"
-                                    : "border-border/30 bg-muted/30 text-muted-foreground"
-                                }
-                              `}
-                            >
-                              <span
-                                className={`h-1.5 w-1.5 rounded-full ${
-                                  isAreaActive ? "bg-danger" : "bg-muted-foreground"
-                                }`}
-                              />
-                              {area.status || "ACTIVE"}
-                            </span>
+                            <IncidentSeverityBadge severity="CRITICAL" />
+                            <ZoneStatusBadge status={area.status || "ACTIVE"} />
 
                             {parentZone && (
                               <span className="inline-flex max-w-full items-center gap-1 rounded-lg border border-border/20 bg-background/50 px-2 py-1 text-[10px] text-muted-foreground">
@@ -898,11 +905,11 @@ export function SiteSpatialZonesTab({
                             )}
 
                             {pointCount >= 3 ? (
-                              <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 font-mono text-[9px] font-semibold text-emerald-600 dark:text-emerald-400">
+                              <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 font-mono text-[9px] font-semibold text-emerald-700 dark:text-emerald-400">
                                 {pointCount} {isVietnamese ? "điểm ranh giới" : "pts"}
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1 rounded-lg border border-amber-500/20 bg-amber-500/10 px-2 py-0.5 font-mono text-[9px] font-semibold text-amber-600 dark:text-amber-400">
+                              <span className="inline-flex items-center gap-1 rounded-lg border border-amber-300/70 bg-amber-100/85 px-2 py-0.5 font-mono text-[9px] font-semibold text-amber-800 dark:border-amber-700/50 dark:bg-amber-950/50 dark:text-amber-300">
                                 {isVietnamese ? "Chưa vẽ trên camera" : "Not plotted on camera"}
                               </span>
                             )}
@@ -915,7 +922,7 @@ export function SiteSpatialZonesTab({
                           )}
                         </div>
 
-                        {canManageAreas && (
+                        {canManageAreas && isSiteActive && (
                           <div className="flex items-center gap-1 shrink-0">
                             <button
                               type="button"
@@ -947,8 +954,8 @@ export function SiteSpatialZonesTab({
                               }}
                               title={
                                 isVietnamese
-                                  ? "Vẽ lại / Sửa ranh giới vùng cấm"
-                                  : "Edit danger boundary"
+                                  ? "Chỉnh sửa thông tin vùng cấm"
+                                  : "Edit restricted area details"
                               }
                               className="flex h-8 w-8 items-center justify-center rounded-xl text-muted-foreground/70 hover:bg-danger/[0.08] hover:text-danger transition"
                             >
@@ -957,15 +964,10 @@ export function SiteSpatialZonesTab({
 
                             <button
                               type="button"
-                              onClick={() =>
-                                deleteAreaMutation.mutate({
-                                  siteId: site.id,
-                                  areaId: area.id,
-                                  name: area.name,
-                                })
-                              }
+                              onClick={() => setDeleteAreaTarget(area)}
                               disabled={deleteAreaMutation.isPending}
                               title={isVietnamese ? "Xóa vùng cấm" : "Delete restricted area"}
+                              aria-label={`${isVietnamese ? "Xóa vùng cấm" : "Delete restricted area"} ${area.name}`}
                               className="flex h-8 w-8 items-center justify-center rounded-xl text-muted-foreground/70 hover:bg-danger/[0.08] hover:text-danger transition disabled:opacity-40"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -1058,12 +1060,58 @@ export function SiteSpatialZonesTab({
               />
               <span className="min-w-0 flex-1 break-words">
                 {isVietnamese
-                  ? "Xóa ép buộc (gỡ liên kết phân khu khỏi các vùng cấm để các vùng cấm áp dụng cho toàn công trường)."
-                  : "Force delete (unassign linked restricted areas to apply site-wide)."}
+                  ? "Xóa ép buộc (xóa toàn bộ vùng cấm đang gắn với phân khu này)."
+                  : "Force delete (also removes all restricted areas assigned to this zone)."}
               </span>
             </label>
           )}
         </div>
+      </Modal>
+
+      {/* Delete Restricted Area Confirmation Modal */}
+      <Modal
+        open={Boolean(deleteAreaTarget)}
+        onOpenChange={(open) => {
+          if (!open && !deleteAreaMutation.isPending) setDeleteAreaTarget(null);
+        }}
+        title={isVietnamese ? "Xác nhận xóa vùng cấm" : "Confirm Delete Restricted Area"}
+        description={deleteAreaTarget?.name}
+        icon={<AlertTriangle className="h-5 w-5 text-danger" />}
+        preventClose={deleteAreaMutation.isPending}
+        size="sm"
+        footer={
+          <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row sm:items-center sm:justify-end sm:gap-2.5">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setDeleteAreaTarget(null)}
+              disabled={deleteAreaMutation.isPending}
+              className="w-full sm:w-auto"
+            >
+              {t("common.cancel")}
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              disabled={deleteAreaMutation.isPending}
+              onClick={() => void handleConfirmDeleteArea()}
+              className="flex w-full items-center justify-center gap-1.5 sm:w-auto"
+            >
+              {deleteAreaMutation.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Trash2 className="h-4 w-4" />
+              )}
+              <span>{isVietnamese ? "Xóa vùng cấm" : "Delete Area"}</span>
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          {isVietnamese
+            ? "Vùng cấm sẽ bị xóa khỏi danh mục và ngưng giám sát xâm nhập trên các camera thuộc công trường."
+            : "This restricted area will be removed and intrusion monitoring will stop on site cameras."}
+        </p>
       </Modal>
     </div>
   );

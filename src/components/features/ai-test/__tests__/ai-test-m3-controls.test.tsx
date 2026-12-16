@@ -184,7 +184,7 @@ describe("M3 AI Test Sandbox Controls & Race Guards", () => {
       assert.ok(text.includes("Chỉ Sandbox"));
       assert.ok(container.querySelector('[data-testid="offline-jobs-unsupported-badge"]'));
       assert.ok(
-        container.querySelector('[data-testid="sandbox-dispatch-mode-badge"]')?.textContent?.includes("Sandbox (Test"),
+        container.querySelector('[data-testid="sandbox-dispatch-mode-badge"]')?.textContent?.includes("Sandbox · Không lưu sự cố"),
       );
     } finally {
       await act(async () => {
@@ -230,7 +230,7 @@ describe("M3 AI Test Sandbox Controls & Race Guards", () => {
         toggleBtn.click();
       });
 
-      const helmetInput = container.querySelector('input[aria-label="Sustain Mũ (s)"]') as HTMLInputElement;
+      const helmetInput = container.querySelector('input[aria-label="Ngưỡng mũ bảo hộ"]') as HTMLInputElement;
       assert.ok(helmetInput);
       assert.equal(helmetInput.getAttribute("max"), "60");
       assert.equal(helmetInput.getAttribute("min"), "0.5");
@@ -573,7 +573,7 @@ describe("M3 AI Test Sandbox Controls & Race Guards", () => {
       });
 
       const confInput = container.querySelector('input[aria-label="Ngưỡng tin cậy AI"]') as HTMLInputElement;
-      const cooldownInput = container.querySelector('input[aria-label="Cooldown lặp (s)"]') as HTMLInputElement;
+      const cooldownInput = container.querySelector('input[aria-label="Thời gian chống trùng"]') as HTMLInputElement;
       assert.ok(confInput);
       assert.ok(cooldownInput);
       assert.equal(confInput.value, "0.8");
@@ -747,8 +747,8 @@ describe("M3 AI Test Sandbox Controls & Race Guards", () => {
       });
 
       const confInput = container.querySelector('input[aria-label="Ngưỡng tin cậy AI"]') as HTMLInputElement;
-      const cooldownInput = container.querySelector('input[aria-label="Cooldown lặp (s)"]') as HTMLInputElement;
-      const helmetInput = container.querySelector('input[aria-label="Sustain Mũ (s)"]') as HTMLInputElement;
+      const cooldownInput = container.querySelector('input[aria-label="Thời gian chống trùng"]') as HTMLInputElement;
+      const helmetInput = container.querySelector('input[aria-label="Ngưỡng mũ bảo hộ"]') as HTMLInputElement;
       assert.equal(confInput.value, "0.55");
       assert.equal(cooldownInput.value, "120");
       assert.equal(helmetInput.value, "3.5");

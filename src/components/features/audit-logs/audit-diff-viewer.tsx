@@ -10,7 +10,8 @@ export interface AuditDiffViewerProps {
 }
 
 export function AuditDiffViewer({ oldValue, newValue }: AuditDiffViewerProps) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const isVietnamese = locale === "vi-VN";
 
   const diffKeys = useMemo(() => {
     const keys = new Set<string>();
@@ -62,17 +63,17 @@ export function AuditDiffViewer({ oldValue, newValue }: AuditDiffViewerProps) {
                   <span className="font-bold text-foreground">{key}:</span>
                   {isAdded && (
                     <span className="inline-flex items-center gap-0.5 text-[11px] text-success font-semibold">
-                      <Plus className="h-3 w-3" /> Added
+                      <Plus className="h-3 w-3" /> {isVietnamese ? "Đã thêm" : "Added"}
                     </span>
                   )}
                   {isRemoved && (
                     <span className="inline-flex items-center gap-0.5 text-[11px] text-danger font-semibold">
-                      <Minus className="h-3 w-3" /> Removed
+                      <Minus className="h-3 w-3" /> {isVietnamese ? "Đã xóa" : "Removed"}
                     </span>
                   )}
                   {isModified && (
                     <span className="inline-flex items-center gap-0.5 text-[11px] text-warning font-semibold">
-                      Modified
+                      {isVietnamese ? "Đã sửa" : "Modified"}
                     </span>
                   )}
                 </div>

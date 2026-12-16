@@ -210,13 +210,13 @@ export function CronKpiSummary({
                 {!loading && total > 0 && (
                   <span
                     className={`inline-flex items-center gap-1.5 rounded-full border bg-background px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider shadow-[2px_2px_5px_var(--shadow-dark),-2px_-2px_5px_var(--shadow-light)] ${noneEnabled
-                        ? "border-accent/45 text-accent"
+                        ? "border-warning/45 text-warning"
                         : "border-primary/35 text-primary"
                       }`}
                   >
                     <span
                       className={`h-1.5 w-1.5 rounded-full ${noneEnabled
-                          ? "bg-accent"
+                          ? "bg-warning"
                           : "bg-primary animate-pulse"
                         }`}
                     />
@@ -278,7 +278,7 @@ export function CronKpiSummary({
                           strokeDasharray={circumference}
                           strokeDashoffset={dashOffset}
                           transform={`rotate(-90 ${size / 2} ${size / 2})`}
-                          className="text-accent opacity-45 transition-all duration-700 ease-out"
+                          className="text-warning opacity-45 transition-all duration-700 ease-out"
                         />
                       )}
 
@@ -294,7 +294,7 @@ export function CronKpiSummary({
                         strokeDasharray={circumference}
                         strokeDashoffset={dashOffset}
                         transform={`rotate(-90 ${size / 2} ${size / 2})`}
-                        className={`transition-all duration-700 ease-out ${noneEnabled ? "text-accent" : "text-primary"
+                        className={`transition-all duration-700 ease-out ${noneEnabled ? "text-warning" : "text-primary"
                           }`}
                       />
                     </svg>
@@ -307,7 +307,7 @@ export function CronKpiSummary({
                     <Skeleton className="h-6 w-11 rounded-md" />
                   ) : (
                     <span
-                      className={`font-mono text-xl font-black leading-none tracking-tight tabular-nums ${noneEnabled ? "text-accent" : "text-primary"
+                      className={`font-mono text-xl font-black leading-none tracking-tight tabular-nums ${noneEnabled ? "text-warning" : "text-primary"
                         }`}
                     >
                       {hasData ? `${enabledRate}%` : "—"}
@@ -393,14 +393,14 @@ export function CronKpiSummary({
                         {/* Top Accent Laser Line */}
                         <span
                           aria-hidden="true"
-                          className={`absolute inset-x-5 top-0 h-[2px] rounded-full transition-opacity duration-200 ${isPrimaryTone ? "bg-primary" : "bg-accent"
+                          className={`absolute inset-x-5 top-0 h-[2px] rounded-full transition-opacity duration-200 ${isPrimaryTone ? "bg-primary" : "bg-warning"
                             } ${isSelected ? "opacity-100" : "opacity-0 group-hover:opacity-75"}`}
                         />
 
                         {/* Card Top: Icon + Expand Chevron */}
                         <div className="flex items-center justify-between gap-2">
                           <span
-                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-background shadow-[inset_2px_2px_4px_var(--shadow-dark),inset_-2px_-2px_4px_var(--shadow-light)] ${isPrimaryTone ? "text-primary" : "text-accent"
+                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-background shadow-[inset_2px_2px_4px_var(--shadow-dark),inset_-2px_-2px_4px_var(--shadow-light)] ${isPrimaryTone ? "text-primary" : "text-warning"
                               }`}
                           >
                             <Icon className="h-4 w-4" strokeWidth={2.2} />
@@ -432,7 +432,7 @@ export function CronKpiSummary({
                           <div className="flex items-baseline justify-between gap-2">
                             <span
                               data-testid={item.testId}
-                              className={`font-mono text-2xl sm:text-[28px] font-black leading-none tracking-tight tabular-nums ${isPrimaryTone ? "text-primary" : "text-accent"
+                              className={`font-mono text-2xl sm:text-[28px] font-black leading-none tracking-tight tabular-nums ${isPrimaryTone ? "text-primary" : "text-warning"
                                 }`}
                             >
                               {formatMetric(item.value)}
@@ -442,11 +442,11 @@ export function CronKpiSummary({
                               <span
                                 className={`inline-flex items-center gap-1 rounded-full border bg-background px-2 py-0.5 font-mono text-[10px] font-bold shadow-[inset_1.5px_1.5px_3px_var(--shadow-dark),inset_-1.5px_-1.5px_3px_var(--shadow-light)] ${isPrimaryTone
                                     ? "border-primary/30 text-primary"
-                                    : "border-accent/35 text-accent"
+                                    : "border-warning/35 text-warning"
                                   }`}
                               >
                                 {item.hasLiveDot && (
-                                  <span className="h-1.5 w-1.5 rounded-full bg-accent animate-pulse" />
+                                  <span className="h-1.5 w-1.5 rounded-full bg-warning animate-pulse" />
                                 )}
                                 {item.badgeText}
                               </span>

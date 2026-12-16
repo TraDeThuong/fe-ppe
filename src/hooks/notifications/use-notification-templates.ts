@@ -5,9 +5,11 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
-  keepPreviousData,
   type UseQueryOptions,
 } from "@tanstack/react-query";
+import { useContext } from "react";
+import { AuthContext } from "@/contexts/AuthContext";
+import { useCan } from "@/hooks/use-can";
 import {
   handleMutationError,
   type MutationHookOptions,
@@ -26,7 +28,6 @@ import {
   PreviewTemplatePayload,
   PreviewTemplateResponse,
   TemplateListResponse,
-  TemplateQueryParams,
   TestSendTemplatePayload,
   UpdateNotificationTemplatePayload,
 } from "@/types";
@@ -41,34 +42,6 @@ export interface UseTemplatesOptions
     >,
     "queryKey" | "queryFn"
   > {}
-
-/**
- * Hook lấy danh sách mẫu thông báo (Templates).
- */
-export function useNotificationTemplates(
-  params?: TemplateQueryParams,
-  options?: UseTemplatesOptions,
-) {
-  return useQuery({
-    queryKey: notificationKeys.templates(params),
-    queryFn: () => notificationService.getTemplates(params),
-    placeholderData: keepPreviousData,
-    staleTime: 60 * 1000,
-    ...options,
-  });
-}
-
-/**
- * Hook lấy chi tiết một mẫu thông báo theo mã code.
- */
-export function useNotificationTemplate(code: string) {
-  return useQuery({
-    queryKey: notificationKeys.templateDetail(code),
-    queryFn: () => notificationService.getTemplateByCode(code),
-    enabled: Boolean(code),
-    staleTime: 60 * 1000,
-  });
-}
 
 /**
  * Hook tạo mẫu thông báo mới.
@@ -248,7 +221,8 @@ export function useTestSendNotificationTemplate(
       notificationService.testSendTemplate(code, payload),
     onSuccess: async (...args) => {
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: notificationKeys.all }),
+        queryClient.invalidateQueries({ queryKey: notificationKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: notificationKeys.unreadCount() }),
         queryClient.invalidateQueries({ queryKey: notificationKeys.emailLogs() }),
       ]);
       toast.success(
@@ -274,6 +248,12 @@ export function useTestSendNotificationTemplate(
 }
 
 export function useNotificationTemplatesCatalog(options?: { enabled?: boolean }) {
+  const auth = useContext(AuthContext);
+  const can = useCan();
+  const isAuthenticated = auth?.status === "authenticated";
+  const canReadTemplates =
+    can("NOTIFICATION_TEMPLATE_READ") || can("NOTIFICATION_TEMPLATE_MANAGE");
+
   return useQuery({
     queryKey: notificationKeys.templates({ catalog: true }),
     queryFn: () =>
@@ -282,6 +262,9 @@ export function useNotificationTemplatesCatalog(options?: { enabled?: boolean })
         return { items: response.data, meta: response.meta };
       }),
     staleTime: 60_000,
-    enabled: options?.enabled ?? true,
+    enabled:
+      isAuthenticated &&
+      canReadTemplates &&
+      (options?.enabled ?? true),
   });
 }

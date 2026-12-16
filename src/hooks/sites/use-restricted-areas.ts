@@ -49,7 +49,6 @@ export function useCreateRestrictedArea() {
       queryClient.invalidateQueries({ queryKey: [...siteKeys.all, "all-restricted-areas"] });
       queryClient.invalidateQueries({ queryKey: siteKeys.detail(siteId) });
       queryClient.invalidateQueries({ queryKey: siteKeys.lists() });
-      queryClient.invalidateQueries({ queryKey: siteKeys.all });
       toast.success(
         pickLocaleText(
           `Đã thêm vùng cấm "${newArea.name}" thành công.`,
@@ -88,7 +87,6 @@ export function useDeleteRestrictedArea() {
       queryClient.invalidateQueries({ queryKey: [...siteKeys.all, "all-restricted-areas"] });
       queryClient.invalidateQueries({ queryKey: siteKeys.detail(siteId) });
       queryClient.invalidateQueries({ queryKey: siteKeys.lists() });
-      queryClient.invalidateQueries({ queryKey: siteKeys.all });
       toast.success(
         name
           ? pickLocaleText(
@@ -132,7 +130,6 @@ export function useUpdateRestrictedArea() {
       queryClient.invalidateQueries({ queryKey: [...siteKeys.all, "all-restricted-areas"] });
       queryClient.invalidateQueries({ queryKey: siteKeys.detail(siteId) });
       queryClient.invalidateQueries({ queryKey: siteKeys.lists() });
-      queryClient.invalidateQueries({ queryKey: siteKeys.all });
       toast.success(
         updatedArea?.name
           ? pickLocaleText(

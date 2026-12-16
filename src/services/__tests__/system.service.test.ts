@@ -75,10 +75,11 @@ describe("systemService.checkServicesHealth", () => {
       });
 
     const report = await systemService.checkServicesHealth();
-    assert.equal(report.totalServices, 11);
-    assert.equal(report.healthyCount, 11);
+    assert.equal(report.totalServices, 12);
+    assert.equal(report.healthyCount, 12);
     assert.equal(report.overallStatus, "HEALTHY");
     assert.ok(report.services.every((s) => s.status === "HEALTHY"));
+    assert.ok(report.services.some((s) => s.serviceCode === "redis-cache"));
     assert.equal(
       report.services.some((s) => s.serviceCode === "kafka-broker"),
       false,
@@ -124,7 +125,7 @@ describe("systemService.checkServicesHealth", () => {
     };
 
     const report = await systemService.checkServicesHealth();
-    assert.equal(report.healthyCount, 10);
+    assert.equal(report.healthyCount, 11);
     assert.equal(report.overallStatus, "DEGRADED");
     assert.equal(report.services[0]?.serviceCode, "minio-storage");
     assert.equal(report.services[0]?.status, "DOWN");
@@ -173,7 +174,7 @@ describe("systemService.checkServicesHealth", () => {
     );
     assert.equal(traefik?.status, "HEALTHY");
     assert.equal(traefik?.details?.verifiedVia, "active-gateway-traffic");
-    assert.equal(report.healthyCount, 11);
+    assert.equal(report.healthyCount, 12);
   });
 
   it("uses HEALTHY_THRESHOLD_MS = 800 so ~505ms Docker responses stay HEALTHY and >=800ms are DEGRADED", async () => {

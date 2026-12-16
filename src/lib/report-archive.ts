@@ -27,6 +27,101 @@ export const REPORT_TYPES: readonly string[] = [
 
 export const REPORT_STATUSES = ["PENDING", "PROCESSING", "COMPLETED", "FAILED"] as const;
 
+export const DEFAULT_SYSTEM_TEMPLATE_CODES: ReadonlySet<string> = new Set([
+  "PPE_DAILY_SHIFT",
+  "HSE_WEEKLY_AUDIT",
+  "COMPLIANCE_MONTHLY",
+  "VIOLATION_SUMMARY_REPORT",
+]);
+
+const REPORT_TYPE_LABELS: Record<string, { vi: string; en: string }> = {
+  DAILY: { vi: "Ca hàng ngày", en: "Daily Shift" },
+  WEEKLY: { vi: "Tổng kết tuần", en: "Weekly Audit" },
+  MONTHLY: { vi: "Kiểm toán tháng", en: "Monthly Compliance" },
+  VIOLATION_SUMMARY: { vi: "Tổng hợp vi phạm", en: "Violation Summary" },
+  AI_PERFORMANCE: { vi: "Hiệu năng AI", en: "AI Performance" },
+};
+
+const REPORT_STATUS_LABELS: Record<string, { vi: string; en: string }> = {
+  PENDING: { vi: "Đang chờ", en: "Pending" },
+  PROCESSING: { vi: "Đang xử lý", en: "Processing" },
+  COMPLETED: { vi: "Hoàn tất", en: "Completed" },
+  FAILED: { vi: "Thất bại", en: "Failed" },
+};
+
+const SYSTEM_TEMPLATE_DISPLAY: Record<string, { viName: string; enName: string; viDesc: string; enDesc: string }> = {
+  PPE_DAILY_SHIFT: {
+    viName: "Báo cáo An toàn PPE theo Ca / Ngày",
+    enName: "Daily Shift PPE Safety Report",
+    viDesc: "Tổng hợp vi phạm, tỷ lệ khắc phục và trạng thái camera theo ca làm việc trong ngày.",
+    enDesc: "Daily shift summary of PPE violations, remediation rate, and camera status.",
+  },
+  HSE_WEEKLY_AUDIT: {
+    viName: "Kiểm toán An toàn HSE Hàng tuần",
+    enName: "Weekly HSE Safety Audit",
+    viDesc: "Báo cáo kiểm toán tuần theo chuẩn ISO gồm xu hướng vi phạm và hiệu suất đạt SLA.",
+    enDesc: "ISO weekly safety audit covering violation trends and SLA adherence.",
+  },
+  COMPLIANCE_MONTHLY: {
+    viName: "Tổng kết Tuân thủ PPE Hàng tháng",
+    enName: "Monthly PPE Compliance Summary",
+    viDesc: "Bảng tính Excel đa trang phục vụ kiểm toán tuân thủ an toàn lao động hàng tháng.",
+    enDesc: "Multi-sheet Excel workbook for monthly occupational PPE compliance audits.",
+  },
+  VIOLATION_SUMMARY_REPORT: {
+    viName: "Báo cáo Tổng hợp Vi phạm PPE",
+    enName: "PPE Violation Summary Report",
+    viDesc: "Phân tích chuyên sâu theo loại lỗi PPE, khu vực giám sát và điểm nóng camera.",
+    enDesc: "In-depth breakdown by PPE breach category, monitoring zone, and camera hotspots.",
+  },
+};
+
+export function isDefaultSystemTemplate(code?: string | null): boolean {
+  return Boolean(code && DEFAULT_SYSTEM_TEMPLATE_CODES.has(code.trim().toUpperCase()));
+}
+
+export function formatReportTypeLabel(type: string, locale: string): string {
+  const key = String(type || "").trim().toUpperCase();
+  const entry = REPORT_TYPE_LABELS[key];
+  if (!entry) return type;
+  return locale === "vi-VN" ? entry.vi : entry.en;
+}
+
+export function formatReportStatusLabel(status: string, locale: string): string {
+  const key = String(status || "").trim().toUpperCase();
+  const entry = REPORT_STATUS_LABELS[key];
+  if (!entry) return status;
+  return locale === "vi-VN" ? entry.vi : entry.en;
+}
+
+export function formatTemplateDisplayName(
+  tpl: Pick<ReportTemplateDto, "code" | "name">,
+  locale: string,
+): string {
+  const code = String(tpl.code || "").trim().toUpperCase();
+  const meta = SYSTEM_TEMPLATE_DISPLAY[code];
+  if (!meta) return tpl.name;
+  return locale === "vi-VN" ? meta.viName : meta.enName;
+}
+
+export function formatTemplateDisplayDesc(
+  tpl: Pick<ReportTemplateDto, "code" | "description">,
+  locale: string,
+): string {
+  const code = String(tpl.code || "").trim().toUpperCase();
+  const meta = SYSTEM_TEMPLATE_DISPLAY[code];
+  if (!meta) {
+    return (
+      tpl.description ||
+      (locale === "vi-VN" ? "Mẫu xuất báo cáo hệ thống." : "System report template.")
+    );
+  }
+  if (tpl.description && !tpl.description.includes("Tiếng Việt") && locale === "vi-VN") {
+    return tpl.description;
+  }
+  return locale === "vi-VN" ? meta.viDesc : meta.enDesc;
+}
+
 /** Giới hạn `limit` của GET /reports/history (reportHistoryQuerySchema ở BE). */
 export const REPORT_HISTORY_MAX_LIMIT = 100;
 

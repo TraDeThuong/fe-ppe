@@ -246,8 +246,12 @@ export function IncidentEvidenceViewer({
                   <span className="flex size-2 animate-pulse rounded-full bg-rose-200" />
                 ) : photo.category === "video" ? (
                   <Video className="size-3.5" />
-                ) : photo.category === "reference" ? (
-                  <ShieldCheck className="size-3.5 text-emerald-200" />
+                  ) : photo.category === "reference" ? (
+                  <ShieldCheck
+                    className={`size-3.5 ${
+                      isSelected ? "text-emerald-100" : "text-emerald-600 dark:text-emerald-400"
+                    }`}
+                  />
                 ) : photo.category === "raw" ? (
                   <Camera className="size-3.5" />
                 ) : (
@@ -284,7 +288,7 @@ export function IncidentEvidenceViewer({
             </Button>
           )}
 
-          {!isActiveVideo && (
+          {!isActiveVideo && evidences.length > 0 && activePhoto?.url && (
             <Button
               variant="outline"
               size="sm"
@@ -331,7 +335,11 @@ export function IncidentEvidenceViewer({
                   ? "border-primary/50 bg-primary/10 font-semibold text-primary"
                   : "text-foreground hover:bg-surface-elevated"
               }`}
-              title={isVietnamese ? "Nhật ký truy cập bằng chứng (Chain of Custody)" : "Evidence access logs (Chain of Custody)"}
+              title={
+                isVietnamese
+                  ? "Nhật ký truy cập bằng chứng"
+                  : "Evidence access logs"
+              }
             >
               <History className="size-3.5" />
               <span className="hidden md:inline">
@@ -398,7 +406,7 @@ export function IncidentEvidenceViewer({
                     <span>{isVietnamese ? "1. ẢNH ĐỐI CHỨNG" : "1. REFERENCE"}</span>
                   </span>
                   <span className="text-xs font-semibold text-emerald-300">
-                    {isVietnamese ? "Trạng thái hợp lệ (Before / T=0s)" : "Compliant / Baseline"}
+                    {isVietnamese ? "Trạng thái hợp lệ ban đầu" : "Compliant baseline"}
                   </span>
                 </div>
               </div>
@@ -412,6 +420,9 @@ export function IncidentEvidenceViewer({
                 <img
                   src={referencePhoto.url}
                   alt={referencePhoto.title}
+                  onError={(e) => {
+                    e.currentTarget.style.display = "none";
+                  }}
                   className="relative z-10 max-h-full max-w-full select-none object-contain"
                 />
               </div>
@@ -452,6 +463,9 @@ export function IncidentEvidenceViewer({
                   <img
                     src={violationPhoto.url}
                     alt={violationPhoto.title}
+                    onError={(e) => {
+                      e.currentTarget.style.display = "none";
+                    }}
                     className="relative z-10 max-h-full max-w-full select-none object-contain"
                   />
                   {showBoundingBoxes && !isPreAnnotated && activeViolationBox && (
@@ -633,12 +647,17 @@ export function IncidentEvidenceViewer({
                       <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/25 text-primary ring-1 ring-primary/50">
                         <Play className="h-4 w-4 fill-current" />
                       </span>
-                      <span className="font-mono text-[10px] font-bold uppercase">VIDEO CLIP</span>
+                      <span className="font-mono text-[10px] font-bold uppercase">
+                        {isVietnamese ? "Đoạn video" : "VIDEO CLIP"}
+                      </span>
                     </div>
                   ) : photo.url ? (
                     <img
                       src={photo.url}
                       alt={photo.title}
+                      onError={(e) => {
+                        e.currentTarget.style.display = "none";
+                      }}
                       className="relative z-10 max-h-full max-w-full object-contain"
                     />
                   ) : (

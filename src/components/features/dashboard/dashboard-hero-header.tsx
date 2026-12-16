@@ -185,7 +185,7 @@ export function DashboardHeroHeader({
               <span className="absolute -right-1 -top-1 flex h-3 w-3 sm:h-3.5 sm:w-3.5 items-center justify-center rounded-full bg-background shadow-sm">
                 <span
                   className={`h-1.5 w-1.5 sm:h-2 sm:w-2 rounded-full ${isRealtimeConnected
-                      ? "bg-primary shadow-[0_0_8px_hsl(var(--primary))]"
+                      ? "bg-primary shadow-[0_0_8px_var(--primary)]"
                       : "bg-muted-foreground/60"
                     }`}
                 />

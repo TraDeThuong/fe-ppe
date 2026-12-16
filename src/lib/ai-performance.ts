@@ -1,3 +1,11 @@
+import {
+  falseAlarmRate as computeIncidentFalseAlarmRate,
+  outcomeCountsFromSummary,
+  reviewedCount as computeIncidentReviewedCount,
+  roundTo,
+  trueViolationCount,
+  type IncidentOutcomeCounts,
+} from "@/lib/metrics/incident-metrics";
 import type {
   AiModelDto,
   AiModelVersionDto,
@@ -18,6 +26,27 @@ function metricNumber(value: unknown): number | null {
 
 function roundAverage(sum: number, weight: number) {
   return weight > 0 ? Number((sum / weight).toFixed(2)) : null;
+}
+
+export function deriveActiveModelVersion(
+  models?: readonly AiModelDto[] | null,
+): AiModelVersionDto | null {
+  if (!Array.isArray(models) || models.length === 0) return null;
+  const deployed: AiModelVersionDto[] = [];
+  for (const model of models) {
+    for (const version of model.versions ?? []) {
+      if (version.status === "DEPLOYED" || version.status === "ACTIVE") {
+        deployed.push({ ...version, modelName: version.modelName ?? model.name });
+      }
+    }
+  }
+  if (deployed.length === 0) return null;
+  deployed.sort((a, b) => {
+    const aTime = a.deployedAt ? Date.parse(a.deployedAt) : 0;
+    const bTime = b.deployedAt ? Date.parse(b.deployedAt) : 0;
+    return bTime - aTime;
+  });
+  return deployed[0] ?? null;
 }
 
 function selectPerformanceContext(
@@ -46,9 +75,7 @@ function selectPerformanceContext(
     ? rows.filter((row) => row.modelVersionId === filter.versionId)
     : filter.modelId
       ? rows.filter((row) => row.modelVersionId && versionIds.has(row.modelVersionId))
-      : version && rows.some((row) => row.modelVersionId === version.id)
-        ? rows.filter((row) => row.modelVersionId === version.id)
-        : rows;
+      : rows;
 
   return { model, version, selectedRows };
 }
@@ -74,6 +101,8 @@ export function resolveAiPerformance(
   let totalWeight = 0;
   let latencySum = 0;
   let fpsSum = 0;
+  let minLatencyMs: number | null = null;
+  let maxLatencyMs: number | null = null;
   let p95Sum = 0;
   let p95Weight = 0;
   let e2eSum = 0;
@@ -83,6 +112,8 @@ export function resolveAiPerformance(
     {
       weight: number;
       latency: number;
+      minLatencyMs: number | null;
+      maxLatencyMs: number | null;
       fps: number;
       p95Sum: number;
       p95Weight: number;
@@ -94,19 +125,31 @@ export function resolveAiPerformance(
   for (const row of selectedRows) {
     const count = metricNumber(row.totalFrames);
     const latency = metricNumber(row.avgLatencyMs);
+    const rowMax = metricNumber(row.maxLatencyMs);
     const fps = metricNumber(row.avgFps);
     const p95 = metricNumber(row.p95LatencyMs);
     const e2e = metricNumber(row.e2eAlertLatencyMs);
+    const e2eCount = metricNumber(row.e2eAlertCount);
     if (count !== null) frames = (frames ?? 0) + count;
 
+    const pointLow = latency;
+    const pointHigh = rowMax !== null ? rowMax : latency;
+    if (pointLow !== null) {
+      minLatencyMs = minLatencyMs !== null ? Math.min(minLatencyMs, pointLow) : pointLow;
+    }
+    if (pointHigh !== null) {
+      maxLatencyMs = maxLatencyMs !== null ? Math.max(maxLatencyMs, pointHigh) : pointHigh;
+    }
+
     const weight = count !== null && count > 0 ? count : 1;
+    const e2eRowWeight = e2eCount !== null && e2eCount > 0 ? e2eCount : weight;
     if (p95 !== null) {
       p95Sum += p95 * weight;
       p95Weight += weight;
     }
     if (e2e !== null) {
-      e2eSum += e2e * weight;
-      e2eWeight += weight;
+      e2eSum += e2e * e2eRowWeight;
+      e2eWeight += e2eRowWeight;
     }
 
     if (latency === null || fps === null) continue;
@@ -119,6 +162,8 @@ export function resolveAiPerformance(
     const daily = days.get(date) ?? {
       weight: 0,
       latency: 0,
+      minLatencyMs: null,
+      maxLatencyMs: null,
       fps: 0,
       p95Sum: 0,
       p95Weight: 0,
@@ -128,13 +173,19 @@ export function resolveAiPerformance(
     daily.weight += weight;
     daily.latency += latency * weight;
     daily.fps += fps * weight;
+    daily.minLatencyMs =
+      daily.minLatencyMs !== null ? Math.min(daily.minLatencyMs, latency) : latency;
+    if (pointHigh !== null) {
+      daily.maxLatencyMs =
+        daily.maxLatencyMs !== null ? Math.max(daily.maxLatencyMs, pointHigh) : pointHigh;
+    }
     if (p95 !== null) {
       daily.p95Sum += p95 * weight;
       daily.p95Weight += weight;
     }
     if (e2e !== null) {
-      daily.e2eSum += e2e * weight;
-      daily.e2eWeight += weight;
+      daily.e2eSum += e2e * e2eRowWeight;
+      daily.e2eWeight += e2eRowWeight;
     }
     days.set(date, daily);
   }
@@ -144,6 +195,8 @@ export function resolveAiPerformance(
     .map(([date, daily]) => ({
       timestamp: date.slice(5),
       latencyMs: Number((daily.latency / daily.weight).toFixed(2)),
+      minLatencyMs: daily.minLatencyMs !== null ? Number(daily.minLatencyMs.toFixed(2)) : null,
+      maxLatencyMs: daily.maxLatencyMs !== null ? Number(daily.maxLatencyMs.toFixed(2)) : null,
       fps: Number((daily.fps / daily.weight).toFixed(2)),
       ...(daily.p95Weight > 0
         ? { p95LatencyMs: Number((daily.p95Sum / daily.p95Weight).toFixed(2)) }
@@ -170,6 +223,8 @@ export function resolveAiPerformance(
     recall,
     f1Score: metricNumber(metrics?.f1Score ?? metrics?.f1) ?? derivedF1,
     averageLatencyMs: roundAverage(latencySum, totalWeight),
+    minLatencyMs: minLatencyMs !== null ? Number(minLatencyMs.toFixed(2)) : null,
+    maxLatencyMs: maxLatencyMs !== null ? Number(maxLatencyMs.toFixed(2)) : null,
     p95LatencyMs: roundAverage(p95Sum, p95Weight),
     e2eAlertLatencyMs: roundAverage(e2eSum, e2eWeight),
     averageFps: roundAverage(fpsSum, totalWeight),
@@ -202,57 +257,53 @@ export function computeAlertQualitySummary(
   if (selectedCameraId) {
     const camStat = cameraRankings?.find((item) => item.cameraId === selectedCameraId);
     if (!camStat && !summary) return null;
-    const confirmedCount = camStat?.confirmedCount ?? 0;
-    const falseAlarmCount = camStat?.falseAlarmCount ?? 0;
-    const resolvedCount = camStat?.resolvedCount ?? 0;
     const totalAlerts = camStat?.totalViolations ?? 0;
-    const reviewedCount = confirmedCount + falseAlarmCount;
-    const falseAlarmRate =
-      reviewedCount > 0 ? Number(((falseAlarmCount / reviewedCount) * 100).toFixed(1)) : null;
+    const confirmed = camStat?.confirmedCount ?? 0;
+    const resolved = camStat?.resolvedCount ?? 0;
+    const dismissed = camStat?.falseAlarmCount ?? 0;
+    const counts: IncidentOutcomeCounts = {
+      total: totalAlerts,
+      pending: Math.max(0, totalAlerts - confirmed - resolved - dismissed),
+      confirmed,
+      resolved,
+      dismissed,
+    };
+    const reviewed = computeIncidentReviewedCount(counts);
+    const faRate = computeIncidentFalseAlarmRate(counts);
+    const roundedFaRate = faRate !== null ? roundTo(faRate, 1) : null;
     const accuracyRate =
-      reviewedCount > 0 ? Number((100 - (falseAlarmCount / reviewedCount) * 100).toFixed(1)) : null;
+      roundedFaRate !== null ? roundTo(Math.max(0, 100 - roundedFaRate), 1) : null;
 
     return {
       totalAlerts,
-      confirmedCount,
-      falseAlarmCount,
-      resolvedCount,
-      openCount: Math.max(0, totalAlerts - confirmedCount - falseAlarmCount - resolvedCount),
-      reviewedCount,
+      confirmedCount: trueViolationCount(counts),
+      falseAlarmCount: dismissed,
+      resolvedCount: resolved,
+      openCount: counts.pending,
+      reviewedCount: reviewed,
       accuracyRate,
-      falseAlarmRate,
+      falseAlarmRate: roundedFaRate,
       scope: "camera",
     };
   }
 
   if (!summary) return null;
-  const confirmedCount = summary.trueViolations ?? 0;
-  const falseAlarmCount = summary.falseAlarms ?? 0;
-  const resolvedCount = summary.resolvedIncidents ?? 0;
-  const openCount = summary.openIncidents ?? 0;
-  const totalAlerts = summary.totalIncidents ?? 0;
-  const reviewedCount = confirmedCount + falseAlarmCount;
-  const falseAlarmRate =
-    reviewedCount > 0
-      ? Number(
-          (typeof summary.falseAlarmRate === "number" && Number.isFinite(summary.falseAlarmRate)
-            ? summary.falseAlarmRate
-            : (falseAlarmCount / reviewedCount) * 100
-          ).toFixed(1),
-        )
-      : null;
+  const outcome = outcomeCountsFromSummary(summary);
+  const reviewed = computeIncidentReviewedCount(outcome);
+  const faRate = computeIncidentFalseAlarmRate(outcome);
+  const roundedFaRate = faRate !== null ? roundTo(faRate, 1) : null;
   const accuracyRate =
-    falseAlarmRate !== null ? Number(Math.max(0, 100 - falseAlarmRate).toFixed(1)) : null;
+    roundedFaRate !== null ? roundTo(Math.max(0, 100 - roundedFaRate), 1) : null;
 
   return {
-    totalAlerts,
-    confirmedCount,
-    falseAlarmCount,
-    resolvedCount,
-    openCount,
-    reviewedCount,
+    totalAlerts: outcome.total,
+    confirmedCount: trueViolationCount(outcome),
+    falseAlarmCount: outcome.dismissed,
+    resolvedCount: outcome.resolved,
+    openCount: outcome.pending,
+    reviewedCount: reviewed,
     accuracyRate,
-    falseAlarmRate,
+    falseAlarmRate: roundedFaRate,
     scope: "global",
   };
 }
@@ -264,6 +315,7 @@ export interface CameraAiHealthItem {
   cameraName: string;
   cameraCode: string;
   cameraStatus?: string;
+  isArchived?: boolean;
   avgFps: number | null;
   avgLatencyMs: number | null;
   maxLatencyMs: number | null;
@@ -273,6 +325,7 @@ export interface CameraAiHealthItem {
   lastStatDate: string | null;
   totalViolations: number;
   confirmedCount: number;
+  resolvedCount: number;
   falseAlarmCount: number;
   falseAlarmRate: number | null;
   healthStatus: CameraAiHealthStatus;
@@ -327,6 +380,7 @@ export function resolveCameraAiHealth(
     const maxLat = metricNumber(row.maxLatencyMs);
     const p95 = metricNumber(row.p95LatencyMs);
     const e2e = metricNumber(row.e2eAlertLatencyMs);
+    const e2eCount = metricNumber(row.e2eAlertCount);
     const dateStr = row.statDate ? String(row.statDate).slice(0, 10) : null;
 
     if (count !== null) acc.totalFrames = (acc.totalFrames ?? 0) + count;
@@ -338,13 +392,14 @@ export function resolveCameraAiHealth(
     }
 
     const weight = count !== null && count > 0 ? count : 1;
+    const e2eRowWeight = e2eCount !== null && e2eCount > 0 ? e2eCount : weight;
     if (p95 !== null) {
       acc.p95Sum += p95 * weight;
       acc.p95Weight += weight;
     }
     if (e2e !== null) {
-      acc.e2eSum += e2e * weight;
-      acc.e2eWeight += weight;
+      acc.e2eSum += e2e * e2eRowWeight;
+      acc.e2eWeight += e2eRowWeight;
     }
     if (latency !== null && fps !== null) {
       acc.totalWeight += weight;
@@ -374,10 +429,17 @@ export function resolveCameraAiHealth(
 
     const totalViolations = rank?.totalViolations ?? 0;
     const confirmedCount = rank?.confirmedCount ?? 0;
+    const resolvedCount = rank?.resolvedCount ?? 0;
     const falseAlarmCount = rank?.falseAlarmCount ?? 0;
-    const reviewed = confirmedCount + falseAlarmCount;
-    const falseAlarmRate =
-      reviewed > 0 ? Number(((falseAlarmCount / reviewed) * 100).toFixed(1)) : null;
+    const outcomeCounts: IncidentOutcomeCounts = {
+      total: totalViolations,
+      pending: Math.max(0, totalViolations - confirmedCount - resolvedCount - falseAlarmCount),
+      confirmed: confirmedCount,
+      resolved: resolvedCount,
+      dismissed: falseAlarmCount,
+    };
+    const rawFalseAlarm = computeIncidentFalseAlarmRate(outcomeCounts);
+    const falseAlarmRate = rawFalseAlarm !== null ? roundTo(rawFalseAlarm, 1) : null;
 
     let healthStatus: CameraAiHealthStatus = "no_telemetry";
     if (avgLatencyMs !== null || avgFps !== null) {
@@ -403,6 +465,7 @@ export function resolveCameraAiHealth(
       cameraName: cam?.name || `Camera ${cameraId.slice(0, 8)}`,
       cameraCode: cam?.code || cameraId.slice(0, 8),
       cameraStatus: cam?.status,
+      isArchived: !cam,
       avgFps,
       avgLatencyMs,
       maxLatencyMs: tele?.maxLatencyMs ?? null,
@@ -412,6 +475,7 @@ export function resolveCameraAiHealth(
       lastStatDate: tele?.lastStatDate ?? null,
       totalViolations,
       confirmedCount,
+      resolvedCount,
       falseAlarmCount,
       falseAlarmRate,
       healthStatus,

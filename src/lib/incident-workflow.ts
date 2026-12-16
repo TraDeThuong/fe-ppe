@@ -9,7 +9,8 @@ export type IncidentAlertKind =
   | "RAW_AI_ALERT"
   | "MANAGER_DISPATCH"
   | "OFFICER_RESOLVED_REPORT"
-  | "INCIDENT_COMMENT";
+  | "INCIDENT_COMMENT"
+  | "BROADCAST_OR_DIRECT";
 
 export interface ClassifiedIncidentAlert {
   kind: IncidentAlertKind;
@@ -83,9 +84,26 @@ export function classifyIncidentAlert(
   const defaultSeverity: NotificationSeverity =
     eventType === "notification:ppe_violation"
       ? "CRITICAL"
-      : rawSeverity === "CRITICAL" || rawSeverity === "HIGH" || rawSeverity === "NORMAL" || rawSeverity === "LOW"
+      : rawSeverity === "CRITICAL" || rawSeverity === "HIGH" || rawSeverity === "MEDIUM" || rawSeverity === "NORMAL" || rawSeverity === "LOW"
         ? (rawSeverity as NotificationSeverity)
         : "HIGH";
+
+  const hasIncidentContext = Boolean(
+    eventType === "notification:ppe_violation" ||
+      payload.incidentId ||
+      payload.violationType ||
+      payload.cameraId,
+  );
+  if (
+    eventType === "notification:broadcast" ||
+    (eventType === "notification:new" && !hasIncidentContext)
+  ) {
+    return {
+      kind: "BROADCAST_OR_DIRECT",
+      shouldTriggerBellAndToast: true,
+      toastSeverity: defaultSeverity,
+    };
+  }
 
   return {
     kind: "RAW_AI_ALERT",

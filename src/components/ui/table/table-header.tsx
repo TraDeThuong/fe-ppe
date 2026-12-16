@@ -5,6 +5,11 @@ import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { useTableContext } from "./table-context";
 import { useLocale } from "@/providers/locale-provider";
 
+interface ColumnMetaExt {
+  stickyRight?: boolean;
+  headerClassName?: string;
+}
+
 export interface TableHeaderProps {
   className?: string;
 }
@@ -33,6 +38,7 @@ export function TableHeader({
         <tr key={headerGroup.id}>
           {headerGroup.headers.map((header: any) => {
             const column = header.column;
+            const meta = column.columnDef.meta as ColumnMetaExt | undefined;
             const canSort = column.getCanSort();
             const sorted = column.getIsSorted();
 
@@ -65,7 +71,13 @@ export function TableHeader({
                   "whitespace-nowrap text-left text-[11px] font-black uppercase tracking-[0.12em]",
                   "border-r border-border/15 last:border-r-0",
                   sorted ? "text-primary" : "text-muted-foreground",
-                ].join(" ")}
+                  meta?.stickyRight
+                    ? "sticky right-0 z-10 bg-surface/95 backdrop-blur-sm shadow-[-6px_0_12px_-6px_var(--shadow-dark)]"
+                    : "",
+                  meta?.headerClassName ?? "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
               >
                 {header.isPlaceholder ? null : (
                   <div className="flex min-w-0 items-center gap-2">

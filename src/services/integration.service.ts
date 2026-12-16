@@ -1,5 +1,3 @@
-import axios from "axios";
-import { env } from "@/config/env";
 import { apiClient } from "@/lib/axios";
 import { unwrapArray, unwrapData, unwrapPaginated } from "@/lib/api-unwrap";
 import type {
@@ -11,8 +9,6 @@ import type {
   ListDeliveriesQuery,
   PaginationMeta,
   ToggleApiKeyPayload,
-  TriggerDemoJobPayload,
-  TriggerDemoJobResponseDto,
   UpdateWebhookPayload,
   WebhookActionResultDto,
   WebhookDeliveryDto,
@@ -97,25 +93,6 @@ export const integrationService = {
       `/integration/webhooks/deliveries/${deliveryId}/retry`,
     );
     return unwrapData<WebhookActionResultDto>(res);
-  },
-
-  // ── Demo Job Callback Trigger (dùng X-API-Key riêng) ────────────────────────
-  async triggerDemoJob(
-    apiKey: string,
-    payload: TriggerDemoJobPayload,
-  ): Promise<TriggerDemoJobResponseDto> {
-    const res = await axios.post<{
-      success?: boolean;
-      message?: string;
-      data?: TriggerDemoJobResponseDto;
-    }>(`${env.apiBaseUrl}/integration/jobs/trigger`, payload, {
-      headers: {
-        "Content-Type": "application/json",
-        "X-API-Key": apiKey.trim(),
-      },
-      timeout: 15000,
-    });
-    return (res.data?.data ?? res.data) as TriggerDemoJobResponseDto;
   },
 };
 

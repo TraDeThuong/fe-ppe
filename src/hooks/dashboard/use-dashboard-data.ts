@@ -28,6 +28,7 @@ import {
   clusterIncidentsByPerson,
   type IncidentAggregationMode,
 } from "@/lib/incident-cluster-engine";
+import { deriveActiveModelVersion } from "@/lib/ai-performance";
 import type {
   DashboardPeriod,
   DashboardPreset,
@@ -431,41 +432,9 @@ export function useDashboardData(access: DashboardAccess) {
     },
     ...polling,
   });
-  const modelQuery = useQuery({
-    queryKey: [...aiMetricsKeys.activeVersion(), "dashboard", userId],
-    enabled: desktop && ready && access.model,
-    queryFn: async ({ signal }) => {
-      try {
-        return await aiMetricsService.getActiveModelVersion({
-          signal,
-          strict: true,
-        });
-      } catch (err) {
-        if (
-          err &&
-          typeof err === "object" &&
-          "status" in err &&
-          err.status === 404
-        ) {
-          return null;
-        }
-        throw err;
-      }
-    },
-    ...polling,
-  });
-  const needsModelCatalog = Boolean(
-    modelQuery.data &&
-      !modelQuery.data.modelName &&
-      !modelQuery.data.model?.name &&
-      !(
-        typeof modelQuery.data.metrics?.modelName === "string" &&
-        modelQuery.data.metrics.modelName.trim()
-      ),
-  );
   const modelsQuery = useQuery({
     queryKey: [...aiMetricsKeys.models(), "dashboard", userId],
-    enabled: desktop && ready && access.model && needsModelCatalog,
+    enabled: desktop && ready && access.model,
     queryFn: () => aiMetricsService.getAiModels(),
     ...polling,
   });
@@ -553,8 +522,14 @@ export function useDashboardData(access: DashboardAccess) {
     ],
   );
   const visibleRecent = visibleQuery(recentQuery, ready && access.incidents);
-  const visibleModel = visibleQuery(modelQuery, desktop && ready && access.model);
   const visibleModels = visibleQuery(modelsQuery, desktop && ready && access.model);
+  const visibleModel = useMemo(
+    () => ({
+      ...visibleModels,
+      data: visibleModels.data ? deriveActiveModelVersion(visibleModels.data) : undefined,
+    }),
+    [visibleModels],
+  );
   const visibleTrends = visibleQuery(
     trendsQuery,
     desktop && ready && access.analytics && !!trendsWindow,

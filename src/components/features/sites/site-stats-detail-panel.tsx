@@ -8,6 +8,7 @@ import {
   Loader2,
   X,
 } from "lucide-react";
+import { IncidentSeverityBadge } from "@/components/features/incidents/incident-severity-badge";
 import { useCan } from "@/hooks/use-can";
 import { useLocale } from "@/providers/locale-provider";
 import { useAllRestrictedAreas, useAllZones } from "@/hooks/sites";
@@ -163,8 +164,8 @@ export function SiteStatsDetailPanel({
     <div
       className={`relative overflow-hidden rounded-[24px] sm:rounded-[30px] border bg-background p-1.5 shadow-[10px_10px_24px_var(--shadow-dark),-10px_-10px_24px_var(--shadow-light)] transition-all duration-300 animate-in fade-in slide-in-from-top-2 ${
         activeStat === "restrictedAreas"
-          ? "border-accent/40 dark:border-accent/30"
-          : "border-white/80 dark:border-white/10"
+          ? "border-amber-400/60 dark:border-amber-600/40"
+          : "border-border/50 dark:border-white/10"
       }`}
     >
       {/* INNER MACHINED BEZEL SHELL */}
@@ -172,7 +173,7 @@ export function SiteStatsDetailPanel({
         {/* 1. Tactical Micro-Grid Background */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-[0.035] dark:opacity-[0.055] [background-image:radial-gradient(hsl(var(--primary))_1px,transparent_1px)] [background-size:16px_16px] [mask-image:radial-gradient(ellipse_at_top_left,black_30%,transparent_80%)]"
+          className="pointer-events-none absolute inset-0 opacity-[0.035] dark:opacity-[0.055] [background-image:radial-gradient(var(--primary)_1px,transparent_1px)] [background-size:16px_16px] [mask-image:radial-gradient(ellipse_at_top_left,black_30%,transparent_80%)]"
         />
 
         {/* 2. Top Specular Laser Rim (Primary <-> Accent) */}
@@ -202,8 +203,8 @@ export function SiteStatsDetailPanel({
             <div
               className={`flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-2xl border shadow-[4px_4px_9px_var(--shadow-dark),-4px_-4px_9px_var(--shadow-light)] ${
                 activeStat === "restrictedAreas"
-                  ? "border-accent/35 bg-gradient-to-br from-accent/20 to-primary/10 text-accent"
-                  : "border-white/80 bg-gradient-to-br from-primary/15 to-accent/15 text-primary dark:border-white/10"
+                  ? "border-amber-300 bg-amber-100/85 text-amber-800 dark:border-amber-700/60 dark:bg-amber-950/50 dark:text-amber-300"
+                  : "border-border/50 bg-gradient-to-br from-primary/15 to-primary/5 text-primary dark:border-white/10"
               }`}
             >
               {activeStat === "totalZones" && (
@@ -230,7 +231,7 @@ export function SiteStatsDetailPanel({
                 <span
                   className={`inline-flex items-center rounded-full bg-background px-2.5 py-0.5 font-mono text-[11px] font-black tabular-nums shadow-[inset_2px_2px_4px_var(--shadow-dark),inset_-2px_-2px_4px_var(--shadow-light)] ${
                     activeStat === "restrictedAreas"
-                      ? "text-accent"
+                      ? "text-amber-800 dark:text-amber-300"
                       : "text-primary"
                   }`}
                 >
@@ -254,7 +255,7 @@ export function SiteStatsDetailPanel({
               <button
                 type="button"
                 onClick={() => onManageZones(headerTargetSite, "zones")}
-                className="inline-flex h-8 sm:h-9 items-center gap-1.5 rounded-full border border-primary/30 bg-background px-3.5 text-[11px] sm:text-xs font-extrabold text-primary shadow-[3px_3px_7px_var(--shadow-dark),-3px_-3px_7px_var(--shadow-light)] transition-all hover:-translate-y-0.5 hover:border-transparent hover:bg-gradient-to-r hover:from-primary hover:to-accent hover:text-primary-foreground hover:shadow-[0_4px_14px_hsl(var(--primary)/0.35)] cursor-pointer"
+                className="inline-flex h-8 sm:h-9 items-center gap-1.5 rounded-full border border-primary/30 bg-background px-3.5 text-[11px] sm:text-xs font-extrabold text-primary shadow-[3px_3px_7px_var(--shadow-dark),-3px_-3px_7px_var(--shadow-light)] transition-all hover:-translate-y-0.5 hover:border-transparent hover:bg-gradient-to-r hover:from-primary hover:to-accent hover:text-primary-foreground hover:shadow-[0_4px_14px_rgba(var(--primary-rgb),0.35)] cursor-pointer"
               >
                 <Layers className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">
@@ -267,7 +268,7 @@ export function SiteStatsDetailPanel({
               <button
                 type="button"
                 onClick={() => onManageZones(headerTargetSite, "restricted")}
-                className="inline-flex h-8 sm:h-9 items-center gap-1.5 rounded-full border border-accent/35 bg-background px-3.5 text-[11px] sm:text-xs font-extrabold text-accent shadow-[3px_3px_7px_var(--shadow-dark),-3px_-3px_7px_var(--shadow-light)] transition-all hover:-translate-y-0.5 hover:bg-accent hover:text-white hover:shadow-[0_4px_14px_hsl(var(--accent)/0.35)] cursor-pointer"
+                className="inline-flex h-8 sm:h-9 items-center gap-1.5 rounded-full border border-amber-300 bg-amber-100/85 px-3.5 text-[11px] sm:text-xs font-extrabold text-amber-800 shadow-[3px_3px_7px_var(--shadow-dark),-3px_-3px_7px_var(--shadow-light)] transition-all hover:-translate-y-0.5 hover:bg-amber-600 hover:text-white cursor-pointer dark:border-amber-700/60 dark:bg-amber-950/50 dark:text-amber-300"
               >
                 <AlertOctagon className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">
@@ -280,7 +281,7 @@ export function SiteStatsDetailPanel({
             <button
               type="button"
               onClick={onClose}
-              className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full border border-white/75 bg-background text-muted-foreground shadow-[3px_3px_7px_var(--shadow-dark),-3px_-3px_7px_var(--shadow-light)] transition-all hover:scale-105 hover:text-foreground active:shadow-[inset_2px_2px_4px_var(--shadow-dark),inset_-2px_-2px_4px_var(--shadow-light)] cursor-pointer dark:border-white/10"
+              className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full border border-border/50 bg-background text-muted-foreground shadow-[3px_3px_7px_var(--shadow-dark),-3px_-3px_7px_var(--shadow-light)] transition-all hover:scale-105 hover:text-foreground active:shadow-[inset_2px_2px_4px_var(--shadow-dark),inset_-2px_-2px_4px_var(--shadow-light)] cursor-pointer dark:border-white/10"
               aria-label={t("sites.detail.closeAria")}
             >
               <X className="h-4 w-4" />
@@ -307,7 +308,7 @@ export function SiteStatsDetailPanel({
               <select
                 value={selectedSiteFilter}
                 onChange={(e) => setSelectedSiteFilter(e.target.value)}
-                className="max-w-full rounded-full border border-white/60 bg-background px-3.5 py-1.5 text-xs font-bold text-foreground shadow-[inset_2px_2px_5px_var(--shadow-dark),inset_-2px_-2px_5px_var(--shadow-light)] focus:border-primary focus:outline-none dark:border-white/10"
+                className="max-w-full rounded-full border border-border/50 bg-background px-3.5 py-1.5 text-xs font-bold text-foreground shadow-[inset_2px_2px_5px_var(--shadow-dark),inset_-2px_-2px_5px_var(--shadow-light)] focus:border-primary focus:outline-none dark:border-white/10"
               >
                 <option value="ALL">
                   {isVietnamese ? "Tất cả công trường" : "All sites"}
@@ -321,7 +322,7 @@ export function SiteStatsDetailPanel({
             </div>
 
             {isZonesLoading ? (
-              <div className="flex items-center justify-center gap-2 rounded-2xl border border-white/40 bg-background/70 p-8 text-xs font-semibold text-muted-foreground shadow-[inset_3px_3px_7px_var(--shadow-dark),inset_-3px_-3px_7px_var(--shadow-light)]">
+              <div className="flex items-center justify-center gap-2 rounded-2xl border border-border/50 bg-background/70 p-8 text-xs font-semibold text-muted-foreground shadow-[inset_3px_3px_7px_var(--shadow-dark),inset_-3px_-3px_7px_var(--shadow-light)] dark:border-white/10">
                 <Loader2 className="h-4 w-4 animate-spin text-primary" />
                 <span>
                   {isVietnamese
@@ -330,17 +331,17 @@ export function SiteStatsDetailPanel({
                 </span>
               </div>
             ) : filteredZones.length === 0 ? (
-              <div className="rounded-2xl border border-white/40 bg-background/70 p-6 text-center text-xs font-medium text-muted-foreground shadow-[inset_3px_3px_7px_var(--shadow-dark),inset_-3px_-3px_7px_var(--shadow-light)]">
+              <div className="rounded-2xl border border-border/50 bg-background/70 p-6 text-center text-xs font-medium text-muted-foreground shadow-[inset_3px_3px_7px_var(--shadow-dark),inset_-3px_-3px_7px_var(--shadow-light)] dark:border-white/10">
                 {t("sites.detail.noZones")}
               </div>
             ) : (
-              <div className="rounded-[20px] border border-white/40 bg-background/70 p-2.5 shadow-[inset_4px_4px_9px_var(--shadow-dark),inset_-4px_-4px_9px_var(--shadow-light)] dark:border-white/5">
+              <div className="rounded-[20px] border border-border/50 bg-background/70 p-2.5 shadow-[inset_4px_4px_9px_var(--shadow-dark),inset_-4px_-4px_9px_var(--shadow-light)] dark:border-white/10">
                 <div className="max-h-[280px] overflow-y-auto pr-1">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {filteredZones.map((zone) => (
                       <div
                         key={zone.id}
-                        className="group/zone flex items-center justify-between rounded-2xl border border-white/75 bg-background p-3 shadow-[4px_4px_9px_var(--shadow-dark),-4px_-4px_9px_var(--shadow-light)] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/35 dark:border-white/10"
+                        className="group/zone flex items-center justify-between rounded-2xl border border-border/50 bg-background p-3 shadow-[4px_4px_9px_var(--shadow-dark),-4px_-4px_9px_var(--shadow-light)] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/35 dark:border-white/10"
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary/15 to-accent/15 text-primary shadow-[inset_1.5px_1.5px_3px_var(--shadow-dark),inset_-1.5px_-1.5px_3px_var(--shadow-light)]">
@@ -366,7 +367,7 @@ export function SiteStatsDetailPanel({
                           <button
                             type="button"
                             onClick={() => onManageZones(zone.site, "zones")}
-                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/60 bg-background text-muted-foreground shadow-[2px_2px_5px_var(--shadow-dark),-2px_-2px_5px_var(--shadow-light)] transition-all group-hover/zone:border-primary/30 group-hover/zone:text-primary cursor-pointer dark:border-white/10"
+                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border/50 bg-background text-muted-foreground shadow-[2px_2px_5px_var(--shadow-dark),-2px_-2px_5px_var(--shadow-light)] transition-all group-hover/zone:border-primary/30 group-hover/zone:text-primary cursor-pointer dark:border-white/10"
                           >
                             <ChevronRight className="h-4 w-4" />
                           </button>
@@ -386,7 +387,7 @@ export function SiteStatsDetailPanel({
             {/* Site Filter */}
             <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-background px-3 py-1 text-[11px] font-bold text-muted-foreground shadow-[inset_2px_2px_4px_var(--shadow-dark),inset_-2px_-2px_4px_var(--shadow-light)]">
-                <AlertOctagon className="h-3.5 w-3.5 text-accent" />
+                <AlertOctagon className="h-3.5 w-3.5 text-amber-700 dark:text-amber-400" />
                 <span>
                   <strong className="font-mono text-foreground">
                     {filteredRestricted.length}
@@ -398,7 +399,7 @@ export function SiteStatsDetailPanel({
               <select
                 value={selectedSiteFilter}
                 onChange={(e) => setSelectedSiteFilter(e.target.value)}
-                className="rounded-full border border-white/60 bg-background px-3.5 py-1.5 text-xs font-bold text-foreground shadow-[inset_2px_2px_5px_var(--shadow-dark),inset_-2px_-2px_5px_var(--shadow-light)] focus:border-accent focus:outline-none dark:border-white/10"
+                className="max-w-full rounded-full border border-border/50 bg-background px-3.5 py-1.5 text-xs font-bold text-foreground shadow-[inset_2px_2px_5px_var(--shadow-dark),inset_-2px_-2px_5px_var(--shadow-light)] focus:border-amber-500 focus:outline-none dark:border-white/10"
               >
                 <option value="ALL">
                   {isVietnamese ? "Tất cả công trường" : "All sites"}
@@ -412,8 +413,8 @@ export function SiteStatsDetailPanel({
             </div>
 
             {isRestrictedLoading ? (
-              <div className="flex items-center justify-center gap-2 rounded-2xl border border-white/40 bg-background/70 p-8 text-xs font-semibold text-muted-foreground shadow-[inset_3px_3px_7px_var(--shadow-dark),inset_-3px_-3px_7px_var(--shadow-light)]">
-                <Loader2 className="h-4 w-4 animate-spin text-accent" />
+              <div className="flex items-center justify-center gap-2 rounded-2xl border border-border/50 bg-background/70 p-8 text-xs font-semibold text-muted-foreground shadow-[inset_3px_3px_7px_var(--shadow-dark),inset_-3px_-3px_7px_var(--shadow-light)] dark:border-white/10">
+                <Loader2 className="h-4 w-4 animate-spin text-amber-700 dark:text-amber-400" />
                 <span>
                   {isVietnamese
                     ? "Đang tải danh sách vùng cấm..."
@@ -421,23 +422,23 @@ export function SiteStatsDetailPanel({
                 </span>
               </div>
             ) : filteredRestricted.length === 0 ? (
-              <div className="rounded-2xl border border-white/40 bg-background/70 p-6 text-center text-xs font-medium text-muted-foreground shadow-[inset_3px_3px_7px_var(--shadow-dark),inset_-3px_-3px_7px_var(--shadow-light)]">
+              <div className="rounded-2xl border border-border/50 bg-background/70 p-6 text-center text-xs font-medium text-muted-foreground shadow-[inset_3px_3px_7px_var(--shadow-dark),inset_-3px_-3px_7px_var(--shadow-light)] dark:border-white/10">
                 {t("sites.detail.noRestricted")}
               </div>
             ) : (
-              <div className="rounded-[20px] border border-white/40 bg-background/70 p-2.5 shadow-[inset_4px_4px_9px_var(--shadow-dark),inset_-4px_-4px_9px_var(--shadow-light)] dark:border-white/5">
+              <div className="rounded-[20px] border border-border/50 bg-background/70 p-2.5 shadow-[inset_4px_4px_9px_var(--shadow-dark),inset_-4px_-4px_9px_var(--shadow-light)] dark:border-white/10">
                 <div className="max-h-[280px] overflow-y-auto pr-1">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {filteredRestricted.map((area) => (
                       <div
                         key={area.id}
-                        className="group/area relative overflow-hidden flex items-center justify-between rounded-2xl border border-accent/25 bg-background p-3 shadow-[4px_4px_9px_var(--shadow-dark),-4px_-4px_9px_var(--shadow-light)] transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/50"
+                        className="group/area relative overflow-hidden flex items-center justify-between rounded-2xl border border-amber-300/70 bg-background p-3 shadow-[4px_4px_9px_var(--shadow-dark),-4px_-4px_9px_var(--shadow-light)] transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-500/70 dark:border-amber-700/50"
                       >
                         {/* Left Hazard Accent Strip */}
-                        <div className="absolute bottom-2.5 left-0 top-2.5 w-1 rounded-r-full bg-accent" />
+                        <div className="absolute bottom-2.5 left-0 top-2.5 w-1 rounded-r-full bg-amber-600 dark:bg-amber-400" />
 
                         <div className="flex items-center gap-3 min-w-0 pl-1.5">
-                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent/15 text-accent shadow-[inset_1.5px_1.5px_3px_var(--shadow-dark),inset_-1.5px_-1.5px_3px_var(--shadow-light)]">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-300/60 bg-amber-100/85 text-amber-800 shadow-[inset_1.5px_1.5px_3px_var(--shadow-dark),inset_-1.5px_-1.5px_3px_var(--shadow-light)] dark:border-amber-700/50 dark:bg-amber-950/50 dark:text-amber-300">
                             <AlertOctagon className="h-4 w-4" />
                           </span>
                           <div className="min-w-0">
@@ -445,9 +446,7 @@ export function SiteStatsDetailPanel({
                               <p className="text-xs font-extrabold text-foreground truncate">
                                 {area.name}
                               </p>
-                              <span className="shrink-0 rounded-md border border-accent/30 bg-accent/15 px-1.5 py-0.5 font-mono text-[9px] font-black text-accent uppercase">
-                                {area.severity || "CRITICAL"}
-                              </span>
+                              <IncidentSeverityBadge severity="CRITICAL" />
                             </div>
                             <p className="mt-0.5 text-[10px] font-medium text-muted-foreground line-clamp-1">
                               {area.description || area.siteName}
@@ -459,7 +458,7 @@ export function SiteStatsDetailPanel({
                           <button
                             type="button"
                             onClick={() => onManageZones(area.site, "restricted")}
-                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/60 bg-background text-muted-foreground shadow-[2px_2px_5px_var(--shadow-dark),-2px_-2px_5px_var(--shadow-light)] transition-all group-hover/area:border-accent/40 group-hover/area:text-accent cursor-pointer dark:border-white/10"
+                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border/50 bg-background text-muted-foreground shadow-[2px_2px_5px_var(--shadow-dark),-2px_-2px_5px_var(--shadow-light)] transition-all group-hover/area:border-amber-500/60 group-hover/area:text-amber-700 dark:group-hover/area:text-amber-300 cursor-pointer dark:border-white/10"
                           >
                             <ChevronRight className="h-4 w-4" />
                           </button>

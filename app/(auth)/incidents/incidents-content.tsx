@@ -88,11 +88,12 @@ export default function IncidentsContent() {
   const queryClient = useQueryClient();
   // Chỉ render một bản theo khổ màn hình (nội dung luôn hiện sau khi xác thực xong ở client nên không bị nháy)
   const isDesktop = useIsDesktop();
-  const { siteId: globalSiteId, setSiteId: setGlobalSiteId } = useSite();
+  const { siteId: globalSiteId, isReady: isSiteReady, setSiteId: setGlobalSiteId } = useSite();
   const { cameras, getSiteName, camerasLoading, camerasError, refetchCameras } = useEntityLookup();
   const { user, status: authStatus } = useAuth();
   const can = useCan();
   const canReadIncidents = authStatus === "authenticated" && can("PPE_INCIDENT_READ");
+  const canAssignIncident = can("PPE_INCIDENT_MANAGE");
   const { lastAlert, isConnected } = useRealtime();
   const isOfficerRole = (user?.role || "").toUpperCase() === "SAFETY_OFFICER";
   const { scope, status: listStatus } = resolveIncidentListScope(
@@ -342,7 +343,8 @@ export default function IncidentsContent() {
   const isZoneLoading = Boolean(zoneIdFilter && camerasLoading && cameras.length === 0);
   const zoneError = zoneIdFilter && cameras.length === 0 ? camerasError : null;
   const isZoneReady = !isZoneLoading && !zoneError;
-  const filtersReady = isZoneReady && resolvedPeriod.isValid;
+  const isSingleSiteSynced = hasUrlSiteId || !globalSiteId || siteIdFilter === globalSiteId;
+  const filtersReady = isSiteReady && isSingleSiteSynced && isZoneReady && resolvedPeriod.isValid;
   const periodError = !resolvedPeriod.isValid
     ? new Error(t("incidents.stats.invalidPeriod"))
     : null;
@@ -453,7 +455,10 @@ export default function IncidentsContent() {
     { enabled: canReadIncidents && filtersReady },
   );
   const { data: breakdown } = useIncidentBreakdown(countFilters, {
-    enabled: canReadIncidents && filtersReady && Boolean(selectedStat),
+    enabled:
+      canReadIncidents &&
+      filtersReady &&
+      (selectedStat === "critical" || selectedStat === "total"),
   });
   const statusCounts = useMemo(
     () =>
@@ -752,10 +757,14 @@ export default function IncidentsContent() {
         selectedStat={selectedStat}
         onSelectStat={handleSelectStat}
         onReview={canReviewIncident ? handleOpenReview : undefined}
-        onAssign={isOfficerRole ? undefined : (inc) => {
-          setSelectedIncident(inc);
-          setIsAssignOpen(true);
-        }}
+        onAssign={
+          !isOfficerRole && canAssignIncident
+            ? (inc) => {
+                setSelectedIncident(inc);
+                setIsAssignOpen(true);
+              }
+            : undefined
+        }
         onFilterStatus={(val) => {
           if (val === "CLOSED") changeListScope("history");
           else if (Object.hasOwn(incidentWorkStatuses, val)) {
@@ -874,7 +883,7 @@ export default function IncidentsContent() {
         selectedIncident={selectedIncident}
         defaultSiteId={siteIdFilter}
         canCloseIncident={canCloseIncident}
-        isCreateOpen={isCreateOpen}
+        isCreateOpen={isCreateOpen && canCreateIncident}
         onCreateOpenChange={setIsCreateOpen}
         createPending={createMutation.isPending}
         onSubmitCreate={async (payload) => {

@@ -215,11 +215,11 @@ export function AuditDetailDrawer({
                 <AuditActionBadge action={detail.action} showCode />
                 {isFailed ? (
                   <span className="inline-flex items-center gap-1 rounded-full border border-danger/30 bg-danger/10 px-2 py-0.5 text-[10px] font-semibold text-danger">
-                    <XCircle className="h-3 w-3" /> FAILED
+                    <XCircle className="h-3 w-3" /> {isVietnamese ? "Thất bại" : "Failed"}
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
-                    <CheckCircle2 className="h-3 w-3" /> SUCCESS
+                  <span className="inline-flex items-center gap-1 rounded-full border border-success/30 bg-success/10 px-2 py-0.5 text-[10px] font-semibold text-success">
+                    <CheckCircle2 className="h-3 w-3" /> {isVietnamese ? "Thành công" : "Success"}
                   </span>
                 )}
               </div>

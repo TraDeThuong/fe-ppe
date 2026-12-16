@@ -295,7 +295,7 @@ export function CameraDeviceAdvancedPanels({
                   <ShieldCheck className="h-4 w-4 text-primary" />
                   <h4 className="text-xs font-extrabold text-foreground">
                     {isVi
-                      ? "Cấu hình An toàn Hiệu lực (Effective Safety Rules)"
+                      ? "Cấu hình An toàn Hiệu lực"
                       : "Effective Resolved Safety Rules"}
                   </h4>
                 </div>

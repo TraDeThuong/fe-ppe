@@ -201,7 +201,7 @@ export function SessionsPanel() {
           </div>
         </div>
 
-        <div className="mt-5 grid grid-cols-2 gap-3">
+        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="flex items-center gap-3 rounded-2xl border border-border/30 bg-transparent p-3.5 shadow-[inset_2px_2px_5px_var(--shadow-dark),inset_-2px_-2px_5px_var(--shadow-light)]">
             <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-border/30 bg-transparent text-emerald-600 shadow-[inset_1px_1px_3px_var(--shadow-dark),inset_-1px_-1px_3px_var(--shadow-light)] dark:text-emerald-400">
               <ShieldCheck className="size-4" />
@@ -257,6 +257,20 @@ export function SessionsPanel() {
           {visibleSessions.map((session, index) => {
             const isCurrent = session.isCurrent;
             const pendingConfirm = confirmId === session.id;
+            const revokingId =
+              typeof revokeSession.variables === "string"
+                ? revokeSession.variables
+                : revokeSession.variables?.id;
+            const isRevokingThis =
+              revokeSession.isPending && revokingId === session.id;
+            const deviceDisplay = session.deviceName
+              ? locale === "vi-VN"
+                ? session.deviceName
+                : session.deviceName
+                    .replace(/Trình duyệt không xác định/g, "Unknown browser")
+                    .replace(/Hệ điều hành không xác định/g, "Unknown OS")
+                    .replace(/\btrên\b/g, "on")
+              : "—";
 
             return (
               <li
@@ -301,7 +315,7 @@ export function SessionsPanel() {
                     <div className="min-w-0 flex-1 pt-0.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="max-w-full truncate text-sm font-bold text-foreground">
-                          {session.deviceName || "—"}
+                          {deviceDisplay}
                         </p>
 
                         {isCurrent && (
@@ -341,7 +355,7 @@ export function SessionsPanel() {
                         disabled={revokeSession.isPending}
                         onClick={() => handleRevoke(session.id)}
                       >
-                        {revokeSession.isPending && pendingConfirm ? (
+                        {isRevokingThis ? (
                           <span className="inline-flex items-center gap-2">
                             <Loader2 className="size-3.5 animate-spin" />
                             {t("security.2fa.working")}

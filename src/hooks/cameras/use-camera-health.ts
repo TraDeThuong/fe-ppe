@@ -5,7 +5,12 @@ import { pickLocaleText } from "@/lib/i18n-runtime";
 import { toast } from "@/lib/toast";
 import { cameraService } from "@/services/camera.service";
 import { cameraKeys } from "./camera.query-keys";
-import type { CameraHealthLogItem, PingCameraResult } from "@/types";
+import type {
+  CameraAuditLogItem,
+  CameraHealthLogItem,
+  PaginationMeta,
+  PingCameraResult,
+} from "@/types";
 
 export function useCameraHealthLogs(
   cameraId: string,
@@ -15,6 +20,19 @@ export function useCameraHealthLogs(
   return useQuery<CameraHealthLogItem[]>({
     queryKey: [...cameraKeys.healthLogs(cameraId), params ?? {}],
     queryFn: () => cameraService.getHealthLogs(cameraId, params),
+    enabled: Boolean(cameraId) && enabled,
+    staleTime: 15 * 1000,
+  });
+}
+
+export function useCameraAuditLogs(
+  cameraId: string,
+  enabled = true,
+  params?: { page?: number; limit?: number },
+) {
+  return useQuery<{ items: CameraAuditLogItem[]; meta?: PaginationMeta }>({
+    queryKey: cameraKeys.auditLogs(cameraId, params),
+    queryFn: () => cameraService.getAuditLogs(cameraId, params),
     enabled: Boolean(cameraId) && enabled,
     staleTime: 15 * 1000,
   });

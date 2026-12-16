@@ -29,6 +29,7 @@ import {
   ServiceDiagnosticDrawer,
   countHealthServices,
   filterHealthServices,
+  getLocalizedServiceName,
   healthSearchPlaceholder,
   resolveHealthFilter,
   useControllableState,
@@ -154,7 +155,7 @@ export function SystemHealthMatrix({
                   }`}
               />
               <span className="font-semibold text-foreground text-xs sm:text-sm">
-                {svc.name}
+                {getLocalizedServiceName(svc, locale)}
               </span>
             </div>
           );
@@ -245,9 +246,9 @@ export function SystemHealthMatrix({
                 className={`h-3.5 w-3.5 ${
                   isDown
                     ? "text-danger"
-                    : lat < 100
+                    : lat < 300
                       ? "text-success"
-                      : lat < 300
+                      : lat < 800
                         ? "text-warning"
                         : "text-danger"
                 }`}
@@ -256,9 +257,9 @@ export function SystemHealthMatrix({
                 className={
                   isDown
                     ? "font-semibold text-danger"
-                    : lat < 100
+                    : lat < 300
                       ? "text-foreground font-semibold"
-                      : lat < 300
+                      : lat < 800
                         ? "text-warning font-semibold"
                         : "text-danger font-semibold"
                 }

@@ -280,7 +280,7 @@ export function IncidentAssignmentOverviewCard({
         data-role-view={
           isAdminRole ? "ADMIN" : isOfficerRole ? "SAFETY_OFFICER" : "SAFETY_MANAGER"
         }
-        className="group relative flex flex-col gap-3.5 overflow-hidden rounded-[22px] border border-white/75 bg-background p-3.5 shadow-[8px_8px_18px_var(--shadow-dark),-8px_-8px_18px_var(--shadow-light)] transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-[10px_12px_24px_var(--shadow-dark),-10px_-10px_22px_var(--shadow-light),0_0_20px_hsl(var(--primary)/0.14)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-3.5"
+        className="group relative flex flex-col gap-3.5 overflow-hidden rounded-[22px] border border-white/75 bg-background p-3.5 shadow-[8px_8px_18px_var(--shadow-dark),-8px_-8px_18px_var(--shadow-light)] transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-[10px_12px_24px_var(--shadow-dark),-10px_-10px_22px_var(--shadow-light),0_0_20px_rgba(var(--primary-rgb),0.14)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-3.5"
       >
         {/* Top Specular Edge */}
         <div
@@ -338,7 +338,7 @@ export function IncidentAssignmentOverviewCard({
             </span>
           </div>
 
-          <span className="inline-flex items-center gap-2 rounded-xl border border-primary/30 bg-background px-3.5 py-2 text-xs font-black tracking-wide text-primary shadow-[4px_4px_9px_var(--shadow-dark),-4px_-4px_9px_var(--shadow-light)] transition-all duration-300 group-hover:border-transparent group-hover:bg-gradient-to-r group-hover:from-primary group-hover:to-accent group-hover:text-primary-foreground group-hover:shadow-[0_4px_16px_hsl(var(--primary)/0.35)]">
+          <span className="inline-flex items-center gap-2 rounded-xl border border-primary/30 bg-background px-3.5 py-2 text-xs font-black tracking-wide text-primary shadow-[4px_4px_9px_var(--shadow-dark),-4px_-4px_9px_var(--shadow-light)] transition-all duration-300 group-hover:border-transparent group-hover:bg-gradient-to-r group-hover:from-primary group-hover:to-accent group-hover:text-primary-foreground group-hover:shadow-[0_4px_16px_rgba(var(--primary-rgb),0.35)]">
             <span>{isVietnamese ? "Bàn Điều phối" : "Dispatch Board"}</span>
             <ArrowRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-0.5" />
           </span>
@@ -354,14 +354,14 @@ export function IncidentAssignmentOverviewCard({
       data-role-view={
         isAdminRole ? "ADMIN" : isOfficerRole ? "SAFETY_OFFICER" : "SAFETY_MANAGER"
       }
-      className="group relative block overflow-hidden rounded-[28px] sm:rounded-[34px] border border-white/85 bg-background p-1.5 shadow-[12px_12px_28px_var(--shadow-dark),-12px_-12px_28px_var(--shadow-light)] transition-all duration-500 hover:-translate-y-1.5 hover:border-primary/45 hover:shadow-[16px_22px_40px_var(--shadow-dark),-14px_-14px_30px_var(--shadow-light),0_0_36px_hsl(var(--primary)/0.2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 dark:border-white/10"
+      className="group relative block overflow-hidden rounded-[28px] sm:rounded-[34px] border border-white/85 bg-background p-1.5 shadow-[12px_12px_28px_var(--shadow-dark),-12px_-12px_28px_var(--shadow-light)] transition-all duration-500 hover:-translate-y-1.5 hover:border-primary/45 hover:shadow-[16px_22px_40px_var(--shadow-dark),-14px_-14px_30px_var(--shadow-light),0_0_36px_rgba(var(--primary-rgb),0.2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 dark:border-white/10"
     >
       {/* INNER CNC-MACHINED BEZEL */}
       <div className="relative overflow-hidden rounded-[23px] sm:rounded-[28px] border border-[var(--shadow-dark)]/15 bg-background/95 p-4 sm:p-6">
         {/* 1. Tactical Micro-Dot Matrix */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-[0.045] dark:opacity-[0.07] [background-image:radial-gradient(hsl(var(--primary))_1px,transparent_1px)] [background-size:16px_16px] [mask-image:radial-gradient(ellipse_at_top_right,black_35%,transparent_75%)]"
+          className="pointer-events-none absolute inset-0 opacity-[0.045] dark:opacity-[0.07] [background-image:radial-gradient(var(--primary)_1px,transparent_1px)] [background-size:16px_16px] [mask-image:radial-gradient(ellipse_at_top_right,black_35%,transparent_75%)]"
         />
 
         {/* 2. Top Specular Laser Edge */}
@@ -398,13 +398,13 @@ export function IncidentAssignmentOverviewCard({
               {/* Live Radar Beacon */}
               <span className="absolute -right-1 -top-1 flex h-3.5 w-3.5 items-center justify-center">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-80" />
-                <span className="relative inline-flex h-3 w-3 rounded-full border-2 border-background bg-gradient-to-tr from-primary to-accent shadow-[0_0_8px_hsl(var(--primary))]" />
+                <span className="relative inline-flex h-3 w-3 rounded-full border-2 border-background bg-gradient-to-tr from-primary to-accent shadow-[0_0_8px_var(--primary)]" />
               </span>
             </div>
 
             <div className="min-w-0 flex-1 space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-gradient-to-r from-primary/15 via-primary/10 to-accent/20 px-3 py-0.5 text-[10px] font-black uppercase tracking-[0.14em] text-primary shadow-[0_2px_8px_hsl(var(--primary)/0.12)]">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-gradient-to-r from-primary/15 via-primary/10 to-accent/20 px-3 py-0.5 text-[10px] font-black uppercase tracking-[0.14em] text-primary shadow-[0_2px_8px_rgba(var(--primary-rgb),0.12)]">
                   <span className="h-1.5 w-1.5 rounded-full bg-gradient-to-r from-primary to-accent" />
                   {roleHeader.badge}
                 </span>
@@ -445,7 +445,7 @@ export function IncidentAssignmentOverviewCard({
             <div
               className={`relative flex items-center gap-4 rounded-[22px] border border-white/65 bg-background px-4 py-2.5 shadow-[inset_4px_4px_9px_var(--shadow-dark),inset_-4px_-4px_9px_var(--shadow-light)] transition-all duration-300 group-hover:border-primary/40 dark:border-white/5 ${roleHeader.heroToneClass}`}
             >
-              <div className="h-9 w-1.5 rounded-full bg-gradient-to-b from-primary via-accent to-primary shadow-[0_0_10px_hsl(var(--primary)/0.5)]" />
+              <div className="h-9 w-1.5 rounded-full bg-gradient-to-b from-primary via-accent to-primary shadow-[0_0_10px_rgba(var(--primary-rgb),0.5)]" />
 
               <div className="text-left lg:text-right">
                 <span className="block text-[10px] font-black uppercase tracking-[0.12em] text-foreground/80">
@@ -502,7 +502,7 @@ export function IncidentAssignmentOverviewCard({
                   : `Assigned across ${summary.activeOfficersCount} active Safety Officers`,
                 gradient: "from-primary via-accent to-primary",
                 textColor: "text-primary",
-                glowColor: "shadow-[0_0_12px_hsl(var(--primary)/0.35)]",
+                glowColor: "shadow-[0_0_12px_rgba(var(--primary-rgb),0.35)]",
               },
               {
                 key: "admin-3",
@@ -550,7 +550,7 @@ export function IncidentAssignmentOverviewCard({
                     : "Batch dispatch groups from Safety Manager",
                   gradient: "from-primary via-accent to-primary",
                   textColor: "text-primary",
-                  glowColor: "shadow-[0_0_12px_hsl(var(--primary)/0.35)]",
+                  glowColor: "shadow-[0_0_12px_rgba(var(--primary-rgb),0.35)]",
                 },
                 {
                   key: "officer-3",
@@ -597,7 +597,7 @@ export function IncidentAssignmentOverviewCard({
                     : "Track field progress & reassign officers",
                   gradient: "from-primary via-accent to-primary",
                   textColor: "text-primary",
-                  glowColor: "shadow-[0_0_12px_hsl(var(--primary)/0.35)]",
+                  glowColor: "shadow-[0_0_12px_rgba(var(--primary-rgb),0.35)]",
                 },
                 {
                   key: "mgr-3",
@@ -738,7 +738,7 @@ export function IncidentAssignmentOverviewCard({
             )}
           </div>
 
-          <span className="relative inline-flex items-center gap-2 overflow-hidden rounded-full border border-primary/30 bg-background px-4 py-2 text-xs font-black tracking-wide text-primary shadow-[4px_4px_9px_var(--shadow-dark),-4px_-4px_9px_var(--shadow-light)] transition-all duration-300 group-hover:border-transparent group-hover:bg-gradient-to-r group-hover:from-primary group-hover:to-accent group-hover:text-primary-foreground group-hover:shadow-[0_6px_20px_hsl(var(--primary)/0.4)]">
+          <span className="relative inline-flex items-center gap-2 overflow-hidden rounded-full border border-primary/30 bg-background px-4 py-2 text-xs font-black tracking-wide text-primary shadow-[4px_4px_9px_var(--shadow-dark),-4px_-4px_9px_var(--shadow-light)] transition-all duration-300 group-hover:border-transparent group-hover:bg-gradient-to-r group-hover:from-primary group-hover:to-accent group-hover:text-primary-foreground group-hover:shadow-[0_6px_20px_rgba(var(--primary-rgb),0.4)]">
             <span>{roleHeader.ctaText}</span>
             <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 transition-colors duration-300 group-hover:bg-white/20">
               <ArrowRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-0.5" />

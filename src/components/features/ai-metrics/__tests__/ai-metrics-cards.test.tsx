@@ -51,14 +51,14 @@ describe("ai-metrics cards", () => {
     assert.ok(html.includes("animate-pulse"));
   });
 
-  it("LatencyChartCard loading skeleton has 6 KPI tiles matching the real 6-column grid", () => {
+  it("LatencyChartCard loading skeleton has 4 KPI tiles matching the 4-column grid", () => {
     const html = renderWithProviders(
       React.createElement(LatencyChartCard, { loading: true }),
     );
-    assert.ok(html.includes("grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6"));
-    assert.ok(!html.includes("xl:grid-cols-4"));
+    assert.ok(html.includes("grid grid-cols-2 gap-3 lg:grid-cols-4"));
+    assert.ok(!html.includes("xl:grid-cols-6"));
     const tiles = html.match(/h-28 rounded-\[17px\] bg-muted\/40/g) ?? [];
-    assert.equal(tiles.length, 6);
+    assert.equal(tiles.length, 4);
   });
 
   it("computeLatencyStatBarWidth scales E2E alert latency against the 2000 ms SLA", () => {
@@ -189,7 +189,7 @@ describe("ai-metrics cards", () => {
       }),
     );
 
-    assert.ok(html.includes("STAGING"));
+    assert.ok(html.includes("Thử nghiệm"));
     assert.ok(!html.includes("Archived"));
   });
 
@@ -286,6 +286,7 @@ describe("ai-metrics cards", () => {
                 id: "v-archived",
                 modelId: "m-active",
                 version: "1.0.0",
+                modelPath: "models/yolo_ppe_v1.pt",
                 framework: "PyTorch",
                 inputSize: "640x640",
                 status: "ARCHIVED",
@@ -296,7 +297,7 @@ describe("ai-metrics cards", () => {
         ],
       }),
     );
-    assert.ok(html.includes("rollback"));
+    assert.ok(html.includes("Khôi phục về phiên bản đã lưu trữ này"));
     assert.ok(!html.includes("Ngưng sử dụng"));
   });
 
@@ -356,7 +357,8 @@ describe("ai-metrics cards", () => {
     );
 
     assert.equal(MODEL_PATH_REGEX.test("models/best.pt"), true);
-    assert.equal(MODEL_PATH_REGEX.test("s3://ppe-models/v2/yolo.onnx"), true);
+    assert.equal(MODEL_PATH_REGEX.test("models/best.onnx"), true);
+    assert.equal(MODEL_PATH_REGEX.test("s3://ppe-models/v2/yolo.onnx"), false);
     assert.equal(MODEL_PATH_REGEX.test("models/../secret.pt"), false);
     assert.equal(MODEL_PATH_REGEX.test("/etc/passwd"), false);
     assert.equal(MODEL_PATH_REGEX.test("models/best.txt"), false);
@@ -397,7 +399,8 @@ describe("ai-metrics cards", () => {
     );
 
     assert.ok(html.includes("85.0"));
-    assert.ok(html.includes("NO_HELMET"));
+    assert.ok(html.includes("Không đội mũ bảo hộ"));
+    assert.ok(!html.includes("NO_HELMET"));
     assert.ok(html.includes("60.0%"));
     assert.ok(html.includes("Giải thích"));
   });
@@ -408,7 +411,8 @@ describe("ai-metrics cards", () => {
         canReadReporting: false,
       }),
     );
-    assert.ok(html.includes("PPE_REPORTING_READ"));
+    assert.ok(html.includes("Cần quyền xem thống kê báo cáo"));
+    assert.ok(!html.includes("PPE_REPORTING_READ"));
   });
 
   it("CameraAiHealthCard merges telemetry rows with camera metadata and incident rankings", () => {

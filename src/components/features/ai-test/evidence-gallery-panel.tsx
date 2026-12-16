@@ -39,35 +39,12 @@ import {
   type EvidenceSourceFilter,
 } from "./ai-test-utils";
 import { EvidencePairCard } from "./evidence-pair-card";
+import { NM } from "./nm-styles";
 import type { EvidenceItem, ViolationFilterType } from "@/types/ai-test.types";
 
 type GalleryViewMode = "grid" | "grouped";
 
 const PAGE_SIZE = 12;
-
-const NM = {
-  chassis:
-    "bg-background " +
-    "shadow-[14px_14px_28px_rgba(0,0,0,0.12),-14px_-14px_28px_rgba(255,255,255,0.75),inset_1px_1px_2px_rgba(255,255,255,0.6)] " +
-    "dark:shadow-[14px_14px_28px_rgba(0,0,0,0.55),-10px_-10px_24px_rgba(255,255,255,0.04),inset_1px_1px_1px_rgba(255,255,255,0.07)] " +
-    "border border-white/40 dark:border-white/[0.06]",
-  extruded:
-    "bg-background " +
-    "shadow-[6px_6px_12px_rgba(0,0,0,0.09),-6px_-6px_12px_rgba(255,255,255,0.75),inset_1px_1px_1px_rgba(255,255,255,0.5)] " +
-    "dark:shadow-[6px_6px_12px_rgba(0,0,0,0.45),-5px_-5px_10px_rgba(255,255,255,0.03)] " +
-    "border border-white/40 dark:border-white/[0.05]",
-  recessed:
-    "bg-background/80 " +
-    "shadow-[inset_5px_5px_10px_rgba(0,0,0,0.11),inset_-5px_-5px_10px_rgba(255,255,255,0.7)] " +
-    "dark:shadow-[inset_5px_5px_10px_rgba(0,0,0,0.55),inset_-4px_-4px_8px_rgba(255,255,255,0.03)] " +
-    "border border-black/[0.04] dark:border-white/[0.03]",
-  tactileBtn:
-    "bg-background " +
-    "shadow-[5px_5px_10px_rgba(0,0,0,0.1),-5px_-5px_10px_rgba(255,255,255,0.8)] " +
-    "dark:shadow-[5px_5px_10px_rgba(0,0,0,0.48),-4px_-4px_8px_rgba(255,255,255,0.03)] " +
-    "active:shadow-[inset_3px_3px_6px_rgba(0,0,0,0.14)] " +
-    "border border-white/50 dark:border-white/[0.06] transition-all cursor-pointer",
-};
 
 export interface EvidenceGalleryPanelProps {
   items: EvidenceItem[];

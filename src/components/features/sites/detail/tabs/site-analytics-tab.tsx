@@ -688,17 +688,17 @@ function SiteAnalyticsContent({ site }: SiteAnalyticsTabProps) {
                     >
                       <div className="flex items-center justify-between">
                         <p className="font-extrabold text-foreground">
-                          {row.key === "OTHER" ? typeLabels.OTHER : row.key}
+                          {riskLabels[row.key] ?? typeLabels[row.key] ?? (row.key === "OTHER" ? typeLabels.OTHER : row.key)}
                         </p>
                         <span className="font-mono text-xs font-black text-primary">
                           {row.actualMttrMinutes == null
                             ? "—"
-                            : `${row.actualMttrMinutes.toFixed(1)}m`}{" "}
+                            : `${row.actualMttrMinutes.toFixed(1)} ${vi ? "phút" : "m"}`}{" "}
                           <span className="font-normal text-muted-foreground">
                             /{" "}
                             {row.targetSlaMinutes == null
                               ? "—"
-                              : `${row.targetSlaMinutes}m`}
+                              : `${row.targetSlaMinutes} ${vi ? "phút" : "m"}`}
                           </span>
                         </span>
                       </div>

@@ -176,5 +176,19 @@ describe("navigation helpers (activePrefix, maintenance bypass, MAINTENANCE_READ
       isMaintenanceBypassed({ role: "USER", permissions: ["MAINTENANCE_READ"] }),
       false,
     );
+    assert.equal(
+      isMaintenanceBypassed(
+        { role: "SAFETY_OFFICER", permissions: [] },
+        { canBypass: true },
+      ),
+      true,
+    );
+    assert.equal(
+      isMaintenanceBypassed(
+        { role: "ADMIN", permissions: [] },
+        { canBypass: false },
+      ),
+      false,
+    );
   });
 });

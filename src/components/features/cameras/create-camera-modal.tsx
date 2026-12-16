@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Camera, Loader2, Plus, RefreshCw } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/contexts/AuthContext";
 import { useCamerasCatalog } from "@/hooks/cameras";
 import { useCan } from "@/hooks/use-can";
 import { useSitesCatalog, useSiteZones } from "@/hooks/sites";
@@ -12,6 +13,7 @@ import {
   isCodeTaken,
   sanitizeManualCode,
 } from "@/lib/code-generator";
+import { isAdminRole } from "@/lib/roles";
 import { useLocale } from "@/providers/locale-provider";
 import { hasMaskedCredentials } from "./camera-live-helpers";
 import { CameraVideoUploadField } from "./camera-video-upload-field";
@@ -40,6 +42,9 @@ export function CreateCameraModal({
 }: CreateCameraModalProps) {
   const { t, locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
+  const formId = useId();
+  const { user } = useAuth();
+  const isAdmin = isAdminRole(user?.role);
   const can = useCan();
   const canReadSites = can("PPE_SITE_READ");
   const canReadZones = can("PPE_ZONE_READ");
@@ -72,6 +77,7 @@ export function CreateCameraModal({
   const [description, setDescription] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [videoUploading, setVideoUploading] = useState(false);
+  const [demoMode, setDemoMode] = useState(false);
 
   const { data: zones = [] } = useSiteZones(
     siteId,
@@ -79,8 +85,12 @@ export function CreateCameraModal({
   );
 
   // Chỉ khởi tạo giá trị mặc định khi mở modal (không đặt siteId trong deps để tránh tự snap back)
+  // Đặt lại chế độ trình diễn về mặc định tắt mỗi khi đóng/mở modal
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setDemoMode(false);
+      return;
+    }
     setError(null);
     if (defaultSiteId) {
       setSiteId(defaultSiteId);
@@ -238,10 +248,15 @@ export function CreateCameraModal({
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {/* Camera Name */}
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <label
+              htmlFor={`${formId}-name`}
+              className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+            >
               {isVietnamese ? "Tên Camera" : "Camera Name"} <span className="text-danger">*</span>
             </label>
             <input
+              id={`${formId}-name`}
+              name="name"
               type="text"
               value={name}
               onChange={(e) => handleNameChange(e.target.value)}
@@ -255,7 +270,10 @@ export function CreateCameraModal({
           {/* Camera Code */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
-              <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <label
+                htmlFor={`${formId}-code`}
+                className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+              >
                 {isVietnamese ? "Mã Camera" : "Camera Code"}
               </label>
               <button
@@ -274,6 +292,8 @@ export function CreateCameraModal({
               </button>
             </div>
             <input
+              id={`${formId}-code`}
+              name="code"
               type="text"
               value={code}
               onChange={(e) => {
@@ -308,10 +328,15 @@ export function CreateCameraModal({
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {/* Site Selection */}
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <label
+              htmlFor={`${formId}-site`}
+              className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+            >
               {isVietnamese ? "Công trường" : "Site"} <span className="text-danger">*</span>
             </label>
             <select
+              id={`${formId}-site`}
+              name="siteId"
               value={siteId}
               onChange={(e) => {
                 setSiteId(e.target.value);
@@ -366,10 +391,15 @@ export function CreateCameraModal({
 
           {/* Zone Selection */}
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              {isVietnamese ? "Phân khu (Tùy chọn)" : "Zone (Optional)"}
+            <label
+              htmlFor={`${formId}-zone`}
+              className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+            >
+              {isVietnamese ? "Phân khu" : "Zone"}
             </label>
             <select
+              id={`${formId}-zone`}
+              name="zoneId"
               value={zoneId}
               onChange={(e) => setZoneId(e.target.value)}
               className="w-full rounded-xl border border-border/50 bg-background/50 px-3.5 py-2.5 text-xs shadow-nm-inset focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
@@ -388,28 +418,38 @@ export function CreateCameraModal({
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {/* Source Type */}
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <label
+              htmlFor={`${formId}-source-type`}
+              className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+            >
               {isVietnamese ? "Giao thức luồng" : "Stream Protocol"}
             </label>
             <select
+              id={`${formId}-source-type`}
+              name="sourceType"
               value={sourceType}
               onChange={(e) => setSourceType(e.target.value as CameraSourceType)}
               className="w-full rounded-xl border border-border/50 bg-background/50 px-3.5 py-2.5 text-xs shadow-nm-inset focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
               disabled={loading}
             >
-              <option value="RTSP">RTSP (Real-Time Streaming)</option>
-              <option value="HLS">HLS (HTTP Live Streaming)</option>
-              <option value="HTTP">HTTP (MJPEG / Web Stream)</option>
-              <option value="FILE">FILE (Video Archive / MP4)</option>
+              <option value="RTSP">RTSP</option>
+              <option value="HLS">HLS</option>
+              <option value="HTTP">HTTP</option>
+              <option value="FILE">{isVietnamese ? "Tệp video MP4" : "FILE (Video MP4)"}</option>
             </select>
           </div>
 
           {/* Location */}
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <label
+              htmlFor={`${formId}-location`}
+              className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+            >
               {isVietnamese ? "Vị trí lắp đặt" : "Physical Location / Floor"}
             </label>
             <input
+              id={`${formId}-location`}
+              name="location"
               type="text"
               value={location}
               onChange={(e) => setLocation(e.target.value)}
@@ -423,14 +463,19 @@ export function CreateCameraModal({
         {/* Stream URL */}
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-1">
-            <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              {isVietnamese ? "Địa chỉ URL Luồng Stream" : "Stream URL Endpoint"} <span className="text-danger">*</span>
+            <label
+              htmlFor={`${formId}-stream-url`}
+              className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+            >
+              {isVietnamese ? "Địa chỉ URL luồng video" : "Stream URL Endpoint"} <span className="text-danger">*</span>
             </label>
             <span className="text-[11px] text-muted-foreground/80">
-              {isVietnamese ? "Hỗ trợ RTSP, HLS/WebRTC, YouTube, HTTPS" : "Supports RTSP, HLS/WebRTC, YouTube, HTTPS"}
+              {isVietnamese ? "Hỗ trợ RTSP, HLS, HTTP, Tệp video" : "Supports RTSP, HLS, HTTP, Video File"}
             </span>
           </div>
           <input
+            id={`${formId}-stream-url`}
+            name="streamUrl"
             ref={streamUrlInputRef}
             type="text"
             value={streamUrl}
@@ -441,80 +486,108 @@ export function CreateCameraModal({
             required
           />
 
-          {/* Quick presets for testing */}
-          <div className="flex flex-wrap items-center gap-1.5 pt-1">
-            <span className="text-[10px] text-muted-foreground">
-              {isVietnamese ? "Chọn nhanh để test:" : "Quick test presets:"}
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                setStreamUrl("https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4");
-                setSourceType("FILE");
-                const nextName = name.trim() || (isVietnamese ? "Camera Giàn Giáo Test" : "Scaffolding Test Camera");
-                if (!name.trim()) setName(nextName);
-                if (!isCodeManual || !code.trim() || isCodeTaken(code, existingCameraCodes)) {
-                  handleRandomizeCode("TEST-MP4");
-                }
-              }}
-              className="rounded-lg border border-border/50 bg-surface px-2 py-0.5 text-[10px] text-foreground/80 hover:bg-surface-elevated transition"
-            >
-              {isVietnamese ? "Mẫu HTTPS .mp4 (AI Live)" : "Sample HTTPS .mp4 (AI Live)"}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setStreamUrl("https://www.youtube.com/watch?v=1-iS7LArMPA");
-                setSourceType("HTTP");
-                const nextName = name.trim() || (isVietnamese ? "Camera Công Trường YouTube Live" : "Construction Site YouTube Live");
-                if (!name.trim()) setName(nextName);
-                if (!isCodeManual || !code.trim() || isCodeTaken(code, existingCameraCodes)) {
-                  handleRandomizeCode("YOUTUBE");
-                }
-              }}
-              className="rounded-lg border border-border/50 bg-surface px-2 py-0.5 text-[10px] text-foreground/80 hover:bg-surface-elevated transition"
-            >
-              YouTube Live (HTTP)
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setStreamUrl("rtsp://admin:Pass1234@192.168.1.100:554/stream1");
-                setSourceType("RTSP");
-                const nextName = name.trim() || (isVietnamese ? "Camera Cổng Chính RTSP" : "Main Gate RTSP Camera");
-                if (!name.trim()) setName(nextName);
-                if (!isCodeManual || !code.trim() || isCodeTaken(code, existingCameraCodes)) {
-                  handleRandomizeCode("RTSP");
-                }
-              }}
-              className="rounded-lg border border-border/50 bg-surface px-2 py-0.5 text-[10px] text-foreground/80 hover:bg-surface-elevated transition"
-            >
-              {isVietnamese ? "Luồng RTSP thực" : "Real RTSP Stream"}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setStreamUrl(WEBCAM_RTSP_TEMPLATE);
-                setSourceType("RTSP");
-                const nextName = name.trim() || (isVietnamese ? "Webcam laptop (test)" : "Laptop webcam (test)");
-                if (!name.trim()) setName(nextName);
-                if (!isCodeManual || !code.trim() || isCodeTaken(code, existingCameraCodes)) {
-                  handleRandomizeCode("WEBCAM");
-                }
-                // Bôi đen sẵn <IP-LAN> để gõ đè IP ngay
-                requestAnimationFrame(() => {
-                  const input = streamUrlInputRef.current;
-                  if (!input) return;
-                  const start = WEBCAM_RTSP_TEMPLATE.indexOf(WEBCAM_IP_PLACEHOLDER);
-                  input.focus();
-                  input.setSelectionRange(start, start + WEBCAM_IP_PLACEHOLDER.length);
-                });
-              }}
-              className="rounded-lg border border-border/50 bg-surface px-2 py-0.5 text-[10px] text-foreground/80 hover:bg-surface-elevated transition"
-            >
-              {isVietnamese ? "Test bằng webcam" : "Test with webcam"}
-            </button>
-          </div>
+          {/* Admin-only Demo / Test mode toggle + Quick presets */}
+          {isAdmin && (
+            <div className="space-y-2 pt-1">
+              <div className="flex items-center justify-between rounded-xl border border-border/40 bg-background/40 px-3 py-1.5">
+                <span className="text-[11px] font-medium text-muted-foreground">
+                  {isVietnamese ? "Chế độ Trình diễn / Kiểm thử" : "Demo / Test Mode"}
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={demoMode}
+                  aria-label={isVietnamese ? "Chế độ Trình diễn / Kiểm thử" : "Demo / Test Mode"}
+                  onClick={() => setDemoMode((prev) => !prev)}
+                  className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
+                    demoMode ? "bg-primary" : "bg-foreground/20"
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-3.5 w-3.5 transform rounded-full bg-background shadow transition-transform ${
+                      demoMode ? "translate-x-4" : "translate-x-1"
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {demoMode && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10px] text-muted-foreground">
+                    {isVietnamese ? "Nguồn mẫu nhanh:" : "Quick test presets:"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStreamUrl("https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4");
+                      setSourceType("FILE");
+                      const nextName = name.trim() || (isVietnamese ? "Camera Giàn Giáo Thử nghiệm" : "Scaffolding Test Camera");
+                      if (!name.trim()) setName(nextName);
+                      if (!isCodeManual || !code.trim() || isCodeTaken(code, existingCameraCodes)) {
+                        handleRandomizeCode("TEST-MP4");
+                      }
+                    }}
+                    className="rounded-lg border border-border/50 bg-surface px-2 py-0.5 text-[10px] text-foreground/80 hover:bg-surface-elevated transition"
+                  >
+                    {isVietnamese ? "Mẫu HTTPS MP4" : "Sample HTTPS MP4"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStreamUrl("https://www.youtube.com/watch?v=1-iS7LArMPA");
+                      setSourceType("HTTP");
+                      const nextName = name.trim() || (isVietnamese ? "Camera Công Trường YouTube" : "Construction Site YouTube Live");
+                      if (!name.trim()) setName(nextName);
+                      if (!isCodeManual || !code.trim() || isCodeTaken(code, existingCameraCodes)) {
+                        handleRandomizeCode("YOUTUBE");
+                      }
+                    }}
+                    className="rounded-lg border border-border/50 bg-surface px-2 py-0.5 text-[10px] text-foreground/80 hover:bg-surface-elevated transition"
+                  >
+                    YouTube Live
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStreamUrl("rtsp://admin:Pass1234@192.168.1.100:554/stream1");
+                      setSourceType("RTSP");
+                      const nextName = name.trim() || (isVietnamese ? "Camera Cổng Chính RTSP" : "Main Gate RTSP Camera");
+                      if (!name.trim()) setName(nextName);
+                      if (!isCodeManual || !code.trim() || isCodeTaken(code, existingCameraCodes)) {
+                        handleRandomizeCode("RTSP");
+                      }
+                    }}
+                    className="rounded-lg border border-border/50 bg-surface px-2 py-0.5 text-[10px] text-foreground/80 hover:bg-surface-elevated transition"
+                  >
+                    {isVietnamese ? "Luồng RTSP mẫu" : "Sample RTSP Stream"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStreamUrl(WEBCAM_RTSP_TEMPLATE);
+                      setSourceType("RTSP");
+                      const nextName = name.trim() || (isVietnamese ? "Webcam máy tính" : "Laptop webcam");
+                      if (!name.trim()) setName(nextName);
+                      if (!isCodeManual || !code.trim() || isCodeTaken(code, existingCameraCodes)) {
+                        handleRandomizeCode("WEBCAM");
+                      }
+                      // Bôi đen sẵn <IP-LAN> để gõ đè IP ngay
+                      requestAnimationFrame(() => {
+                        const input = streamUrlInputRef.current;
+                        if (!input) return;
+                        const start = WEBCAM_RTSP_TEMPLATE.indexOf(WEBCAM_IP_PLACEHOLDER);
+                        input.focus();
+                        input.setSelectionRange(start, start + WEBCAM_IP_PLACEHOLDER.length);
+                      });
+                    }}
+                    className="rounded-lg border border-border/50 bg-surface px-2 py-0.5 text-[10px] text-foreground/80 hover:bg-surface-elevated transition"
+                  >
+                    {isVietnamese ? "Thử bằng webcam" : "Test with webcam"}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
           <CameraVideoUploadField
             siteId={siteId || defaultSiteId}
             isVietnamese={isVietnamese}
@@ -550,10 +623,15 @@ export function CreateCameraModal({
 
         {/* Description */}
         <div className="space-y-1.5">
-          <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          <label
+            htmlFor={`${formId}-description`}
+            className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+          >
             {isVietnamese ? "Mô tả / Ghi chú kỹ thuật" : "Technical Notes & Description"}
           </label>
           <textarea
+            id={`${formId}-description`}
+            name="description"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder={isVietnamese ? "Ghi chú về góc quay camera, phần cứng, thông số kết nối..." : "Notes on camera angle, hardware, connectivity..."}

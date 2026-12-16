@@ -200,7 +200,7 @@ export function AppSidebar({
       <nav
         aria-label={isVietnamese ? "Điều hướng chính" : "Main navigation"}
         className={[
-          "relative z-10 flex-1 space-y-3 overflow-x-hidden overflow-y-auto py-3",
+          "relative z-10 flex-1 space-y-3 overflow-x-hidden overflow-y-auto pt-3 pb-6",
           iconOnly ? "px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : "px-3",
         ].join(" ")}
       >

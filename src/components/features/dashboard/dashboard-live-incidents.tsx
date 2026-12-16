@@ -431,7 +431,7 @@ export function DashboardLiveIncidents({
             <span
               className={`flex size-3.5 items-center justify-center rounded-[5px] transition-all ${
                 allPendingSelected
-                  ? "bg-primary text-primary-foreground shadow-[0_0_8px_hsl(var(--primary)/0.5)]"
+                  ? "bg-primary text-primary-foreground shadow-[0_0_8px_rgba(var(--primary-rgb),0.5)]"
                   : "bg-background shadow-[inset_1.5px_1.5px_3px_var(--shadow-dark),inset_-1.5px_-1.5px_3px_var(--shadow-light)]"
               }`}
             >
@@ -563,7 +563,7 @@ export function DashboardLiveIncidents({
       <div className="mt-3 space-y-2.5 rounded-[16px] bg-background p-3 shadow-[4px_4px_9px_var(--shadow-dark),-4px_-4px_9px_var(--shadow-light)]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="flex size-2 rounded-full bg-primary shadow-[0_0_8px_hsl(var(--primary))]" />
+            <span className="flex size-2 rounded-full bg-primary shadow-[0_0_8px_var(--primary)]" />
             <span className="text-xs font-extrabold text-foreground">
               {isVietnamese
                 ? `Đã chọn ${activeSelectedIds.length} sự cố chờ duyệt`
@@ -741,7 +741,7 @@ export function DashboardLiveIncidents({
                       onClick={() => toggleSelectMany(clusterPendingIds)}
                       className={`flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-[7px] transition-all ${
                         isSelected
-                          ? "bg-primary text-primary-foreground shadow-[0_0_8px_hsl(var(--primary)/0.5)]"
+                          ? "bg-primary text-primary-foreground shadow-[0_0_8px_rgba(var(--primary-rgb),0.5)]"
                           : "bg-background shadow-[inset_2px_2px_4px_var(--shadow-dark),inset_-2px_-2px_4px_var(--shadow-light)]"
                       }`}
                     >
@@ -993,7 +993,7 @@ export function DashboardLiveIncidents({
         <span
           className={`size-1.5 rounded-full ${
             isRealtimeConnected
-              ? "bg-primary shadow-[0_0_6px_hsl(var(--primary))]"
+              ? "bg-primary shadow-[0_0_6px_var(--primary)]"
               : "bg-muted-foreground/50"
           }`}
         />

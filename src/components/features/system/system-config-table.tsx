@@ -1,11 +1,15 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type { ColumnDef, PaginationState } from "@tanstack/react-table";
-import { Check, Copy, Edit2, Globe, Lock, Trash2 } from "lucide-react";
+import { Check, Copy, Edit2, Eye, EyeOff, Globe, Lock, Trash2 } from "lucide-react";
 import { Table, TableContent, TableToolbar, TableRefresh, type TableProps, TablePagination, type TableFeatureSet } from "@/components/ui/table";
 
 import { useLocale } from "@/providers/locale-provider";
+import {
+  isRedactedConfigValue,
+  isSensitiveSystemConfig,
+} from "@/lib/system-config";
 import { toast } from "@/lib/toast";
 import type { SystemConfigItem } from "@/types";
 
@@ -41,19 +45,39 @@ export function SystemConfigTable({
   const { t, locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [revealedKeys, setRevealedKeys] = useState<Record<string, boolean>>({});
 
   const totalPages = Math.max(1, Math.ceil(totalItems / (pageSize || 10)));
 
-  const handleCopy = (key: string) => {
-    navigator.clipboard.writeText(key);
-    setCopiedKey(key);
-    toast.success(
-      t("system.configs.copiedKey", { key }) || (isVietnamese ? `Đã sao chép khóa: ${key}` : `Copied key: ${key}`)
-    );
-    setTimeout(() => {
-      setCopiedKey(null);
-    }, 2000);
-  };
+  const handleCopy = useCallback(
+    async (key: string) => {
+      try {
+        if (typeof navigator === "undefined" || !navigator.clipboard) {
+          throw new Error("Clipboard unavailable");
+        }
+        await navigator.clipboard.writeText(key);
+        setCopiedKey(key);
+        toast.success(
+          t("system.configs.copiedKey", { key }) ||
+            (isVietnamese ? `Đã sao chép khóa: ${key}` : `Copied key: ${key}`),
+        );
+        setTimeout(() => {
+          setCopiedKey((prev) => (prev === key ? null : prev));
+        }, 2000);
+      } catch {
+        toast.error(
+          isVietnamese
+            ? "Không thể sao chép vào khay nhớ tạm."
+            : "Failed to copy to clipboard.",
+        );
+      }
+    },
+    [t, isVietnamese],
+  );
+
+  const toggleReveal = useCallback((key: string) => {
+    setRevealedKeys((prev) => ({ ...prev, [key]: !prev[key] }));
+  }, []);
 
   const paginationState: PaginationState = useMemo(
     () => ({
@@ -130,7 +154,53 @@ export function SystemConfigTable({
         accessorKey: "value",
         header: t("system.configs.tableValue"),
         cell: ({ row }) => {
-          const val = row.original.value;
+          const item = row.original;
+          const val = item.value;
+          const isRedacted = isRedactedConfigValue(val);
+          const isSensitive = isSensitiveSystemConfig(item);
+          const isRevealed = Boolean(revealedKeys[item.key]);
+
+          if (isSensitive) {
+            if (isRedacted) {
+              return (
+                <div className="inline-flex items-center gap-1.5">
+                  <span className="font-mono text-xs tracking-wider text-muted-foreground select-none">
+                    ••••••••••••
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-full border border-border/50 bg-muted/50 px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                    <Lock className="h-2.5 w-2.5" />
+                    {t("system.configs.redacted")}
+                  </span>
+                </div>
+              );
+            }
+
+            const renderedValue =
+              typeof val === "object" && val !== null
+                ? JSON.stringify(val)
+                : String(val ?? "");
+            return (
+              <div className="inline-flex items-center gap-1.5 max-w-[230px]">
+                <span
+                  className={`font-mono text-xs truncate ${
+                    isRevealed ? "text-foreground/90 select-all" : "tracking-wider text-muted-foreground select-none"
+                  }`}
+                >
+                  {isRevealed ? renderedValue : "••••••••••••"}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => toggleReveal(item.key)}
+                  className="rounded p-1 text-muted-foreground hover:bg-surface-elevated hover:text-foreground transition shrink-0"
+                  title={isRevealed ? t("system.configs.hideSecret") : t("system.configs.revealSecret")}
+                  aria-label={isRevealed ? t("system.configs.hideSecret") : t("system.configs.revealSecret")}
+                >
+                  {isRevealed ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                </button>
+              </div>
+            );
+          }
+
           if (typeof val === "boolean") {
             return (
               <span
@@ -229,12 +299,12 @@ export function SystemConfigTable({
               );
             },
             size: 80,
-
+            meta: { stickyRight: true },
           },
         ]
         : []),
     ];
-  }, [t, copiedKey, canManage]);
+  }, [t, isVietnamese, copiedKey, revealedKeys, canManage, handleCopy, toggleReveal, onEdit, onDelete]);
 
   return (
     <div className="space-y-4">

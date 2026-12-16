@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { IncidentSeverityBadge } from "@/components/features/incidents/incident-severity-badge";
 import { IncidentStatusBadge } from "@/components/features/incidents/incident-status-badge";
 import { getIncidentEvidenceUrl } from "@/components/features/incidents/incident-table";
+import { getPrimaryImageEvidenceId } from "@/components/features/incidents/viewer/evidence-media-utils";
 import {
   incidentHasVideoEvidence,
   IncidentTelemetryChips,
@@ -166,6 +167,7 @@ export function AssignmentIncidentRow({
 
         <IncidentThumbnail
           src={evidenceUrl}
+          evidenceId={getPrimaryImageEvidenceId(incident)}
           hasVideo={incidentHasVideoEvidence(incident)}
         />
 

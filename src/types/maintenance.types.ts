@@ -23,6 +23,7 @@ export interface PublicMaintenanceStatus {
   message: string;
   startAt: string | null;
   estimatedEndAt: string | null;
+  canBypass?: boolean;
 }
 
 export interface EnableMaintenancePayload {

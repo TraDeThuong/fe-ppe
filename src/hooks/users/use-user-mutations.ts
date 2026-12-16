@@ -1,10 +1,13 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "@/contexts/AuthContext";
 import { handleMutationError, type MutationHookOptions } from "@/hooks/auth/auth-hook-utils";
+import { authKeys } from "@/hooks/auth/auth.query-keys";
 import { pickLocaleText } from "@/lib/i18n-runtime";
 import { toast } from "@/lib/toast";
 import { rbacKeys } from "@/hooks/rbac/rbac.query-keys";
+import { authService } from "@/services/auth.service";
 import { userService } from "@/services/user.service";
 import { userKeys } from "./user.query-keys";
 import type {
@@ -64,6 +67,7 @@ export function useUpdateUser(
   options?: MutationHookOptions<UserResponseDto, UpdateUserVariables>,
 ) {
   const queryClient = useQueryClient();
+  const { user: currentUser, setUser } = useAuth();
   const { onSuccess, onError, ...restOptions } = options ?? {};
 
   return useMutation({
@@ -71,10 +75,22 @@ export function useUpdateUser(
     mutationFn: ({ id, payload }: UpdateUserVariables) => userService.updateUser(id, payload),
     onSuccess: async (...args) => {
       const [user, variables] = args;
-      await Promise.all([
+      const invalidations: Promise<unknown>[] = [
         queryClient.invalidateQueries({ queryKey: userKeys.all }),
         queryClient.invalidateQueries({ queryKey: userKeys.detail(variables.id) }),
-      ]);
+      ];
+      if (currentUser?.id === variables.id) {
+        invalidations.push(
+          authService
+            .getMe()
+            .then((freshMe) => {
+              queryClient.setQueryData(authKeys.me(), freshMe);
+              setUser(freshMe);
+            })
+            .catch(() => queryClient.invalidateQueries({ queryKey: authKeys.me() })),
+        );
+      }
+      await Promise.all(invalidations);
       if (!options?.suppressToast) {
         const displayName = user.fullName || user.email;
         toast.success(

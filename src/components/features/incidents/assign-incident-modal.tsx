@@ -127,6 +127,14 @@ export function AssignIncidentModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!incident) return;
+    if (!assignedToUserId) {
+      setError(
+        isVietnamese
+          ? "Vui lòng chọn một cán bộ an toàn tiếp nhận sự cố."
+          : "Please select an active safety officer to assign.",
+      );
+      return;
+    }
     setError(null);
 
     try {
@@ -176,7 +184,7 @@ export function AssignIncidentModal({
             form="assign-incident-form"
             type="submit"
             variant="primary"
-            disabled={loading}
+            disabled={loading || usersLoading || !assignedToUserId}
             className="flex items-center gap-2"
           >
             {loading ? (
@@ -210,7 +218,10 @@ export function AssignIncidentModal({
         {/* Officer Selection */}
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
-            <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <label
+              htmlFor="assign-officer-select"
+              className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+            >
               {isVietnamese ? "Cán bộ An toàn tiếp nhận" : "Assigned Safety Officer"}{" "}
               <span className="text-danger">*</span>
             </label>
@@ -222,6 +233,8 @@ export function AssignIncidentModal({
             )}
           </div>
           <select
+            id="assign-officer-select"
+            name="assignedToUserId"
             value={assignedToUserId}
             onChange={(e) => setAssignedToUserId(e.target.value)}
             className="w-full rounded-xl border border-border/50 bg-background/50 px-3.5 py-2.5 text-xs shadow-nm-inset focus:border-primary focus:outline-none"
@@ -297,12 +310,17 @@ export function AssignIncidentModal({
 
         {/* Note sent with realtime [ĐIỀU PHỐI] signal */}
         <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-muted-foreground">
+          <label
+            htmlFor="assign-directive-note"
+            className="text-xs font-semibold text-muted-foreground"
+          >
             {isVietnamese
               ? "Chỉ đạo gửi kèm tín hiệu cho cán bộ (tùy chọn)"
               : "Dispatch Directive Sent with Signal (optional)"}
           </label>
           <textarea
+            id="assign-directive-note"
+            name="note"
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder={

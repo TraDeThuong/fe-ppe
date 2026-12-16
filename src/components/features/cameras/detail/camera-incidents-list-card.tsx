@@ -19,6 +19,8 @@ import {
 } from "lucide-react";
 import { NM } from "@/components/features/ai-test/nm-styles";
 import { formatViolationLabel } from "@/components/features/ai-test/ai-test-utils";
+import { IncidentSeverityBadge } from "@/components/features/incidents/incident-severity-badge";
+import { IncidentStatusBadge } from "@/components/features/incidents/incident-status-badge";
 import { getIncidentEvidenceUrl } from "@/components/features/incidents/incident-table";
 import {
   Select,
@@ -62,15 +64,15 @@ export const CameraIncidentsListCard = memo(function CameraIncidentsListCard({
   const violationOptions = useMemo<SelectOption[]>(
     () => [
       { value: "ALL", label: isVietnamese ? "Tất cả loại vi phạm" : "All Violations" },
-      { value: "NO_HELMET", label: isVietnamese ? "Không mũ (NO_HELMET)" : "No Helmet" },
-      { value: "NO_VEST", label: isVietnamese ? "Không áo (NO_VEST)" : "No Safety Vest" },
+      { value: "NO_HELMET", label: isVietnamese ? "Không đội mũ bảo hộ" : "No Helmet" },
+      { value: "NO_VEST", label: isVietnamese ? "Không mặc áo phản quang" : "No Safety Vest" },
       {
         value: "RESTRICTED_AREA",
-        label: isVietnamese ? "Vùng cấm (RESTRICTED)" : "Restricted Area",
+        label: isVietnamese ? "Xâm nhập vùng cấm" : "Restricted Area",
       },
       {
         value: "MULTI_VIOLATION",
-        label: isVietnamese ? "Đa vi phạm (MULTI)" : "Multi-Violation",
+        label: isVietnamese ? "Đa vi phạm đồng thời" : "Multi-Violation",
       },
     ],
     [isVietnamese],
@@ -81,23 +83,23 @@ export const CameraIncidentsListCard = memo(function CameraIncidentsListCard({
       { value: "ALL", label: isVietnamese ? "Tất cả trạng thái" : "All Statuses" },
       {
         value: "PENDING_REVIEW",
-        label: isVietnamese ? "Chờ duyệt (PENDING)" : "Pending Review",
+        label: isVietnamese ? "Chờ duyệt" : "Pending Review",
       },
       {
         value: "CONFIRMED",
-        label: isVietnamese ? "Đã xác nhận (CONFIRMED)" : "Confirmed",
+        label: isVietnamese ? "Đã xác nhận" : "Confirmed",
       },
       {
         value: "RESOLVED",
-        label: isVietnamese ? "Đã xử lý (RESOLVED)" : "Resolved",
+        label: isVietnamese ? "Đã xử lý" : "Resolved",
       },
       {
         value: "CLOSED",
-        label: isVietnamese ? "Đã đóng (CLOSED)" : "Closed",
+        label: isVietnamese ? "Đã đóng" : "Closed",
       },
       {
         value: "DISMISSED",
-        label: isVietnamese ? "Báo giả (DISMISSED)" : "Dismissed",
+        label: isVietnamese ? "Báo giả" : "Dismissed",
       },
     ],
     [isVietnamese],
@@ -106,10 +108,10 @@ export const CameraIncidentsListCard = memo(function CameraIncidentsListCard({
   const severityOptions = useMemo<SelectOption[]>(
     () => [
       { value: "ALL", label: isVietnamese ? "Tất cả mức độ" : "All Severities" },
-      { value: "CRITICAL", label: "CRITICAL" },
-      { value: "HIGH", label: "HIGH" },
-      { value: "MEDIUM", label: "MEDIUM" },
-      { value: "LOW", label: "LOW" },
+      { value: "CRITICAL", label: isVietnamese ? "Nghiêm trọng" : "Critical" },
+      { value: "HIGH", label: isVietnamese ? "Cao" : "High" },
+      { value: "MEDIUM", label: isVietnamese ? "Trung bình" : "Medium" },
+      { value: "LOW", label: isVietnamese ? "Thấp" : "Low" },
     ],
     [isVietnamese],
   );
@@ -632,13 +634,12 @@ export const CameraIncidentsListCard = memo(function CameraIncidentsListCard({
                           </span>
                         )}
 
-                        <span className="rounded-md bg-foreground/[0.05] px-2 py-0.5 font-mono text-[10px] font-bold text-foreground">
-                          {cluster.effectiveSeverity}
-                        </span>
+                        <IncidentSeverityBadge severity={cluster.effectiveSeverity} />
 
-                        <span className="rounded-md bg-primary/10 px-2 py-0.5 font-mono text-[10px] font-bold text-primary">
-                          {cluster.effectiveStatus}
-                        </span>
+                        <IncidentStatusBadge
+                          status={cluster.effectiveStatus}
+                          size="sm"
+                        />
                       </div>
 
                       {inc.description && (

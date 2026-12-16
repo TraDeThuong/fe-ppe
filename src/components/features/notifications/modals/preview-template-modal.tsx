@@ -246,7 +246,7 @@ export function PreviewTemplateModal({
         {activeTab === "variables" && (
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+              <label htmlFor="preview-template-variables" className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                 {isVietnamese ? "Dữ liệu mẫu biến nội suy (JSON)" : "Sample Template Variables (JSON)"}
               </label>
               <button
@@ -259,6 +259,8 @@ export function PreviewTemplateModal({
               </button>
             </div>
             <textarea
+              id="preview-template-variables"
+              name="variablesText"
               rows={8}
               value={variablesText}
               onChange={(e) => setVariablesText(e.target.value)}

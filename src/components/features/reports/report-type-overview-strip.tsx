@@ -107,12 +107,12 @@ export function ReportTypeOverviewStrip({
     <section
       aria-label={t("reports.types.sectionTitle")}
       aria-busy={countsLoading}
-      className={`rounded-2xl p-2.5 sm:p-3 border border-white/50 dark:border-white/5 ${NM.extruded}`}
+      className={`rounded-2xl p-2.5 sm:p-3 border border-border/50 ${NM.extruded}`}
     >
       {/* Header siêu gọn 1 dòng */}
       <div className="mb-2 flex items-center justify-between gap-2 px-1">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="h-2 w-2 shrink-0 rounded-full bg-primary shadow-[0_0_6px_hsl(var(--primary)/0.6)]" />
+          <span className="h-2 w-2 shrink-0 rounded-full bg-primary shadow-[0_0_6px_color-mix(in_srgb,var(--primary)_60%,transparent)]" />
           <h3 className="truncate text-xs font-extrabold tracking-tight text-foreground">
             {t("reports.types.sectionTitle")}
           </h3>
@@ -139,9 +139,9 @@ export function ReportTypeOverviewStrip({
         )}
       </div>
 
-      {/* Mobile: Cuộn ngang (không chiếm height) | Tablet/Desktop: Grid 2 -> 3 -> 6 cột */}
+      {/* Mobile: Cuộn ngang | Tablet/Laptop 1366px: 3x2 | Desktop >=1536px: 6 cột */}
       <div
-        className={`flex gap-1.5 overflow-x-auto no-scrollbar rounded-xl p-1.5 sm:grid sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 sm:overflow-visible ${NM.recessed}`}
+        className={`flex gap-1.5 overflow-x-auto no-scrollbar rounded-xl p-1.5 sm:grid sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 sm:overflow-visible ${NM.recessed}`}
       >
         {items.map((item) => {
           const Icon = item.icon;
@@ -152,27 +152,22 @@ export function ReportTypeOverviewStrip({
           return (
             <div
               key={item.type || "ALL"}
-              role="button"
-              aria-pressed={isSelected}
-              aria-describedby={isInSelectedGroup ? groupLabelId : undefined}
-              tabIndex={0}
-              title={item.formatHint ? `${item.subtitle} (${item.formatHint})` : item.subtitle}
-              onClick={() => onSelectType(item.type)}
-              onKeyDown={(e) => {
-                if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
-                  e.preventDefault();
-                  onSelectType(item.type);
-                }
-              }}
-              className={`group relative flex min-w-[168px] sm:min-w-0 shrink-0 items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left transition-all duration-150 cursor-pointer select-none ${isSelected
+              className={`group relative flex min-w-[190px] sm:min-w-0 shrink-0 items-center justify-between gap-1.5 rounded-lg px-2 py-1.5 transition-all duration-150 ${
+                isSelected
                   ? `${NM.extruded} bg-background/75 border border-primary/35`
                   : isInSelectedGroup
                     ? "border border-primary/25 bg-background/50"
-                    : "border border-transparent hover:bg-white/40 dark:hover:bg-white/[0.04]"
-                }`}
+                    : "border border-transparent hover:bg-background/60"
+              }`}
             >
-              {/* Cụm trái: Icon + Title + Subtitle */}
-              <div className="flex min-w-0 flex-1 items-center gap-2">
+              <button
+                type="button"
+                aria-pressed={isSelected}
+                aria-describedby={isInSelectedGroup ? groupLabelId : undefined}
+                title={item.formatHint ? `${item.subtitle} (${item.formatHint})` : item.subtitle}
+                onClick={() => onSelectType(item.type)}
+                className="flex min-w-0 flex-1 items-center gap-2 text-left cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded-md"
+              >
                 <div
                   className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition-colors ${isSelected
                       ? "bg-primary text-primary-foreground shadow-sm"
@@ -185,28 +180,26 @@ export function ReportTypeOverviewStrip({
                 </div>
 
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1">
-                    <p
-                      className={`truncate text-[11px] font-bold leading-tight transition-colors ${isSelected || isInSelectedGroup
-                          ? "text-primary"
-                          : "text-foreground group-hover:text-primary"
-                        }`}
-                    >
-                      {item.title}
-                    </p>
-                  </div>
-                  <p className="mt-0.5 truncate text-[10px] leading-tight text-muted-foreground/80">
+                  <p
+                    className={`truncate text-[11px] font-bold leading-tight transition-colors ${isSelected || isInSelectedGroup
+                        ? "text-primary"
+                        : "text-foreground group-hover:text-primary"
+                      }`}
+                  >
+                    {item.title}
+                  </p>
+                  <p className="mt-0.5 truncate text-[10px] leading-tight text-muted-foreground">
                     {item.subtitle}
                     {item.formatHint && (
-                      <span className="ml-1 font-mono text-[9px] opacity-70">
+                      <span className="ml-1 font-mono text-[9px] opacity-80">
                         · {item.formatHint}
                       </span>
                     )}
                   </p>
                 </div>
-              </div>
+              </button>
 
-              {/* Cụm phải: Badge Count + Nút xuất nhanh tối giản */}
+              {/* Cụm phải: Badge Count + Nút xuất nhanh */}
               <div className="flex shrink-0 items-center gap-1">
                 <span
                   className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-extrabold tabular-nums leading-none ${isSelected
@@ -222,12 +215,9 @@ export function ReportTypeOverviewStrip({
                 {showQuickExport && (
                   <button
                     type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onQuickGenerateForType(item.type);
-                    }}
+                    onClick={() => onQuickGenerateForType(item.type)}
                     title={isVietnamese ? "Xuất báo cáo loại này" : "Export this type"}
-                    aria-label={isVietnamese ? "Xuất báo cáo loại này" : "Export this type"}
+                    aria-label={isVietnamese ? `Xuất báo cáo ${item.title}` : `Export ${item.title}`}
                     className="flex h-6 w-6 items-center justify-center rounded-md text-primary/80 transition-all hover:bg-primary hover:text-primary-foreground active:scale-90 cursor-pointer"
                   >
                     <FilePlus2 className="h-3.5 w-3.5" />

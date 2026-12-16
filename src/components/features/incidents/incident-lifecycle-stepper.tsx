@@ -348,7 +348,7 @@ export function IncidentLifecycleStepper({
             >
               {!isDismissed && (
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-primary/85 to-primary shadow-[inset_0_1px_1px_rgba(255,255,255,0.45),0_0_8px_hsl(var(--primary)/0.35)] transition-all duration-500 ease-out"
+                  className="h-full rounded-full bg-gradient-to-r from-primary/85 to-primary shadow-[inset_0_1px_1px_rgba(255,255,255,0.45),0_0_8px_rgba(var(--primary-rgb),0.35)] transition-all duration-500 ease-out"
                   style={{ width: `${progressPercentage}%` }}
                 />
               )}

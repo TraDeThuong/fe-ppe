@@ -338,7 +338,7 @@ describe("useDisable2FA", () => {
     await result.current.mutateAsync({ code: "123456", password: "pass" });
 
     assert.equal(userInContext?.twoFactorEnabled, false);
-    assert.ok(toastCalls.success.includes("Đã tắt 2FA thành công!"));
+    assert.ok(toastCalls.success.includes("Đã tắt xác thực hai yếu tố thành công!"));
     assert.equal(onSuccessCalled, true);
   });
 

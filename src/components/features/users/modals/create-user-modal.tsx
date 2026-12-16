@@ -17,7 +17,7 @@ import { useCreateUser } from "@/hooks/users";
 import { useRoles } from "@/hooks/rbac";
 import { useSitesCatalog } from "@/hooks/sites";
 import { useLocale } from "@/providers/locale-provider";
-import { isAdminRole } from "@/lib/roles";
+import { getRoleDescription, getRoleLabel, isAdminRole } from "@/lib/roles";
 import { toast } from "@/lib/toast";
 
 export interface CreateUserModalProps {
@@ -26,7 +26,7 @@ export interface CreateUserModalProps {
 }
 
 export function CreateUserModal({ open, onOpenChange }: CreateUserModalProps) {
-  const { locale } = useLocale();
+  const { t, locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
 
   const [email, setEmail] = useState("");
@@ -64,10 +64,10 @@ export function CreateUserModal({ open, onOpenChange }: CreateUserModalProps) {
   const roleOptions: SelectOption[] = useMemo(() => {
     return roles.map((r) => ({
       value: r.id,
-      label: r.name,
-      description: r.description || undefined,
+      label: getRoleLabel(r.name, t) || r.name,
+      description: getRoleDescription(r, t) || undefined,
     }));
-  }, [roles]);
+  }, [roles, t]);
 
   const resetForm = () => {
     setEmail("");
@@ -169,6 +169,7 @@ export function CreateUserModal({ open, onOpenChange }: CreateUserModalProps) {
     <SculptedModal
       open={open}
       onOpenChange={(next) => {
+        if (!next && createUserMutation.isPending) return;
         if (!next) resetForm();
         onOpenChange(next);
       }}

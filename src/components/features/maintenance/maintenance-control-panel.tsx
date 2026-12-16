@@ -137,6 +137,40 @@ export function MaintenanceControlPanel({
   const isEnabled = Boolean(config?.enabled);
   const isBusy = isEnabling || isDisabling || isUpdating;
 
+  const isDirty = (() => {
+    if (!config) return false;
+    const savedStatus: MaintenanceModeStatus =
+      config.status === "MAINTENANCE" || config.status === "READ_ONLY"
+        ? config.status
+        : "MAINTENANCE";
+    const savedStart = config.startAt ? toLocalDateTimeInput(config.startAt) : "";
+    const savedEnd = config.estimatedEndAt
+      ? toLocalDateTimeInput(config.estimatedEndAt)
+      : "";
+    const normalizedCurrentRoles = [...bypassRoles].sort().join(",");
+    const normalizedSavedRoles = [
+      ...(config.bypassRoles || [SYSTEM_ROLES.ADMIN]),
+    ]
+      .sort()
+      .join(",");
+    const normalizedCurrentIps = bypassIpsStr
+      .split(",")
+      .map((ip) => ip.trim())
+      .filter(Boolean)
+      .join(",");
+    const normalizedSavedIps = (config.bypassIps || []).map((ip) => ip.trim()).join(",");
+
+    return (
+      title.trim() !== (config.title || "").trim() ||
+      message.trim() !== (config.message || "").trim() ||
+      (isEnabled && status !== savedStatus) ||
+      startAt !== savedStart ||
+      estimatedEndAt !== savedEnd ||
+      normalizedCurrentRoles !== normalizedSavedRoles ||
+      normalizedCurrentIps !== normalizedSavedIps
+    );
+  })();
+
   // Sync form with config data
   useEffect(() => {
     if (config) {
@@ -662,11 +696,13 @@ export function MaintenanceControlPanel({
 
             {/* Title */}
             <div className="space-y-1.5">
-              <label className="text-[11px] font-bold text-foreground">
+              <label htmlFor="maintenance-title-input" className="text-[11px] font-bold text-foreground">
                 {t("maintenance.form.titleLabel")}
               </label>
 
               <input
+                id="maintenance-title-input"
+                name="title"
                 type="text"
                 value={title}
                 maxLength={MAX_TITLE_LENGTH}
@@ -685,11 +721,13 @@ export function MaintenanceControlPanel({
 
             {/* Message */}
             <div className="space-y-1.5">
-              <label className="text-[11px] font-bold text-foreground">
+              <label htmlFor="maintenance-message-input" className="text-[11px] font-bold text-foreground">
                 {t("maintenance.form.messageLabel")}
               </label>
 
               <textarea
+                id="maintenance-message-input"
+                name="message"
                 rows={3}
                 value={message}
                 maxLength={MAX_MESSAGE_LENGTH}
@@ -720,11 +758,13 @@ export function MaintenanceControlPanel({
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="min-w-0 space-y-1.5">
-                <label className="text-[11px] font-semibold text-muted-foreground">
+                <label htmlFor="maintenance-start-at" className="text-[11px] font-semibold text-muted-foreground">
                   {t("maintenance.form.startAt")}
                 </label>
 
                 <input
+                  id="maintenance-start-at"
+                  name="startAt"
                   type="datetime-local"
                   value={startAt}
                   disabled={!canManage}
@@ -739,11 +779,13 @@ export function MaintenanceControlPanel({
               </div>
 
               <div className="min-w-0 space-y-1.5">
-                <label className="text-[11px] font-semibold text-muted-foreground">
+                <label htmlFor="maintenance-estimated-end-at" className="text-[11px] font-semibold text-muted-foreground">
                   {t("maintenance.form.estimatedEndAt")}
                 </label>
 
                 <input
+                  id="maintenance-estimated-end-at"
+                  name="estimatedEndAt"
                   type="datetime-local"
                   value={estimatedEndAt}
                   disabled={!canManage}
@@ -822,12 +864,14 @@ export function MaintenanceControlPanel({
 
             {/* Bypass IPs */}
             <div className="space-y-1.5">
-              <label className="flex items-center gap-1.5 text-[11px] font-bold text-foreground">
+              <label htmlFor="maintenance-bypass-ips" className="flex items-center gap-1.5 text-[11px] font-bold text-foreground">
                 <Globe2 className="h-3.5 w-3.5 text-primary" />
                 {t("maintenance.form.bypassIps")}
               </label>
 
               <input
+                id="maintenance-bypass-ips"
+                name="bypassIps"
                 type="text"
                 value={bypassIpsStr}
                 disabled={!canManage}
@@ -858,7 +902,7 @@ export function MaintenanceControlPanel({
               <Button
                 variant="primary"
                 onClick={handleSaveConfig}
-                disabled={isBusy || !canManage}
+                disabled={!isDirty || isBusy || !canManage}
                 className="
                   gap-2 rounded-xl px-5
                   shadow-[3px_3px_7px_var(--shadow-dark),-3px_-3px_7px_var(--shadow-light)]

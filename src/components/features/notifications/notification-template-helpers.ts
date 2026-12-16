@@ -71,7 +71,7 @@ export const COMMON_TEMPLATE_PLACEHOLDERS: TemplatePlaceholderOption[] = [
     token: "{{actionUrl}}",
     labelVi: "Liên kết xử lý",
     labelEn: "Action URL",
-    sample: "http://localhost:3000/incidents",
+    sample: "https://ppe.site/incidents",
   },
 ];
 
@@ -81,13 +81,13 @@ export const DEFAULT_SAMPLE_VARIABLES: Record<string, unknown> = {
   workerName: "Nguyễn Văn An",
   workerId: "NV-8921",
   siteName: "Công trường Landmark Tòa B",
-  zoneName: "Khu vực Giàn giáo Tầng 12",
+  zoneName: "Giàn giáo Tầng 12",
   violationType: "Thiếu nón bảo hộ & dây an toàn",
   severity: "HIGH",
   cameraCode: "CAM-NORTH-04",
   cameraName: "Camera Cổng số 2",
   timestamp: "14:32 28/10/2026",
-  actionUrl: "http://localhost:3000/incidents",
+  actionUrl: "https://ppe.site/incidents",
 };
 
 export const TEMPLATE_CATEGORY_STYLES: Record<
@@ -173,8 +173,12 @@ export function mergeNotificationTemplates(
         code: pt.code,
         name: isVietnamese ? pt.name : pt.nameEn,
         channel: pt.channel,
-        subjectTemplate: pt.subjectTemplate,
-        contentTemplate: pt.contentTemplate,
+        subjectTemplate: isVietnamese
+          ? pt.subjectTemplate
+          : pt.subjectTemplateEn ?? pt.subjectTemplate,
+        contentTemplate: isVietnamese
+          ? pt.contentTemplate
+          : pt.contentTemplateEn ?? pt.contentTemplate,
         status: "ACTIVE",
         description: isVietnamese ? pt.description : pt.descriptionEn,
         createdAt: "",
@@ -211,12 +215,13 @@ export function buildSampleVariables(
     MergedNotificationTemplate,
     "placeholders" | "subjectTemplate" | "contentTemplate"
   > | null,
+  isVietnamese = true,
 ): Record<string, unknown> {
   const vars: Record<string, unknown> = { ...DEFAULT_SAMPLE_VARIABLES };
 
   if (template?.placeholders) {
     for (const ph of template.placeholders) {
-      vars[ph.key] = ph.sample;
+      vars[ph.key] = isVietnamese ? ph.sample : (ph.sampleEn ?? ph.sample);
     }
   }
 

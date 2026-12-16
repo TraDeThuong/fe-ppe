@@ -57,9 +57,9 @@ describe("Cron page data and authorization", () => {
     assert.equal(resolveRoutePermission("/scheduled-tasks"), "CRON_JOB_READ");
     assert.equal(resolveRoutePermission("/scheduled-tasks/anything"), "CRON_JOB_READ");
   });
-  it("prefers the API label and describes supported legacy schedules", () => {
+  it("formats schedules via i18n and ignores hardcoded backend scheduleLabel", () => {
     const t = (key: string, params?: Record<string, string | number>) => key + ":" + (params?.time ?? "");
-    assert.equal(getCronScheduleLabel({ ...jobs[0], scheduleLabel: "API label" }, t), "API label");
+    assert.equal(getCronScheduleLabel({ ...jobs[0], scheduleLabel: "02:00 hàng ngày (UTC+7)" }, t), "cron.schedule.daily:02:00");
     assert.equal(getCronScheduleLabel(jobs[0], t), "cron.schedule.daily:02:00");
     assert.equal(getCronScheduleLabel(jobs[1], t), "cron.schedule.weekly:08:00");
     assert.equal(getCronScheduleLabel({

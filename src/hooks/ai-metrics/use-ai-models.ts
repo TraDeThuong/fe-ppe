@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { aiMetricsService } from "@/services/ai-metrics.service";
 import { aiMetricsKeys } from "./ai-metrics.query-keys";
-import type { AiModelDto, AiModelListResponse, AiModelQueryDto } from "@/types";
+import type { AiModelDto } from "@/types";
 
 export function useAiModels(options?: { enabled?: boolean }) {
   return useQuery<AiModelDto[]>({
@@ -14,22 +14,10 @@ export function useAiModels(options?: { enabled?: boolean }) {
   });
 }
 
-export function useAiModelsPage(
-  params?: AiModelQueryDto,
-  options?: { enabled?: boolean },
-) {
-  return useQuery<AiModelListResponse>({
-    queryKey: aiMetricsKeys.modelsPage(params),
-    queryFn: ({ signal }) => aiMetricsService.getAiModelsPage(params, { signal }),
-    ...options,
-    staleTime: 60 * 1000,
-  });
-}
-
 export function useAiModelDetail(id: string, enabled = true) {
   return useQuery<AiModelDto>({
     queryKey: aiMetricsKeys.model(id),
-    queryFn: () => aiMetricsService.getAiModelById(id),
+    queryFn: ({ signal }) => aiMetricsService.getAiModelById(id, { signal }),
     enabled: Boolean(id) && enabled,
     staleTime: 60 * 1000,
   });

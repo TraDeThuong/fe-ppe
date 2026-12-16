@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { Shield, X } from "lucide-react";
 import { useLocale } from "@/providers/locale-provider";
+import { getRoleLabel } from "@/lib/roles";
 import type { RoleDto } from "@/types";
 import { buildRoleFilterItems } from "./user-presentation";
 
@@ -76,6 +77,7 @@ export function UserRoleFilterBar({
             items.map((item) => {
               const isAll = item.value === "all";
               const isSelected = value === item.value;
+              const pillLabel = isAll ? item.label : getRoleLabel(item.value, t) || item.label;
 
               return (
                 <button
@@ -97,11 +99,11 @@ export function UserRoleFilterBar({
                         : "Show all roles"
                       : isSelected
                         ? isVietnamese
-                          ? `Bấm để bỏ lọc vai trò ${item.label}`
-                          : `Click to clear ${item.label} filter`
+                          ? `Bấm để bỏ lọc vai trò ${pillLabel}`
+                          : `Click to clear ${pillLabel} filter`
                         : isVietnamese
-                          ? `Lọc nhanh người dùng vai trò ${item.label}`
-                          : `Quick filter by role ${item.label}`
+                          ? `Lọc nhanh người dùng vai trò ${pillLabel}`
+                          : `Quick filter by role ${pillLabel}`
                   }
                   className={[
                     "inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
@@ -110,8 +112,8 @@ export function UserRoleFilterBar({
                       : "border border-transparent text-muted-foreground hover:bg-surface/65 hover:text-foreground",
                   ].join(" ")}
                 >
-                  <span className={isAll ? "" : "font-mono text-[10.5px] font-bold tracking-tight"}>
-                    {item.label}
+                  <span className={isAll ? "" : "text-[11px] font-bold tracking-tight"}>
+                    {pillLabel}
                   </span>
                   {typeof item.count === "number" && (
                     <span

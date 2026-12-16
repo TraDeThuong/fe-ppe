@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import {
+  AlertTriangle,
   Ambulance,
   Edit2,
   ExternalLink,
@@ -20,6 +21,8 @@ import {
   ChevronDown,
   Users,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
 import { PhoneReveal } from "@/components/ui/phone-reveal";
 import { useAssignUserSites, userKeys } from "@/hooks/users";
 import { useCan } from "@/hooks/use-can";
@@ -43,6 +46,7 @@ export function SitePersonnelTab({ site, onEditSite }: SitePersonnelTabProps) {
 
   const [copiedPhone, setCopiedPhone] = useState<string | null>(null);
   const [selectedUserId, setSelectedUserId] = useState<string>("");
+  const [revokeTarget, setRevokeTarget] = useState<UserResponseDto | null>(null);
 
   const displayOfficers: SiteContactOfficer[] = useMemo(
     () =>
@@ -116,19 +120,43 @@ export function SitePersonnelTab({ site, onEditSite }: SitePersonnelTabProps) {
     if (!target) return;
     const currentSites = target.siteIds || [];
     if (currentSites.includes(site.id)) return;
-    await assignSitesMutation.mutateAsync({
-      id: target.id,
-      siteIds: [...currentSites, site.id],
-    });
-    setSelectedUserId("");
+    try {
+      await assignSitesMutation.mutateAsync({
+        id: target.id,
+        siteIds: [...currentSites, site.id],
+      });
+      setSelectedUserId("");
+    } catch {
+      // Mutation toast handles API errors.
+    }
   };
 
-  const handleRevokeUser = async (user: UserResponseDto) => {
-    const nextSites = (user.siteIds || []).filter((id) => id !== site.id);
-    await assignSitesMutation.mutateAsync({
-      id: user.id,
-      siteIds: nextSites,
-    });
+  const confirmRevokeUser = async () => {
+    if (!revokeTarget || assignSitesMutation.isPending) return;
+    const nextSites = (revokeTarget.siteIds || []).filter((id) => id !== site.id);
+    try {
+      await assignSitesMutation.mutateAsync({
+        id: revokeTarget.id,
+        siteIds: nextSites,
+      });
+      setRevokeTarget(null);
+    } catch {
+      // Mutation toast handles API errors.
+    }
+  };
+
+  const formatPersonnelRole = (roleName?: string | null) => {
+    const upper = (roleName || "").toUpperCase();
+    if (upper === "ADMIN" || upper === "SUPER_ADMIN") {
+      return isVietnamese ? "Quản trị viên" : "Administrator";
+    }
+    if (upper === "SAFETY_MANAGER" || upper === "MANAGER") {
+      return isVietnamese ? "Quản lý an toàn" : "Safety Manager";
+    }
+    if (upper === "SAFETY_OFFICER") {
+      return isVietnamese ? "Cán bộ an toàn" : "Safety Officer";
+    }
+    return isVietnamese ? "Nhân sự" : "Personnel";
   };
 
   const emergencyContacts = [
@@ -460,7 +488,7 @@ export function SitePersonnelTab({ site, onEditSite }: SitePersonnelTabProps) {
                     </option>
                     {unassignedUsers.map((u) => (
                       <option key={u.id} value={u.id}>
-                        {u.fullName || u.email} ({u.role?.name || "User"})
+                        {u.fullName || u.email} ({formatPersonnelRole(u.role?.name)})
                       </option>
                     ))}
                   </select>
@@ -497,8 +525,8 @@ export function SitePersonnelTab({ site, onEditSite }: SitePersonnelTabProps) {
           ) : assignedUsers.length === 0 ? (
             <div className="rounded-[18px] bg-background/60 p-7 text-center text-xs font-medium leading-relaxed text-muted-foreground shadow-[inset_4px_4px_9px_var(--shadow-dark),inset_-4px_-4px_9px_rgba(255,255,255,0.85)] dark:bg-black/30 dark:shadow-[inset_4px_4px_10px_rgba(0,0,0,0.7)]">
               {isVietnamese
-                ? "Chưa có tài khoản nhân sự nào được gắn trực tiếp công trường này (Quản trị viên Admin mặc định có toàn quyền truy cập)."
-                : "No users explicitly assigned to this site yet (Admins have global access by default)."}
+                ? "Chưa có tài khoản nhân sự nào được gắn trực tiếp công trường này (Quản trị viên mặc định có toàn quyền truy cập)."
+                : "No users explicitly assigned to this site yet (Administrators have global access by default)."}
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
@@ -516,22 +544,28 @@ export function SitePersonnelTab({ site, onEditSite }: SitePersonnelTabProps) {
                         {u.fullName || u.email}
                       </Link>
                       <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[9px] font-extrabold shadow-[inset_1.5px_1.5px_3px_var(--shadow-dark),inset_-1.5px_-1.5px_3px_rgba(255,255,255,0.75)] dark:shadow-[inset_1.5px_1.5px_4px_rgba(0,0,0,0.65)] ${u.isActive
-                            ? "bg-primary/10 text-primary"
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold shadow-[inset_1.5px_1.5px_3px_var(--shadow-dark),inset_-1.5px_-1.5px_3px_rgba(255,255,255,0.75)] dark:shadow-[inset_1.5px_1.5px_4px_rgba(0,0,0,0.65)] ${u.isActive
+                            ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
                             : "bg-danger/10 text-danger"
                           }`}
                       >
                         <span
-                          className={`h-1.5 w-1.5 rounded-full ${u.isActive ? "bg-primary" : "bg-danger"
+                          className={`h-1.5 w-1.5 rounded-full ${u.isActive ? "bg-emerald-500" : "bg-danger"
                             }`}
                         />
-                        {u.isActive ? "ACTIVE" : "LOCKED"}
+                        {u.isActive
+                          ? isVietnamese
+                            ? "Hoạt động"
+                            : "Active"
+                          : isVietnamese
+                            ? "Đã khóa"
+                            : "Locked"}
                       </span>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-                      <span className="rounded-md bg-background/65 px-2 py-0.5 font-mono text-[10px] font-bold text-primary shadow-[inset_1px_1px_3px_var(--shadow-dark)] dark:bg-black/30">
-                        {u.role?.name || "USER"}
+                      <span className="rounded-md bg-background/65 px-2 py-0.5 text-[10px] font-bold text-primary shadow-[inset_1px_1px_3px_var(--shadow-dark)] dark:bg-black/30">
+                        {formatPersonnelRole(u.role?.name)}
                       </span>
                       {u.phoneNumber && (
                         <PhoneReveal
@@ -556,13 +590,14 @@ export function SitePersonnelTab({ site, onEditSite }: SitePersonnelTabProps) {
                   {canUpdateUsers && (
                     <button
                       type="button"
-                      onClick={() => void handleRevokeUser(u)}
+                      onClick={() => setRevokeTarget(u)}
                       disabled={assignSitesMutation.isPending}
                       title={
                         isVietnamese
                           ? "Thu hồi quyền truy cập công trường này"
                           : "Revoke site access"
                       }
+                      aria-label={`${isVietnamese ? "Thu hồi quyền" : "Revoke access"} ${u.fullName || u.email}`}
                       className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border border-white/60 bg-surface text-muted-foreground shadow-[2px_2px_5px_var(--shadow-dark),-2px_-2px_5px_rgba(255,255,255,0.85)] transition-all hover:text-danger active:shadow-[inset_2px_2px_4px_var(--shadow-dark)] disabled:opacity-50 dark:border-white/[0.05] dark:bg-card dark:shadow-[2px_2px_5px_rgba(0,0,0,0.5)]"
                     >
                       <UserMinus className="h-3.5 w-3.5" />
@@ -574,6 +609,52 @@ export function SitePersonnelTab({ site, onEditSite }: SitePersonnelTabProps) {
           )}
         </section>
       )}
+
+      {/* Revoke Site Access Confirmation Modal */}
+      <Modal
+        open={Boolean(revokeTarget)}
+        onOpenChange={(open) => {
+          if (!open && !assignSitesMutation.isPending) setRevokeTarget(null);
+        }}
+        title={isVietnamese ? "Thu hồi quyền công trường" : "Revoke Site Access"}
+        description={revokeTarget?.fullName || revokeTarget?.email || undefined}
+        icon={<AlertTriangle className="h-5 w-5 text-danger" />}
+        preventClose={assignSitesMutation.isPending}
+        size="sm"
+        footer={
+          <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row sm:items-center sm:justify-end sm:gap-2.5">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setRevokeTarget(null)}
+              disabled={assignSitesMutation.isPending}
+              className="w-full sm:w-auto"
+            >
+              {isVietnamese ? "Hủy" : "Cancel"}
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              disabled={assignSitesMutation.isPending}
+              onClick={() => void confirmRevokeUser()}
+              className="flex w-full items-center justify-center gap-1.5 sm:w-auto"
+            >
+              {assignSitesMutation.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <UserMinus className="h-4 w-4" />
+              )}
+              <span>{isVietnamese ? "Thu hồi quyền" : "Revoke access"}</span>
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          {isVietnamese
+            ? `Nhân sự này sẽ không còn xem hoặc thao tác dữ liệu thuộc công trường ${site.name} (${site.code}).`
+            : `This user will no longer be able to view or manage ${site.name} (${site.code}).`}
+        </p>
+      </Modal>
     </div>
   );
 }

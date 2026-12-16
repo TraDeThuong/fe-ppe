@@ -1,6 +1,7 @@
 export * from "./site-kpi-summary";
 export * from "./site-toolbar";
 export * from "./site-safety-badges";
+export * from "./site-status-badge";
 export * from "./site-card-grid";
 export * from "./site-table";
 export * from "./zone-list-panel";

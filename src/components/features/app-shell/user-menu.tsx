@@ -14,6 +14,7 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { useLocale } from "@/providers/locale-provider";
 import { ROLE_LABELS } from "@/config/navigation";
+import { getUserInitials } from "@/lib/user-initials";
 
 export interface UserMenuProps {
   maintenanceLocked?: boolean;
@@ -24,7 +25,12 @@ export function UserMenu({ maintenanceLocked = false }: UserMenuProps = {}) {
   const { t, locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
   const [open, setOpen] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [user?.avatarUrl]);
 
   useEffect(() => {
     if (!open) return;
@@ -50,17 +56,14 @@ export function UserMenu({ maintenanceLocked = false }: UserMenuProps = {}) {
 
   if (!user) return null;
 
-  const initials = (user.fullName || user.email || "U")
-    .trim()
-    .slice(0, 2)
-    .toUpperCase();
+  const initials = getUserInitials(user.fullName, user.email);
 
   const roleLabel = ROLE_LABELS[user.role]
     ? t(ROLE_LABELS[user.role])
     : user.role;
 
   const itemClass =
-    "group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-foreground transition-all duration-200 hover:bg-muted/50 hover:shadow-[inset_2px_2px_5px_rgba(0,0,0,0.035),inset_-2px_-2px_5px_rgba(255,255,255,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
+    "group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-foreground transition-all duration-200 hover:bg-muted/50 hover:shadow-[inset_2px_2px_5px_var(--shadow-dark),inset_-2px_-2px_5px_var(--shadow-light)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
 
   return (
     <div ref={ref} className="relative">
@@ -76,18 +79,19 @@ export function UserMenu({ maintenanceLocked = false }: UserMenuProps = {}) {
           "group flex items-center gap-2 rounded-full border border-transparent p-1 pr-2.5",
           "transition-all duration-300",
           "hover:border-border/50 hover:bg-background",
-          "hover:shadow-[4px_4px_10px_rgba(0,0,0,0.055),-4px_-4px_10px_rgba(255,255,255,0.55)]",
+          "hover:shadow-[4px_4px_10px_var(--shadow-dark),-4px_-4px_10px_var(--shadow-light)]",
           open
-            ? "border-border/50 bg-background shadow-[inset_3px_3px_7px_rgba(0,0,0,0.045),inset_-3px_-3px_7px_rgba(255,255,255,0.55)]"
+            ? "border-border/50 bg-background shadow-[inset_3px_3px_7px_var(--shadow-dark),inset_-3px_-3px_7px_var(--shadow-light)]"
             : "",
         ].join(" ")}
       >
-        <span className="relative flex size-8 shrink-0 items-center justify-center rounded-full bg-background shadow-[3px_3px_7px_rgba(0,0,0,0.08),-3px_-3px_7px_rgba(255,255,255,0.7)]">
-          {user.avatarUrl ? (
+        <span className="relative flex size-8 shrink-0 items-center justify-center rounded-full bg-background shadow-[3px_3px_7px_var(--shadow-dark),-3px_-3px_7px_var(--shadow-light)]">
+          {user.avatarUrl && !avatarFailed ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={user.avatarUrl}
               alt={user.fullName ?? ""}
+              onError={() => setAvatarFailed(true)}
               className="size-full rounded-full object-cover"
             />
           ) : (
@@ -122,12 +126,13 @@ export function UserMenu({ maintenanceLocked = false }: UserMenuProps = {}) {
           {/* User identity */}
           <div className="rounded-xl border border-border/30 bg-muted/20 p-3">
             <div className="flex items-center gap-3">
-              <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-background shadow-[inset_2px_2px_5px_rgba(0,0,0,0.04),inset_-2px_-2px_5px_rgba(255,255,255,0.6),3px_3px_7px_rgba(0,0,0,0.04)]">
-                {user.avatarUrl ? (
+              <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-background shadow-[inset_2px_2px_5px_var(--shadow-dark),inset_-2px_-2px_5px_var(--shadow-light),3px_3px_7px_var(--shadow-dark)]">
+                {user.avatarUrl && !avatarFailed ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={user.avatarUrl}
                     alt={user.fullName ?? ""}
+                    onError={() => setAvatarFailed(true)}
                     className="size-full rounded-xl object-cover"
                   />
                 ) : (
@@ -164,7 +169,7 @@ export function UserMenu({ maintenanceLocked = false }: UserMenuProps = {}) {
                 onClick={() => setOpen(false)}
                 className={itemClass}
               >
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-background text-muted-foreground shadow-[2px_2px_5px_rgba(0,0,0,0.045),-2px_-2px_5px_rgba(255,255,255,0.5)] transition-colors group-hover:text-primary">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-background text-muted-foreground shadow-[2px_2px_5px_var(--shadow-dark),-2px_-2px_5px_var(--shadow-light)] transition-colors group-hover:text-primary">
                   <UserRound className="size-4" />
                 </span>
                 <span className="flex-1 font-medium">
@@ -178,7 +183,7 @@ export function UserMenu({ maintenanceLocked = false }: UserMenuProps = {}) {
                 onClick={() => setOpen(false)}
                 className={itemClass}
               >
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-background text-muted-foreground shadow-[2px_2px_5px_rgba(0,0,0,0.045),-2px_-2px_5px_rgba(255,255,255,0.5)] transition-colors group-hover:text-primary">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-background text-muted-foreground shadow-[2px_2px_5px_var(--shadow-dark),-2px_-2px_5px_var(--shadow-light)] transition-colors group-hover:text-primary">
                   <ShieldCheck className="size-4" />
                 </span>
                 <span className="flex-1 font-medium">
@@ -192,7 +197,7 @@ export function UserMenu({ maintenanceLocked = false }: UserMenuProps = {}) {
                 onClick={() => setOpen(false)}
                 className={itemClass}
               >
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-background text-muted-foreground shadow-[2px_2px_5px_rgba(0,0,0,0.045),-2px_-2px_5px_rgba(255,255,255,0.5)] transition-colors group-hover:text-primary">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-background text-muted-foreground shadow-[2px_2px_5px_var(--shadow-dark),-2px_-2px_5px_var(--shadow-light)] transition-colors group-hover:text-primary">
                   <KeyRound className="size-4" />
                 </span>
                 <span className="flex-1 font-medium">
@@ -209,7 +214,7 @@ export function UserMenu({ maintenanceLocked = false }: UserMenuProps = {}) {
               id="user-logout-btn"
               role="menuitem"
               onClick={() => void logout()}
-              className="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-destructive transition-all duration-200 hover:bg-destructive/[0.06] hover:shadow-[inset_2px_2px_5px_rgba(0,0,0,0.025),inset_-2px_-2px_5px_rgba(255,255,255,0.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/30"
+              className="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-destructive transition-all duration-200 hover:bg-destructive/[0.06] hover:shadow-[inset_2px_2px_5px_var(--shadow-dark),inset_-2px_-2px_5px_var(--shadow-light)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/30"
             >
               <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-destructive/[0.06] transition-colors group-hover:bg-destructive/10">
                 <LogOut className="size-4" />

@@ -15,6 +15,7 @@ export interface SiteDetailKpiBarProps {
   restrictedCount?: number;
   variant?: "classic" | "soft-extruded" | "deep-elevation";
   size?: "sm" | "md" | "lg";
+  permittedTabs?: string[];
   onSelectTab?: (tab: string) => void;
   className?: string;
 }
@@ -27,6 +28,7 @@ export function SiteDetailKpiBar({
   complianceRate,
   zoneCount: propZoneCount,
   restrictedCount: propRestrictedCount,
+  permittedTabs,
   onSelectTab,
   className = "",
 }: SiteDetailKpiBarProps) {
@@ -73,7 +75,7 @@ export function SiteDetailKpiBar({
             className={`inline-flex shrink-0 whitespace-nowrap items-center rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
               isComplianceWarning
                 ? "bg-danger/15 text-danger border border-danger/25"
-                : "bg-primary/10 text-primary border border-primary/20"
+                : "bg-emerald-500/15 text-emerald-700 border border-emerald-500/25 dark:text-emerald-400"
             }`}
           >
             {isComplianceWarning
@@ -157,7 +159,7 @@ export function SiteDetailKpiBar({
             className={`inline-flex shrink-0 whitespace-nowrap items-center rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
               pendingIncidentsCount > 0
                 ? "bg-danger/15 text-danger border border-danger/25"
-                : "bg-primary/10 text-primary border border-primary/20"
+                : "bg-emerald-500/15 text-emerald-700 border border-emerald-500/25 dark:text-emerald-400"
             }`}
           >
             {pendingIncidentsCount > 0
@@ -176,14 +178,19 @@ export function SiteDetailKpiBar({
         icon: Layers,
         title: t("sites.detail.kpi.spatialShort"),
         subtitle: t("sites.detail.kpi.spatialSub"),
-        toneIcon: "bg-accent/15 text-accent border border-accent/25",
+        toneIcon:
+          "bg-amber-100/85 text-amber-800 border border-amber-300 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-700/60",
         valueRender: (
           <div className="flex flex-wrap items-baseline gap-1 text-sm sm:text-base font-semibold text-foreground">
             <span className="text-xl sm:text-2xl font-black tracking-tight tabular-nums">
               {zoneCount}
             </span>
             <span className="text-[11px] sm:text-xs text-muted-foreground font-normal">
-              {t("sites.detail.kpi.zonesUnit")}
+              {isVietnamese
+                ? t("sites.detail.kpi.zonesUnit")
+                : zoneCount === 1
+                  ? "zone"
+                  : "zones"}
             </span>
             <span className="text-muted-foreground/40 px-0.5">•</span>
             <span
@@ -194,7 +201,9 @@ export function SiteDetailKpiBar({
               {restrictedCount}
             </span>
             <span className="text-[11px] sm:text-xs text-muted-foreground font-normal">
-              {t("sites.detail.kpi.restrictedUnit")}
+              {isVietnamese
+                ? t("sites.detail.kpi.restrictedUnit")
+                : "restricted"}
             </span>
           </div>
         ),
@@ -222,7 +231,8 @@ export function SiteDetailKpiBar({
     >
       {cards.map((card) => {
         const Icon = card.icon;
-        const isClickable = Boolean(onSelectTab);
+        const isClickable =
+          Boolean(onSelectTab) && (!permittedTabs || permittedTabs.includes(card.tab));
 
         return (
           <button
@@ -230,19 +240,21 @@ export function SiteDetailKpiBar({
             type="button"
             disabled={!isClickable}
             onClick={isClickable ? () => onSelectTab?.(card.tab) : undefined}
-            className="
+            className={`
               group relative flex flex-col justify-between overflow-hidden text-left
               rounded-xl sm:rounded-2xl p-3 sm:p-4
               border border-white/80 bg-surface
               shadow-[4px_4px_10px_var(--shadow-dark),-3px_-3px_9px_rgba(255,255,255,0.85)]
               transition-all duration-200
-              hover:-translate-y-0.5 hover:shadow-[6px_6px_14px_var(--shadow-dark),-4px_-4px_12px_rgba(255,255,255,0.95)]
-              active:translate-y-px active:shadow-[inset_2px_2px_5px_var(--shadow-dark)]
+              ${
+                isClickable
+                  ? "cursor-pointer hover:-translate-y-0.5 hover:shadow-[6px_6px_14px_var(--shadow-dark),-4px_-4px_12px_rgba(255,255,255,0.95)] active:translate-y-px active:shadow-[inset_2px_2px_5px_var(--shadow-dark)]"
+                  : "cursor-default"
+              }
               dark:border-white/[0.06] dark:bg-card
               dark:shadow-[4px_4px_10px_rgba(0,0,0,0.4),-2px_-2px_6px_rgba(255,255,255,0.025)]
-              dark:hover:shadow-[6px_6px_14px_rgba(0,0,0,0.45)]
               focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50
-            "
+            `}
           >
             {/* Ambient light gradient on top border */}
             <div className="pointer-events-none absolute inset-x-3 top-0 h-px bg-gradient-to-r from-transparent via-white/80 to-transparent dark:via-white/10" />

@@ -14,11 +14,6 @@ import {
 } from "@/types";
 import { ApiKeysTab, formatMinDatetimeLocal } from "../api-keys-tab";
 import { IntegrationKpiSummary } from "../integration-kpi-summary";
-import {
-  MAX_JOB_DATA_KEYS,
-  MAX_JOB_STRING_LENGTH,
-  parseAndValidateFlatJobData,
-} from "../job-trigger-playground";
 import { SUGGESTED_EVENTS, WebhooksTab } from "../webhooks-tab";
 
 function renderWithAuth(
@@ -60,65 +55,6 @@ function renderWithAuth(
 }
 
 describe("Integrations review fixes", () => {
-  it("parseAndValidateFlatJobData validates flat JSON, max 50 keys, and string <= 1000 chars", () => {
-    const valid = parseAndValidateFlatJobData(
-      JSON.stringify({
-        siteCode: "SITE-01",
-        workers: 42,
-        urgent: true,
-        note: null,
-      }),
-    );
-    assert.deepEqual(valid, {
-      siteCode: "SITE-01",
-      workers: 42,
-      urgent: true,
-      note: null,
-    });
-
-    // Rejects array root
-    assert.throws(
-      () => parseAndValidateFlatJobData("[1, 2, 3]"),
-      /JSON phẳng|flat JSON/i,
-    );
-
-    // Rejects nested object or array values
-    assert.throws(
-      () =>
-        parseAndValidateFlatJobData(
-          JSON.stringify({ nested: { a: 1 } }),
-        ),
-      /nguyên thủy|primitive/i,
-    );
-    assert.throws(
-      () =>
-        parseAndValidateFlatJobData(
-          JSON.stringify({ list: ["a", "b"] }),
-        ),
-      /nguyên thủy|primitive/i,
-    );
-
-    // Rejects > 50 keys
-    const tooManyKeys: Record<string, number> = {};
-    for (let i = 0; i < MAX_JOB_DATA_KEYS + 1; i++) {
-      tooManyKeys[`k_${i}`] = i;
-    }
-    assert.throws(
-      () => parseAndValidateFlatJobData(JSON.stringify(tooManyKeys)),
-      /50/,
-    );
-
-    // Rejects string > 1000 characters
-    const longString = "x".repeat(MAX_JOB_STRING_LENGTH + 1);
-    assert.throws(
-      () =>
-        parseAndValidateFlatJobData(
-          JSON.stringify({ description: longString }),
-        ),
-      /1000/,
-    );
-  });
-
   it("formatMinDatetimeLocal returns a future YYYY-MM-DDTHH:mm local datetime string", () => {
     const base = new Date(2026, 10, 27, 14, 5, 0);
     const formatted = formatMinDatetimeLocal(base);

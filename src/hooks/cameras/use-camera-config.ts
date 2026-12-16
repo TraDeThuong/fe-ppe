@@ -33,6 +33,7 @@ export function useUpdateCameraConfig() {
       queryClient.setQueryData(cameraKeys.config(cameraId), updatedConfig);
       queryClient.invalidateQueries({ queryKey: cameraKeys.detail(cameraId) });
       queryClient.invalidateQueries({ queryKey: cameraKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: cameraKeys.auditLogs(cameraId) });
       queryClient.invalidateQueries({
         queryKey: siteKeys.effectiveSafetyConfigs(),
       });

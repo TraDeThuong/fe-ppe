@@ -137,9 +137,13 @@ export const siteService = {
    * POST /api/v1/sites/:id/archive
    * Lưu trữ công trường thi công.
    */
-  async archiveSite(id: string): Promise<ArchiveSiteResponse> {
+  async archiveSite(id: string): Promise<SiteItem> {
     const res = await apiClient.post<unknown, any>(`/sites/${id}/archive`);
-    return unwrapData<ArchiveSiteResponse>(res);
+    const data = unwrapData<SiteItem | ArchiveSiteResponse>(res);
+    if (data && typeof data === "object" && "site" in data && data.site) {
+      return data.site;
+    }
+    return data as SiteItem;
   },
 
   /**

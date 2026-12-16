@@ -19,6 +19,7 @@ export function useCreateCamera() {
     onSuccess: (newCamera) => {
       queryClient.invalidateQueries({ queryKey: cameraKeys.lists() });
       queryClient.invalidateQueries({ queryKey: cameraKeys.statusCountsRoot() });
+      queryClient.invalidateQueries({ queryKey: cameraKeys.countsBySiteRoot() });
       toast.success(
         pickLocaleText(
           `Đã thêm camera "${newCamera.name}" thành công.`,
@@ -45,6 +46,8 @@ export function useUpdateCamera() {
     onSuccess: (updatedCamera, { id }) => {
       queryClient.invalidateQueries({ queryKey: cameraKeys.lists() });
       queryClient.invalidateQueries({ queryKey: cameraKeys.statusCountsRoot() });
+      queryClient.invalidateQueries({ queryKey: cameraKeys.countsBySiteRoot() });
+      queryClient.invalidateQueries({ queryKey: cameraKeys.auditLogs(id) });
       queryClient.setQueryData(cameraKeys.detail(id), updatedCamera);
       toast.success(
         pickLocaleText(
@@ -129,6 +132,7 @@ export function useDeleteCamera() {
     onSuccess: (_, { name }) => {
       queryClient.invalidateQueries({ queryKey: cameraKeys.lists() });
       queryClient.invalidateQueries({ queryKey: cameraKeys.statusCountsRoot() });
+      queryClient.invalidateQueries({ queryKey: cameraKeys.countsBySiteRoot() });
       queryClient.invalidateQueries({ queryKey: liveEngineKeys.sessions() });
       queryClient.invalidateQueries({ queryKey: liveEngineKeys.runtimeConfig() });
       toast.success(

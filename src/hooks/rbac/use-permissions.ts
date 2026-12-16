@@ -45,12 +45,14 @@ export function usePermissions(
  * Hook lấy danh sách quyền của một vai trò cụ thể.
  */
 export function useRolePermissions(roleId: string, options?: UsePermissionsOptions) {
+  const { enabled = true, ...restOptions } = options ?? {};
+
   return useQuery({
     queryKey: rbacKeys.rolePermissions(roleId),
     queryFn: () => rbacService.getRolePermissions(roleId),
-    enabled: Boolean(roleId) && (options?.enabled !== undefined ? options.enabled : true),
     staleTime: 60 * 1000,
-    ...options,
+    ...restOptions,
+    enabled: Boolean(roleId) && enabled,
   });
 }
 
@@ -90,8 +92,11 @@ export function groupPermissionsByResource(
  * Hook lấy danh mục quyền đã gom nhóm sẵn theo Resource và Category.
  * Phục vụ render Accordion, Tabs hoặc Ma trận phân quyền.
  */
-export function useGroupedPermissions(params?: PermissionQueryParams) {
-  const query = usePermissions(params);
+export function useGroupedPermissions(
+  params?: PermissionQueryParams,
+  options?: UsePermissionsOptions,
+) {
+  const query = usePermissions(params, options);
 
   const grouped = useMemo(() => {
     return groupPermissionsByResource(query.data ?? []);

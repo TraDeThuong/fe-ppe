@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { notificationIncidentTarget } from "@/lib/incident-group";
 import {
+  formatRelativeNotificationTime,
   formatViolationTypeLabel,
   parseNotificationDisplay,
 } from "@/lib/notification-display";
@@ -43,28 +44,6 @@ import {
   useNotificationSound,
 } from "@/hooks/notifications";
 import type { NotificationSeverity } from "@/types";
-
-function formatRelativeTimeShort(
-  dateString: string | Date | null | undefined,
-  isVietnamese: boolean,
-): string {
-  if (!dateString) return "";
-  const date = new Date(dateString);
-  const now = new Date();
-  const diffMs = now.getTime() - date.getTime();
-  const diffMin = Math.floor(diffMs / 60000);
-  const diffHour = Math.floor(diffMin / 60);
-  const diffDay = Math.floor(diffHour / 24);
-
-  if (diffMin < 1) return isVietnamese ? "Vừa xong" : "Just now";
-  if (diffMin < 60) return `${diffMin}m`;
-  if (diffHour < 24) return `${diffHour}h`;
-  if (diffDay < 7) return `${diffDay}d`;
-  return date.toLocaleDateString(isVietnamese ? "vi-VN" : "en-US", {
-    month: "numeric",
-    day: "numeric",
-  });
-}
 
 function getSeverityDot(severity?: NotificationSeverity) {
   switch (severity) {
@@ -192,6 +171,25 @@ export function NotificationBell() {
         id: built.toastKey,
         burstKey: built.burstKey,
       });
+    } else if (classified.kind === "BROADCAST_OR_DIRECT") {
+      const title =
+        alertData && typeof alertData.title === "string" && alertData.title.trim()
+          ? stripEmojis(alertData.title)
+          : lookupRef.current.isVietnamese
+            ? "Thông báo hệ thống"
+            : "System notification";
+      const body =
+        alertData && typeof alertData.content === "string" && alertData.content.trim()
+          ? stripEmojis(alertData.content)
+          : typeof lastAlert.data === "string"
+            ? stripEmojis(lastAlert.data)
+            : "";
+      const summary = body ? `${title}: ${body}` : title;
+      if (classified.toastSeverity === "CRITICAL" || classified.toastSeverity === "HIGH") {
+        toast.error(summary, { id: `notif-${lastAlert.id}` });
+      } else {
+        toast.info(summary, { id: `notif-${lastAlert.id}` });
+      }
     }
 
     return () => clearTimeout(timer);
@@ -297,6 +295,15 @@ export function NotificationBell() {
               <button
                 type="button"
                 onClick={toggleSound}
+                aria-label={
+                  soundEnabled
+                    ? isVietnamese
+                      ? "Tắt âm thanh cảnh báo"
+                      : "Mute alert sound"
+                    : isVietnamese
+                      ? "Bật âm thanh cảnh báo"
+                      : "Enable alert sound"
+                }
                 title={
                   soundEnabled
                     ? isVietnamese
@@ -370,11 +377,12 @@ export function NotificationBell() {
                       .join(" + ")
                   : null;
                 return (
-                <div
+                <button
                   key={cluster.key}
+                  type="button"
                   onClick={() => handleClusterClick(cluster)}
                   className={[
-                    "group flex cursor-pointer items-start gap-2.5 p-2.5 rounded-xl transition-all",
+                    "group flex w-full cursor-pointer items-start gap-2.5 rounded-xl p-2.5 text-left transition-all",
                     isRead
                       ? "hover:bg-muted/15 opacity-80"
                       : "bg-primary/5 hover:bg-primary/10 font-medium",
@@ -383,42 +391,42 @@ export function NotificationBell() {
                   <span
                     className={`mt-1.5 size-2 shrink-0 rounded-full ${getSeverityDot(cluster.highestSeverity)}`}
                   />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-1.5">
-                        <p className="truncate text-xs font-bold text-foreground group-hover:text-primary">
+                  <span className="block min-w-0 flex-1">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <span className="block truncate text-xs font-bold text-foreground group-hover:text-primary">
                           {cluster.isMultiViolation
                             ? isVietnamese
                               ? `Đa vi phạm PPE${cluster.trackId !== null ? ` (Người #${cluster.trackId})` : ""}`
                               : `Multi-PPE Violation${cluster.trackId !== null ? ` (#${cluster.trackId})` : ""}`
                             : parsedItem.cleanTitle || stripEmojis(item.title)}
-                        </p>
+                        </span>
                         {cluster.isMultiViolation && (
                           <span className="shrink-0 rounded-full bg-rose-500/15 px-1.5 py-[1px] text-[9.5px] font-bold text-rose-600 dark:text-rose-300">
                             {cluster.violationCodes.length} {isVietnamese ? "lỗi" : "types"}
                           </span>
                         )}
-                      </div>
-                      <span className="shrink-0 text-[10px] text-muted-foreground font-mono">
-                        {formatRelativeTimeShort(item.createdAt, isVietnamese)}
                       </span>
-                    </div>
-                    <p className="line-clamp-2 text-[11px] text-muted-foreground mt-0.5 leading-snug">
+                      <span className="shrink-0 text-[10px] text-muted-foreground font-mono">
+                        {formatRelativeNotificationTime(item.createdAt, isVietnamese)}
+                      </span>
+                    </span>
+                    <span className="mt-0.5 block line-clamp-2 text-[11px] text-muted-foreground leading-snug">
                       {multiLabels ||
                         (parsedItem.kind === "COMMENT" && parsedItem.commentAuthor
                           ? `${parsedItem.commentAuthor}: ${parsedItem.cleanBody}`
                           : parsedItem.cleanBody || stripEmojis(notificationIncidentTarget(item).content))}
-                    </p>
+                    </span>
                     {item.incidentId && (
                       isIncidentDeleted ? (
-                        <div className="mt-1 inline-flex items-center gap-1 rounded bg-warning/10 px-1.5 py-0.5 text-[10px] font-semibold text-warning">
+                        <span className="mt-1 inline-flex items-center gap-1 rounded bg-warning/10 px-1.5 py-0.5 text-[10px] font-semibold text-warning">
                           <AlertTriangle className="size-2.5" />
                           <span>
                             {isVietnamese ? "Sự cố đã bị xóa" : "Incident deleted"}
                           </span>
-                        </div>
+                        </span>
                       ) : (
-                        <div className="mt-1 flex items-center gap-1 text-[10px] font-semibold text-primary">
+                        <span className="mt-1 flex items-center gap-1 text-[10px] font-semibold text-primary">
                           <span>
                             {parsedItem.isGroupLink
                               ? isVietnamese
@@ -433,11 +441,11 @@ export function NotificationBell() {
                                   : "Open incident"}
                           </span>
                           <ExternalLink className="size-2.5" />
-                        </div>
+                        </span>
                       )
                     )}
-                  </div>
-                </div>
+                  </span>
+                </button>
                 );
               })
             )}

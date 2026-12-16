@@ -12,8 +12,6 @@ export const notificationKeys = {
   preferences: () => [...notificationKeys.all, "preferences"] as const,
   templates: (params?: unknown) =>
     params === undefined ? [...notificationKeys.all, "templates"] as const : [...notificationKeys.all, "templates", params] as const,
-  templateDetail: (code: string) =>
-    [...notificationKeys.all, "templates", "detail", code] as const,
   zaloStatus: () => [...notificationKeys.all, "zalo", "status"] as const,
   zaloAdminInfo: () => [...notificationKeys.all, "zalo", "admin-info"] as const,
   emailLogs: (params?: unknown) =>

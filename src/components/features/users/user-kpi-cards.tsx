@@ -34,6 +34,8 @@ export interface UserKpiCardsProps {
   /** Callback lọc người dùng khi click thẻ KPI */
   onSelectFilter?: (type: "all" | "active" | "twoFactor" | "locked") => void;
   activeFilter?: string;
+  /** Hiển thị phụ đề theo phạm vi công trường được gán (non-admin) */
+  isScoped?: boolean;
 }
 
 export function UserKpiCards({
@@ -45,9 +47,9 @@ export function UserKpiCards({
   className = "",
   onSelectFilter,
   activeFilter,
+  isScoped = false,
 }: UserKpiCardsProps) {
-  const { t, locale } = useLocale();
-  const isVietnamese = locale === "vi-VN";
+  const { t } = useLocale();
 
   const computedStats = useMemo<UserKpiStatsData>(() => {
     if (externalStats) return externalStats;
@@ -94,75 +96,56 @@ export function UserKpiCards({
   if (variant === "bento-console") {
     return (
       <section
-        aria-label={isVietnamese ? "Thống kê người dùng Bento Console" : "User directory Bento Console statistics"}
+        aria-label={t("users.stats.bentoAria")}
         className={className}
       >
         <BentoConsoleStats
+          activeFilter={activeFilter}
           scale={{
-            title: isVietnamese ? "Quy mô nhân sự & Trạng thái hoạt động" : "Directory scale & Active status",
-            badgeText: "Directory Pulse",
+            title: t("users.stats.scaleTitle"),
+            badgeText: t("users.stats.pulseBadge"),
             totalValue: computedStats.total,
             totalLabel: t("users.stats.total"),
-            totalSub: isVietnamese ? "Tài khoản toàn công ty" : "Total enterprise accounts",
+            totalSub: isScoped ? t("users.stats.totalSubScoped") : t("users.stats.totalSub"),
             onTotalClick: onSelectFilter ? () => onSelectFilter("all") : undefined,
             activeValue: computedStats.active,
             activeLabel: t("users.stats.active"),
-            activeSub: isVietnamese ? "Sẵn sàng đăng nhập" : "Ready to access",
+            activeSub: t("users.stats.activeSub"),
             activeRate,
             onActiveClick: onSelectFilter ? () => onSelectFilter("active") : undefined,
-            availabilityLabel: isVietnamese ? "Tỷ lệ khả dụng hệ thống" : "System availability rate",
-            availabilityText: isVietnamese ? `${activeRate}% sẵn sàng` : `${activeRate}% ready`,
+            availabilityLabel: t("users.stats.availabilityLabel"),
+            availabilityText: t("users.stats.availabilityReady", { rate: activeRate }),
           }}
           security={{
-            title: isVietnamese ? "Bảo mật xác thực hai bước" : "Two-factor authentication",
-            badgeText: isVietnamese ? "Bảo mật 2FA" : "2FA Security",
+            title: t("users.stats.twoFactorTitle"),
+            badgeText: t("users.stats.twoFactorBadge"),
             percent: twoFactorRate,
             currentValue: computedStats.twoFactor,
             totalValue: computedStats.total,
-            totalStaffLabel: isVietnamese
-              ? `/ ${computedStats.total} nhân viên`
-              : `/ ${computedStats.total} staff`,
-            description: isVietnamese
-              ? "Tài khoản kích hoạt mã bảo vệ Google Authenticator."
-              : "Accounts protected by Google Authenticator TOTP.",
-            statusLabel: isVietnamese ? "Độ phủ an ninh" : "Security coverage",
+            totalStaffLabel: t("users.stats.twoFactorTotalStaff", { total: computedStats.total }),
+            description: t("users.stats.twoFactorDesc"),
+            statusLabel: t("users.stats.twoFactorCoverageLabel"),
             statusText:
               twoFactorRate >= 60
-                ? isVietnamese
-                  ? "Mức độ: Rất tốt"
-                  : "Rating: Excellent"
-                : isVietnamese
-                ? "Mức độ: Cần tăng cường"
-                : "Rating: Needs improvement",
+                ? t("users.stats.twoFactorCoverageGood")
+                : t("users.stats.twoFactorCoverageLow"),
             onClick: onSelectFilter ? () => onSelectFilter("twoFactor") : undefined,
           }}
           sentinel={{
-            title: isVietnamese ? "An ninh & Truy cập" : "Security & Access",
+            title: t("users.stats.sentinelTitle"),
             count: computedStats.locked,
             label:
               computedStats.locked > 0
-                ? isVietnamese
-                  ? "Tài khoản bị khóa"
-                  : "Locked accounts"
-                : isVietnamese
-                ? "Tạm khóa / Ngưng"
-                : "Locked / Inactive",
+                ? t("users.stats.sentinelLockedLabel")
+                : t("users.stats.sentinelIdleLabel"),
             description:
               computedStats.locked > 0
-                ? isVietnamese
-                  ? "Nhập sai mật khẩu hoặc bị vô hiệu hóa"
-                  : "Failed logins or deactivated"
-                : isVietnamese
-                ? "Không có xung đột truy cập trái phép"
-                : "No active access breaches",
+                ? t("users.stats.sentinelLockedDesc")
+                : t("users.stats.sentinelIdleDesc"),
             statusText:
               computedStats.locked > 0
-                ? isVietnamese
-                  ? "Cần quản trị xử lý"
-                  : "Action required"
-                : isVietnamese
-                ? "Hệ thống an toàn"
-                : "All clear",
+                ? t("users.stats.sentinelStatusAction")
+                : t("users.stats.sentinelStatusClear"),
             isWarning: computedStats.locked > 0,
             onClick: onSelectFilter ? () => onSelectFilter("locked") : undefined,
           }}
@@ -175,7 +158,7 @@ export function UserKpiCards({
   // Dòng 1 (classic), Dòng 2 (soft-extruded), Dòng 3 (deep-elevation)
   return (
     <section
-      aria-label={isVietnamese ? "Thống kê người dùng" : "User directory statistics"}
+      aria-label={t("users.stats.gridAria")}
       className={`grid grid-cols-2 gap-2.5 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4 ${className}`}
     >
       {/* 1. Tổng người dùng */}
@@ -185,15 +168,12 @@ export function UserKpiCards({
         value={computedStats.total}
         icon={Users}
         tone="primary"
-        description={
-          isVietnamese
-            ? "Tài khoản nhân sự trong hệ thống"
-            : "Total accounts in directory"
-        }
+        description={isScoped ? t("users.stats.totalSubScoped") : t("users.stats.cardTotalDesc")}
         loading={loading}
         hover
         depth="medium"
         border="subtle"
+        className={activeFilter === "all" ? "ring-2 ring-primary/50" : undefined}
         onClick={onSelectFilter ? () => onSelectFilter("all") : undefined}
       />
 
@@ -204,15 +184,12 @@ export function UserKpiCards({
         value={computedStats.active}
         icon={UserCheck}
         tone="primary"
-        description={
-          isVietnamese
-            ? "Sẵn sàng hoạt động & đăng nhập"
-            : "Active & verified accounts"
-        }
+        description={t("users.stats.cardActiveDesc")}
         loading={loading}
         hover
         depth="medium"
         border="subtle"
+        className={activeFilter === "active" ? "ring-2 ring-primary/50" : undefined}
         onClick={onSelectFilter ? () => onSelectFilter("active") : undefined}
       />
 
@@ -225,15 +202,12 @@ export function UserKpiCards({
         accentColor="var(--accent)"
         progress={twoFactorRate}
         progressLabel={`${twoFactorRate}%`}
-        description={
-          isVietnamese
-            ? `${twoFactorRate}% tài khoản đã bật TOTP`
-            : `${twoFactorRate}% protected with 2FA`
-        }
+        description={t("users.stats.cardTwoFactorDesc", { rate: twoFactorRate })}
         loading={loading}
         hover
         depth="medium"
         border="subtle"
+        className={activeFilter === "twoFactor" ? "ring-2 ring-primary/50" : undefined}
         onClick={onSelectFilter ? () => onSelectFilter("twoFactor") : undefined}
       />
 
@@ -246,17 +220,14 @@ export function UserKpiCards({
         accentColor={computedStats.locked > 0 ? "var(--accent)" : undefined}
         description={
           computedStats.locked > 0
-            ? isVietnamese
-              ? "Cần quản trị viên kiểm tra"
-              : "Requires admin attention"
-            : isVietnamese
-              ? "Tất cả tài khoản bình thường"
-              : "All accounts in good standing"
+            ? t("users.stats.cardLockedDescWarn")
+            : t("users.stats.cardLockedDescClear")
         }
         loading={loading}
         hover
         depth="medium"
         border="subtle"
+        className={activeFilter === "locked" ? "ring-2 ring-primary/50" : undefined}
         onClick={onSelectFilter ? () => onSelectFilter("locked") : undefined}
       />
     </section>

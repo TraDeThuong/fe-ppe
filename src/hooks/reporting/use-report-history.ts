@@ -7,15 +7,19 @@ import {
   type UseQueryOptions,
 } from "@tanstack/react-query";
 import { AuthContext } from "@/contexts/AuthContext";
-import { hasAssignedSiteScope } from "@/lib/roles";
+import { hasAssignedSiteScope, isAdminRole } from "@/lib/roles";
 import {
-  fetchReportArchiveCounts,
   fetchReportHistoryForTypes,
   type ReportArchiveCounts,
 } from "@/lib/report-archive";
 import { reportingService } from "@/services/reporting.service";
 import { reportingKeys } from "./reporting.query-keys";
-import type { PaginationMeta, ReportGenerationDto, ReportHistoryQueryDto } from "@/types";
+import type {
+  AggregatedReportDataDto,
+  PaginationMeta,
+  ReportGenerationDto,
+  ReportHistoryQueryDto,
+} from "@/types";
 
 export interface UseReportHistoryResult {
   items: ReportGenerationDto[];
@@ -39,6 +43,10 @@ export function useReportHistory(
   options?: UseReportHistoryOptions,
 ) {
   const authUser = useContext(AuthContext)?.user;
+  const hasReadPerm =
+    !authUser ||
+    isAdminRole(authUser.role) ||
+    Boolean(authUser.permissions?.includes("PPE_REPORTING_READ"));
   const hasScope = !authUser || hasAssignedSiteScope(authUser);
   const { scopeUserId, reportTypes, enabled = true, ...queryOptions } = options ?? {};
   const multiTypes = reportTypes?.length ? reportTypes : undefined;
@@ -68,30 +76,59 @@ export function useReportHistory(
       return hasPendingOrProcessing ? 4000 : false;
     },
     ...queryOptions,
-    enabled: Boolean(enabled) && hasScope,
+    enabled: Boolean(enabled) && hasReadPerm && hasScope,
   });
 }
 
 /**
- * Số đếm của kho báo cáo theo cơ sở (tổng, theo loại, theo trạng thái) từ meta.total của
- * các request limit=1 — không phụ thuộc trang đang xem hay bộ lọc của danh sách.
- * Không tự poll: được làm mới khi tạo báo cáo (invalidate historyAll), khi một hồ sơ
- * đổi trạng thái, hoặc khi bấm Làm mới.
+ * Số đếm của kho báo cáo (tổng, theo loại, theo trạng thái) qua single endpoint GET /reports/history/counts.
  */
 export function useReportArchiveCounts(
   params: { siteId?: string },
   options?: { enabled?: boolean },
 ) {
   const authUser = useContext(AuthContext)?.user;
+  const hasReadPerm =
+    !authUser ||
+    isAdminRole(authUser.role) ||
+    Boolean(authUser.permissions?.includes("PPE_REPORTING_READ"));
   const hasScope = !authUser || hasAssignedSiteScope(authUser);
   return useQuery<ReportArchiveCounts, Error>({
     queryKey: reportingKeys.archiveCounts(params),
-    queryFn: ({ signal }) =>
-      fetchReportArchiveCounts(
-        (query) => reportingService.getReportHistory(query, { signal }),
-        params,
-      ),
-    enabled: (options?.enabled ?? true) && hasScope,
+    queryFn: async ({ signal }) => {
+      const dto = await reportingService.getHistoryCounts(params, { signal });
+      return {
+        total: dto.total,
+        byType: dto.byType,
+        byStatus: dto.byStatus,
+      };
+    },
+    enabled: (options?.enabled ?? true) && hasReadPerm && hasScope,
     staleTime: 30 * 1000,
+  });
+}
+
+/**
+ * Snapshot đóng băng của 1 hồ sơ báo cáo đã hoàn tất (GET /reports/:id/snapshot).
+ */
+export function useReportSnapshot(
+  reportId?: string | null,
+  options?: { enabled?: boolean },
+) {
+  const authUser = useContext(AuthContext)?.user;
+  const hasReadPerm =
+    !authUser ||
+    isAdminRole(authUser.role) ||
+    Boolean(authUser.permissions?.includes("PPE_REPORTING_READ"));
+  const hasScope = !authUser || hasAssignedSiteScope(authUser);
+  return useQuery<AggregatedReportDataDto, Error>({
+    queryKey: reportingKeys.snapshot(reportId || ""),
+    queryFn: ({ signal }) =>
+      reportingService.getReportSnapshot(reportId as string, {
+        signal,
+        suppressToast: true,
+      }),
+    enabled: Boolean(reportId) && (options?.enabled ?? true) && hasReadPerm && hasScope,
+    staleTime: 5 * 60 * 1000,
   });
 }

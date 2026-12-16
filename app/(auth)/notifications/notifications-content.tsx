@@ -35,9 +35,13 @@ import {
   useNotificationArchiveActions,
 } from "@/hooks/notifications/use-notification-archive";
 import { usePublicConfig } from "@/hooks/auth";
+import { PageSkeleton } from "@/components/features/app-shell/page-skeleton";
+import { useAuth } from "@/contexts/AuthContext";
+import { useCan } from "@/hooks/use-can";
 import {
   useNotifications,
   useNotificationTotal,
+  useUnreadCount,
   useNotificationEnrichment,
   useNotificationIncidentExistence,
   useMarkAsRead,
@@ -79,6 +83,9 @@ export default function NotificationsContent() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const { user, status: authStatus } = useAuth();
+  const can = useCan();
+  const canReadNotifications = can("NOTIFICATION_READ");
   const archiveAccount = useNotificationArchiveAccount();
   // Mobile (< 768px) dùng hộp thư gọn; desktop giữ nguyên. Lúc hydrate cả hai cùng có mặt, CSS chọn bản hiện.
   const { showMobile, showDesktop } = useResponsiveVariant();
@@ -288,17 +295,48 @@ export default function NotificationsContent() {
 
   const items = notificationsPage?.data ?? EMPTY_NOTIFICATIONS;
   const period = { fromDate: periodFromDate, toDate: periodToDate };
-  const totalQuery = useNotificationTotal(period);
-  const unreadQuery = useNotificationTotal({ ...period, isRead: false });
-  const alertsQuery = useNotificationTotal({ ...period, type: "ALERT" });
-  const periodTotal = totalQuery.data;
-  const periodUnreadCount = unreadQuery.data;
+  const canReuseInboxTotal =
+    activeTab === "inbox" &&
+    filter.search.trim() === "" &&
+    filter.isRead === undefined &&
+    !filter.severity &&
+    !filter.channel &&
+    !filter.type &&
+    !filter.fromDate &&
+    !filter.toDate &&
+    meta?.total !== undefined;
+  const unreadBellQuery = useUnreadCount({
+    enabled: activeTab === "inbox" && canReadNotifications && !hasPeriodFilter,
+  });
+  const totalQuery = useNotificationTotal(period, {
+    enabled: showDesktop && activeTab === "inbox" && canReadNotifications && !canReuseInboxTotal,
+  });
+  const unreadQuery = useNotificationTotal(
+    { ...period, isRead: false },
+    { enabled: activeTab === "inbox" && canReadNotifications && hasPeriodFilter },
+  );
+  const alertsQuery = useNotificationTotal(
+    { ...period, type: "ALERT" },
+    { enabled: showDesktop && activeTab === "inbox" && canReadNotifications },
+  );
+  const periodTotal = canReuseInboxTotal ? meta?.total : totalQuery.data;
+  const periodUnreadCount = hasPeriodFilter ? unreadQuery.data : unreadBellQuery.data;
   const periodAlertCount = alertsQuery.data;
-  const isStatsLoading = totalQuery.isLoading || unreadQuery.isLoading || alertsQuery.isLoading;
+  const isStatsLoading =
+    (showDesktop && activeTab === "inbox" && !canReuseInboxTotal && totalQuery.isLoading) ||
+    (activeTab === "inbox" && (hasPeriodFilter ? unreadQuery.isLoading : unreadBellQuery.isLoading)) ||
+    (showDesktop && activeTab === "inbox" && alertsQuery.isLoading);
 
   const handleRefresh = () => {
     if (isListTab) void refetchNotifications();
-    void Promise.all([totalQuery.refetch(), unreadQuery.refetch(), alertsQuery.refetch()]);
+    if (activeTab === "inbox" && canReadNotifications) {
+      if (hasPeriodFilter) void unreadQuery.refetch();
+      else void unreadBellQuery.refetch();
+      if (showDesktop) {
+        if (!canReuseInboxTotal) void totalQuery.refetch();
+        void alertsQuery.refetch();
+      }
+    }
   };
 
   const hasGroupableIncidentItems = useMemo(() => {
@@ -392,6 +430,15 @@ export default function NotificationsContent() {
 
   const showMobileDetail = mobileDetailOpen && selectedNotification?.id === selectedNotificationId;
 
+  useEffect(() => {
+    if (!showMobileDetail) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileDetailOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showMobileDetail]);
+
   const hasActiveFilters = Boolean(
     filter.search ||
       filter.isRead !== undefined ||
@@ -473,6 +520,10 @@ export default function NotificationsContent() {
       setArchivingId(null);
     }
   };
+
+  if (authStatus === "loading" || !user) {
+    return <PageSkeleton variant="dashboard" />;
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-6 pb-10">
@@ -835,7 +886,9 @@ export default function NotificationsContent() {
       {activeTab === "templates" && (
         <NotificationTemplatesTab
           onPreviewTemplate={(template) => setPreviewTemplate(template)}
-          onTestSendTemplate={(template) => setTestSendTemplate(template)}
+          onTestSendTemplate={
+            canManageTemplates ? (template) => setTestSendTemplate(template) : undefined
+          }
           onCreateTemplate={canManageTemplates ? () => setIsCreateTemplateModalOpen(true) : undefined}
           onEditTemplate={canManageTemplates ? (template) => setEditingTemplate(template) : undefined}
           onDeleteTemplate={

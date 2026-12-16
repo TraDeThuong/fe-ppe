@@ -14,6 +14,7 @@ import {
   Pencil,
 } from "lucide-react";
 import { SculptedModal } from "@/components/ui/modal";
+import { ConfirmDialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { PhoneReveal } from "@/components/ui/phone-reveal";
 import {
@@ -22,6 +23,9 @@ import {
   useRevokeAllUserSessions,
 } from "@/hooks/users";
 import { useLocale } from "@/providers/locale-provider";
+import { getRoleLabel } from "@/lib/roles";
+import { useIsUserAccessAdmin } from "../user-access";
+import { getUserInitials } from "../user-presentation";
 import type { UserResponseDto } from "@/types";
 
 export interface UserDetailModalProps {
@@ -39,13 +43,16 @@ export function UserDetailModal({
   onEditClick,
   onResetPasswordClick,
 }: UserDetailModalProps) {
-  const { locale } = useLocale();
+  const { t, locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
+  const isActorAdmin = useIsUserAccessAdmin();
   const [activeTab, setActiveTab] = useState<"info" | "sessions">("info");
+  const [pendingRevokeId, setPendingRevokeId] = useState<string | null>(null);
+  const [confirmRevokeAll, setConfirmRevokeAll] = useState(false);
 
   const { data: sessions = [], isLoading: isLoadingSessions } = useUserSessions(
     user?.id || "",
-    { enabled: Boolean(open && user?.id && !user.deletedAt) },
+    { enabled: Boolean(open && isActorAdmin && user?.id && !user.deletedAt) },
   );
 
   const revokeSessionMutation = useRevokeUserSession();
@@ -54,6 +61,7 @@ export function UserDetailModal({
   if (!user) return null;
 
   const roleName = user.role?.name || "USER";
+  const roleLabel = getRoleLabel(roleName, t) || roleName;
   const is2FA = Boolean(user.twoFactorEnabled);
   const isLocked = Boolean(user.lockedUntil && new Date(user.lockedUntil) > new Date());
   const isDeleted = Boolean(user.deletedAt);
@@ -65,6 +73,7 @@ export function UserDetailModal({
         userId: user.id,
         sessionId,
       });
+      setPendingRevokeId(null);
     } catch {
       // Handled by toast
     }
@@ -73,6 +82,7 @@ export function UserDetailModal({
   const handleRevokeAllSessions = async () => {
     try {
       await revokeAllSessionsMutation.mutateAsync(user.id);
+      setConfirmRevokeAll(false);
     } catch {
       // Handled by toast
     }
@@ -136,7 +146,7 @@ export function UserDetailModal({
                 className="h-full w-full rounded-2xl object-cover"
               />
             ) : (
-              (user.fullName || user.email || "U").charAt(0).toUpperCase()
+              getUserInitials(user)
             )}
           </div>
 
@@ -167,8 +177,8 @@ export function UserDetailModal({
               )}
 
               {/* Role Badge */}
-              <span className="rounded-md bg-primary/10 text-primary border border-primary/20 px-2 py-0.5 font-mono text-[10px] font-bold uppercase">
-                {roleName}
+              <span className="rounded-md bg-primary/10 text-primary border border-primary/20 px-2 py-0.5 text-[10px] font-bold uppercase">
+                {roleLabel}
               </span>
             </div>
 
@@ -189,21 +199,23 @@ export function UserDetailModal({
           >
             {isVietnamese ? "Thông tin chi tiết" : "General Details"}
           </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("sessions")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-              activeTab === "sessions"
-                ? "bg-primary text-primary-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <span>
-              {isVietnamese
-                ? `Phiên hoạt động (${sessions.length})`
-                : `Active Sessions (${sessions.length})`}
-            </span>
-          </button>
+          {isActorAdmin && !isDeleted && (
+            <button
+              type="button"
+              onClick={() => setActiveTab("sessions")}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                activeTab === "sessions"
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <span>
+                {isVietnamese
+                  ? `Phiên hoạt động (${sessions.length})`
+                  : `Active Sessions (${sessions.length})`}
+              </span>
+            </button>
+          )}
         </div>
 
         {/* Tab 1: Thông tin chi tiết */}
@@ -237,7 +249,7 @@ export function UserDetailModal({
 
             <div className="rounded-xl border border-border/40 bg-card p-3 shadow-nm-pressed space-y-1">
               <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                <ShieldCheck className="h-3.5 w-3.5" /> {isVietnamese ? "Bảo mật 2FA (TOTP)" : "2FA Security (TOTP)"}
+                <ShieldCheck className="h-3.5 w-3.5" /> {isVietnamese ? "Bảo mật 2FA" : "2FA Security"}
               </span>
               <div className="font-semibold text-foreground flex items-center gap-1.5">
                 {is2FA ? (
@@ -266,7 +278,7 @@ export function UserDetailModal({
         )}
 
         {/* Tab 2: Phiên hoạt động & Thiết bị */}
-        {activeTab === "sessions" && (
+        {isActorAdmin && activeTab === "sessions" && (
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-muted-foreground text-[11px]">
@@ -278,7 +290,7 @@ export function UserDetailModal({
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={handleRevokeAllSessions}
+                  onClick={() => setConfirmRevokeAll(true)}
                   disabled={revokeAllSessionsMutation.isPending}
                   className="text-danger hover:text-danger text-[11px] gap-1"
                 >
@@ -333,7 +345,7 @@ export function UserDetailModal({
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => handleRevokeSession(s.id)}
+                      onClick={() => setPendingRevokeId(s.id)}
                       disabled={revokeSessionMutation.isPending}
                       className="text-danger hover:text-danger text-xs shrink-0"
                     >
@@ -352,6 +364,42 @@ export function UserDetailModal({
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(pendingRevokeId)}
+        onClose={() => {
+          if (!revokeSessionMutation.isPending) setPendingRevokeId(null);
+        }}
+        onConfirm={() => pendingRevokeId ? handleRevokeSession(pendingRevokeId) : Promise.resolve()}
+        loading={revokeSessionMutation.isPending}
+        variant="danger"
+        title={isVietnamese ? "Thu hồi phiên đăng nhập" : "Revoke Session"}
+        description={
+          isVietnamese
+            ? "Phiên đăng nhập này sẽ bị chấm dứt ngay lập tức. Tiếp tục?"
+            : "This session will be terminated immediately. Continue?"
+        }
+        confirmText={t("common.confirm")}
+        cancelText={t("common.cancel")}
+      />
+
+      <ConfirmDialog
+        open={confirmRevokeAll}
+        onClose={() => {
+          if (!revokeAllSessionsMutation.isPending) setConfirmRevokeAll(false);
+        }}
+        onConfirm={handleRevokeAllSessions}
+        loading={revokeAllSessionsMutation.isPending}
+        variant="danger"
+        title={isVietnamese ? "Đăng xuất khỏi tất cả thiết bị" : "Sign Out All Devices"}
+        description={
+          isVietnamese
+            ? "Toàn bộ phiên đăng nhập hiện tại của tài khoản này sẽ bị thu hồi."
+            : "All active sessions for this account will be revoked immediately."
+        }
+        confirmText={t("common.confirm")}
+        cancelText={t("common.cancel")}
+      />
     </SculptedModal>
   );
 }

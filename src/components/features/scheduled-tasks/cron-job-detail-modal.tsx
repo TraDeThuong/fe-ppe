@@ -28,6 +28,7 @@ import {
   CRON_TIMEZONE,
   detectCronConflicts,
   extractRecentCronExecutions,
+  getCronJobDescription,
   getCronScheduleLabel,
   mergeRecentExecutions,
 } from "@/lib/cron";
@@ -201,7 +202,7 @@ export function CronJobDetailModal({
           </div>
 
           <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-            {job.description}
+            {getCronJobDescription(job, t)}
           </p>
 
           {/* Conflict Alert Banner */}
@@ -297,7 +298,13 @@ export function CronJobDetailModal({
               >
                 <History className="size-3.5" />
                 {t("cron.detail.historyTab")}
-                <span className="ml-1 rounded-full bg-white/20 px-1.5 py-0.2 text-[10px]">
+                <span
+                  className={`ml-1 rounded-full px-1.5 py-0.2 text-[10px] ${
+                    activeTab === "history"
+                      ? "bg-primary-foreground/20 text-primary-foreground"
+                      : "bg-muted text-foreground"
+                  }`}
+                >
                   {hasAuditData ? auditItems.length : "—"}
                 </span>
               </button>

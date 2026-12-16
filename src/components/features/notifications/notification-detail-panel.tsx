@@ -130,11 +130,20 @@ export function NotificationDetailPanel({
   const isVietnamese = locale === "vi-VN";
   const can = useCan();
   const canReadIncidents = can("PPE_INCIDENT_READ");
-  const canArchiveNotification = can("NOTIFICATION_UPDATE");
+  const canArchiveNotification = can("NOTIFICATION_READ");
 
   const [imgError, setImgError] = useState(false);
   const [signedEvidenceUrl, setSignedEvidenceUrl] = useState<string | null>(null);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+
+  useEffect(() => {
+    if (!lightboxOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setLightboxOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [lightboxOpen]);
 
   const parsed = useMemo(
     () => (notification ? parseNotificationDisplay(notification, isVietnamese) : null),
@@ -842,41 +851,33 @@ export function NotificationDetailPanel({
               </Button>
             ) : (
               parsed.incidentHref && (
-                <Link href={parsed.incidentHref}>
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="sm"
-                    className="gap-1.5 rounded-xl bg-gradient-to-r from-primary via-primary to-accent/90 px-3.5 font-extrabold shadow-[4px_4px_10px_var(--shadow-dark),-3px_-3px_8px_var(--shadow-light)] transition-all duration-200 hover:-translate-y-0.5 hover:brightness-105 active:translate-y-0 active:shadow-[inset_2px_2px_5px_rgba(0,0,0,0.25)]"
-                  >
-                    <span>
-                      {parsed.isGroupLink
+                <Link
+                  href={parsed.incidentHref}
+                  className="inline-flex h-8 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-primary via-primary to-accent/90 px-3.5 text-xs font-extrabold text-primary-foreground shadow-[4px_4px_10px_var(--shadow-dark),-3px_-3px_8px_var(--shadow-light)] transition-all duration-200 hover:-translate-y-0.5 hover:brightness-105 active:translate-y-0 active:shadow-[inset_2px_2px_5px_rgba(0,0,0,0.25)]"
+                >
+                  <span>
+                    {parsed.isGroupLink
+                      ? isVietnamese
+                        ? `Mở nhóm xử lý (${parsed.groupCount} sự cố)`
+                        : `Open group (${parsed.groupCount})`
+                      : parsed.kind === "COMMENT"
                         ? isVietnamese
-                          ? `Mở nhóm xử lý (${parsed.groupCount} sự cố)`
-                          : `Open group (${parsed.groupCount})`
-                        : parsed.kind === "COMMENT"
-                          ? isVietnamese
-                            ? "Mở khung trao đổi"
-                            : "Open discussion"
-                          : t("notifications.actions.viewIncident")}
-                    </span>
-                    <ExternalLink className="size-3.5" />
-                  </Button>
+                          ? "Mở khung trao đổi"
+                          : "Open discussion"
+                        : t("notifications.actions.viewIncident")}
+                  </span>
+                  <ExternalLink className="size-3.5" />
                 </Link>
               )
             )}
 
             {notification.actionUrl && !parsed.incidentHref && (
-              <Link href={notification.actionUrl}>
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="sm"
-                  className="gap-1.5 rounded-xl bg-gradient-to-r from-primary via-primary to-accent/90 px-3.5 font-extrabold shadow-[4px_4px_10px_var(--shadow-dark),-3px_-3px_8px_var(--shadow-light)] transition-all duration-200 hover:-translate-y-0.5 hover:brightness-105 active:translate-y-0 active:shadow-[inset_2px_2px_5px_rgba(0,0,0,0.25)]"
-                >
-                  <span>{isVietnamese ? "Mở liên kết chi tiết" : "Open Details"}</span>
-                  <ExternalLink className="size-3.5" />
-                </Button>
+              <Link
+                href={notification.actionUrl}
+                className="inline-flex h-8 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-primary via-primary to-accent/90 px-3.5 text-xs font-extrabold text-primary-foreground shadow-[4px_4px_10px_var(--shadow-dark),-3px_-3px_8px_var(--shadow-light)] transition-all duration-200 hover:-translate-y-0.5 hover:brightness-105 active:translate-y-0 active:shadow-[inset_2px_2px_5px_rgba(0,0,0,0.25)]"
+              >
+                <span>{isVietnamese ? "Mở liên kết chi tiết" : "Open Details"}</span>
+                <ExternalLink className="size-3.5" />
               </Link>
             )}
           </div>

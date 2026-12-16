@@ -234,7 +234,12 @@ export function IncidentListControlCard({
           <div className="flex items-center gap-2.5">
             <div className="group relative min-w-0 flex-1 rounded-xl bg-background shadow-[inset_3px_3px_6px_rgba(0,0,0,0.07),inset_-3px_-3px_6px_rgba(255,255,255,0.85)] transition-all focus-within:ring-1 focus-within:ring-primary/40 dark:shadow-[inset_3px_3px_7px_rgba(0,0,0,0.45),inset_-3px_-3px_7px_rgba(255,255,255,0.03)]">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground transition-colors group-focus-within:text-primary" />
+              <label htmlFor="incidents-filter-search" className="sr-only">
+                {t("incidents.toolbar.searchPlaceholder")}
+              </label>
               <input
+                id="incidents-filter-search"
+                name="search"
                 type="text"
                 value={search}
                 onChange={(e) => onSearchChange(e.target.value)}
@@ -287,6 +292,8 @@ export function IncidentListControlCard({
               {sites.length > 0 && onSiteFilterChange && (
                 <div className="group relative inline-flex items-center">
                   <select
+                    id="incidents-filter-site"
+                    name="siteId"
                     value={siteFilter}
                     onChange={(e) => onSiteFilterChange(e.target.value)}
                     aria-label={isVietnamese ? "Lọc công trường" : "Filter by site"}
@@ -325,6 +332,8 @@ export function IncidentListControlCard({
               {zones.length > 0 && onZoneFilterChange && (
                 <div className="group relative inline-flex items-center">
                   <select
+                    id="incidents-filter-zone"
+                    name="zoneId"
                     value={zoneFilter}
                     onChange={(e) => onZoneFilterChange(e.target.value)}
                     aria-label={isVietnamese ? "Lọc phân khu" : "Filter by zone"}
@@ -362,6 +371,8 @@ export function IncidentListControlCard({
               {cameras.length > 0 && onCameraIdFilterChange && (
                 <div className="group relative inline-flex items-center">
                   <select
+                    id="incidents-filter-camera"
+                    name="cameraId"
                     value={cameraIdFilter}
                     onChange={(e) => onCameraIdFilterChange(e.target.value)}
                     aria-label={isVietnamese ? "Lọc camera" : "Filter by camera"}
@@ -400,6 +411,8 @@ export function IncidentListControlCard({
               {/* Dropdown Mức độ */}
               <div className="group relative inline-flex items-center">
                 <select
+                  id="incidents-filter-severity"
+                  name="severity"
                   value={severityFilter}
                   onChange={(e) => onSeverityFilterChange(e.target.value)}
                   aria-label={isVietnamese ? "Lọc mức độ" : "Filter by severity"}
@@ -443,6 +456,8 @@ export function IncidentListControlCard({
               {/* Dropdown Loại vi phạm */}
               <div className="group relative inline-flex items-center">
                 <select
+                  id="incidents-filter-violation"
+                  name="violationType"
                   value={violationFilter}
                   onChange={(e) => onViolationFilterChange(e.target.value)}
                   aria-label={isVietnamese ? "Lọc loại vi phạm" : "Filter by violation"}

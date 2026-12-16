@@ -158,6 +158,7 @@ export function AuditLogTable({
           id: "actions",
           header: t("audit.table.actions"),
           enableSorting: false,
+          meta: { stickyRight: true },
           cell: ({ row }) => {
             const log = row.original;
             return (

@@ -117,7 +117,7 @@ export function RestrictedAreaDrawer({
     siteId,
     open && Boolean(siteId) && canReadZones,
   );
-  const { data: siteAreas = [] } = useRestrictedAreas(
+  const { data: siteAreas = [], isLoading: isAreasLoading } = useRestrictedAreas(
     siteId,
     open && isCameraMode && Boolean(siteId) && canReadAreas,
   );
@@ -153,6 +153,10 @@ export function RestrictedAreaDrawer({
     if (!open) {
       initSessionRef.current = null;
       setValidationError(null);
+      return;
+    }
+
+    if (isCameraMode && canReadAreas && isAreasLoading) {
       return;
     }
 
@@ -305,7 +309,7 @@ export function RestrictedAreaDrawer({
             areaId: area.id,
             payload: {
               name: trimmedName,
-              description: description.trim() || undefined,
+              description: description.trim() || null,
               zoneId: zoneId || null,
               boundary: boundaryToKeep,
               status,
@@ -316,8 +320,8 @@ export function RestrictedAreaDrawer({
             siteId,
             payload: {
               name: trimmedName,
-              description: description.trim() || undefined,
-              zoneId: zoneId || undefined,
+              description: description.trim() || null,
+              zoneId: zoneId || null,
               boundary: UNPLOTTED_BOUNDARY_PLACEHOLDER,
               status,
             },
@@ -335,7 +339,7 @@ export function RestrictedAreaDrawer({
           areaId: selectedExistingArea.id,
           payload: {
             name: trimmedName,
-            description: description.trim() || undefined,
+            description: description.trim() || null,
             zoneId: zoneId || null,
             boundary: points,
             status,
@@ -346,8 +350,8 @@ export function RestrictedAreaDrawer({
           siteId,
           payload: {
             name: trimmedName,
-            description: description.trim() || undefined,
-            zoneId: zoneId || undefined,
+            description: description.trim() || null,
+            zoneId: zoneId || null,
             boundary: points,
             status,
           },
@@ -380,7 +384,7 @@ export function RestrictedAreaDrawer({
               ? `Chỉnh sửa vùng cấm: ${area.name}`
               : `Edit Restricted Area: ${area.name}`
             : isVietnamese
-              ? "Thêm vùng cấm nguy hiểm mới (Restricted Area)"
+              ? "Thêm vùng cấm nguy hiểm mới"
               : "Add Restricted Danger Area"
       }
       description={
@@ -468,7 +472,10 @@ export function RestrictedAreaDrawer({
             </div>
 
             <div className="space-y-1">
-              <label className="text-[11px] font-bold text-muted-foreground flex items-center gap-1">
+              <label
+                htmlFor="ra-camera-area-select"
+                className="text-[11px] font-bold text-muted-foreground flex items-center gap-1"
+              >
                 <Layers className="h-3 w-3 text-primary" />
                 <span>
                   {isVietnamese
@@ -477,6 +484,8 @@ export function RestrictedAreaDrawer({
                 </span>
               </label>
               <select
+                id="ra-camera-area-select"
+                name="restrictedAreaTarget"
                 value={selectedSiteAreaId}
                 onChange={(e) => handleSelectSiteAreaInCameraMode(e.target.value)}
                 className="h-9 w-full rounded-xl border border-primary/30 bg-surface px-3 text-xs font-semibold text-foreground shadow-nm-inset focus:border-primary focus:outline-none"
@@ -508,14 +517,19 @@ export function RestrictedAreaDrawer({
         )}
 
         {/* Basic Metadata Row */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(180px,1fr)]">
           {/* Area Name */}
-          <div className="sm:col-span-2 space-y-1">
-            <label className="text-[11px] font-bold text-foreground flex items-center gap-1">
+          <div className="space-y-1">
+            <label
+              htmlFor="ra-name-input"
+              className="text-[11px] font-bold text-foreground flex items-center gap-1"
+            >
               <span>{isVietnamese ? "Tên vùng cấm nguy hiểm" : "Area Name"}</span>
               <span className="text-danger">*</span>
             </label>
             <input
+              id="ra-name-input"
+              name="areaName"
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -531,19 +545,24 @@ export function RestrictedAreaDrawer({
 
           {/* Status (BE supported: ACTIVE | INACTIVE) */}
           <div className="space-y-1">
-            <label className="text-[11px] font-bold text-foreground">
+            <label
+              htmlFor="ra-status-select"
+              className="text-[11px] font-bold text-foreground"
+            >
               {isVietnamese ? "Trạng thái giám sát" : "Monitoring Status"}
             </label>
             <select
+              id="ra-status-select"
+              name="areaStatus"
               value={status}
               onChange={(e) => setStatus(e.target.value as RestrictedAreaStatus)}
               className="h-9 w-full rounded-xl border border-border/40 bg-surface px-3 text-xs text-foreground shadow-nm-inset focus:border-danger focus:outline-none"
             >
               <option value="ACTIVE">
-                {isVietnamese ? "Đang kích hoạt (ACTIVE)" : "ACTIVE"}
+                {isVietnamese ? "Đang kích hoạt" : "Active"}
               </option>
               <option value="INACTIVE">
-                {isVietnamese ? "Tạm tắt (INACTIVE)" : "INACTIVE"}
+                {isVietnamese ? "Tạm tắt" : "Inactive"}
               </option>
             </select>
           </div>
@@ -551,17 +570,22 @@ export function RestrictedAreaDrawer({
 
         {/* Zone Selector */}
         <div className="space-y-1">
-          <label className="text-[11px] font-bold text-foreground">
+          <label
+            htmlFor="ra-zone-select"
+            className="text-[11px] font-bold text-foreground"
+          >
             {isVietnamese ? "Phân khu trực thuộc (Tùy chọn)" : "Assigned Zone (Optional)"}
           </label>
           <select
+            id="ra-zone-select"
+            name="areaZoneId"
             value={zoneId}
             onChange={(e) => setZoneId(e.target.value)}
             className="h-9 w-full rounded-xl border border-border/40 bg-surface px-3 text-xs text-foreground shadow-nm-inset focus:border-danger focus:outline-none"
           >
             <option value="">
               {isVietnamese
-                ? "Toàn bộ công trường (Mọi phân khu trong Site)"
+                ? "Toàn bộ công trường (Mọi phân khu)"
                 : "Entire Site (All zones)"}
             </option>
             {zones.map((z) => (
@@ -574,10 +598,15 @@ export function RestrictedAreaDrawer({
 
         {/* Description */}
         <div className="space-y-1">
-          <label className="text-[11px] font-bold text-foreground">
+          <label
+            htmlFor="ra-description-input"
+            className="text-[11px] font-bold text-foreground"
+          >
             {isVietnamese ? "Mô tả mối nguy hiểm / Quy tắc xử lý" : "Hazard Description / Protocols"}
           </label>
           <input
+            id="ra-description-input"
+            name="areaDescription"
             type="text"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
@@ -590,7 +619,7 @@ export function RestrictedAreaDrawer({
           />
         </div>
 
-        {/* Site Mode Notice: Explain that polygon plotting happens per-camera in /cameras/[id] */}
+        {/* Site Mode Notice */}
         {!isCameraMode ? (
           <div className="flex items-start gap-2.5 rounded-2xl border border-primary/20 bg-primary/[0.06] p-3.5 text-xs text-muted-foreground leading-relaxed">
             <Info className="h-4 w-4 text-primary shrink-0 mt-0.5" />
@@ -602,8 +631,8 @@ export function RestrictedAreaDrawer({
               </p>
               <p className="mt-0.5 text-[11px]">
                 {isVietnamese
-                  ? "Tại cấp Công trường, bạn chỉ cần đặt tên và phân khu cho vùng cấm. Sau khi tạo Camera cho công trường, hãy vào trang chi tiết Camera (/cameras/[id]) để vẽ vùng cấm trực tiếp trên góc nhìn thực tế của camera đó."
-                  : "At the Site level, you only need to register the restricted area name and zone. Once cameras are added, open the Camera Detail page (/cameras/[id]) to plot the danger polygon directly on that camera's video feed."}
+                  ? "Tại cấp công trường, bạn chỉ cần đặt tên và phân khu cho vùng cấm. Sau khi gắn camera cho công trường, hãy vào trang chi tiết camera để vẽ vùng cấm trực tiếp trên góc nhìn thực tế của camera đó."
+                  : "At the site level, you only need to register the restricted area name and zone. Once cameras are added, open the Camera Detail page to plot the danger polygon directly on that camera's video feed."}
               </p>
             </div>
           </div>

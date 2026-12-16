@@ -38,8 +38,12 @@ export interface IncidentGalleryInput {
 const EVIDENCE_VIEW_URL_STALE_MS = 45 * 60 * 1000;
 
 function hasDirectBrowserUrl(e: EvidenceItem): boolean {
-  const url = e.url?.trim() || "";
-  return /^(https?:|blob:|data:)/i.test(url) && !isSignedInternalMinioUrl(url) && !/\/\/(?:ppe-minio|minio)(?::\d+)?\//i.test(url);
+  const candidate = e.presignedUrl?.trim() || e.url?.trim() || "";
+  return (
+    /^(https?:|blob:|data:)/i.test(candidate) &&
+    !isSignedInternalMinioUrl(candidate) &&
+    !/\/\/(?:ppe-minio|minio)(?::\d+)?\//i.test(candidate)
+  );
 }
 
 /**
@@ -87,8 +91,13 @@ export function useIncidentGalleryPhotos({
     rawEvidences.length > 0 ? rawEvidences : evidence ? [evidence] : [],
   );
   const withPresigned = (e: EvidenceItem): EvidenceItem => {
-    const url = presignedById.get(e.id);
-    return url ? { ...e, url } : e;
+    const signedUrl = presignedById.get(e.id) || resolveEvidenceImageUrl(e);
+    if (!signedUrl) return e;
+    return {
+      ...e,
+      presignedUrl: e.presignedUrl || presignedById.get(e.id) || signedUrl,
+      url: presignedById.get(e.id) || e.url || signedUrl,
+    };
   };
   const evidences = useMemo(
     () => rawEvidences.map(withPresigned),
@@ -169,13 +178,17 @@ export function useIncidentGalleryPhotos({
       });
     }
 
-    // 2. Bổ sung VIDEO_CLIP bằng chứng (phát trực tiếp bằng <video controls>)
+    // 2. Bổ sung VIDEO_CLIP bằng chứng (phát trực tiếp bằng <EvidenceVideoPlayer>)
     for (const vidEv of videoEvidences) {
-      const vidUrl = vidEv.url
-        ? resolveEvidenceUrl(vidEv.url)
-        : vidEv.storageKey
-          ? resolveEvidenceUrl(vidEv.storageKey)
-          : "";
+      const signedVideo = presignedById.get(vidEv.id);
+      const safeDirect = vidEv.presignedUrl || vidEv.url;
+      const vidUrl = signedVideo
+        ? signedVideo
+        : safeDirect
+          ? resolveEvidenceUrl(safeDirect)
+          : vidEv.storageKey && !/^\/?evidences\//i.test(vidEv.storageKey.trim())
+            ? resolveEvidenceUrl(vidEv.storageKey)
+            : "";
       list.push({
         id: vidEv.id,
         title: isVietnamese ? "Video Clip Bằng Chứng Vi Phạm" : "Violation Evidence Video Clip",

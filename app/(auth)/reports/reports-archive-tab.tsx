@@ -8,6 +8,7 @@ import {
   type ReportArchiveKpiKey,
 } from "@/components/features/reports/reports-archive-kpi-summary";
 import { useAuth } from "@/contexts/AuthContext";
+import { useSite } from "@/contexts/SiteContext";
 import { useReportArchiveCounts, useReportHistory } from "@/hooks/reporting/use-report-history";
 import { useReportTemplates } from "@/hooks/reporting/use-report-templates";
 import { useCan } from "@/hooks/use-can";
@@ -46,7 +47,13 @@ export function useReportsArchive({
   const { user } = useAuth();
   const can = useCan();
   const canReadReports = can("PPE_REPORTING_READ");
-  const [reportsSiteId, setReportsSiteId] = useState(() => siteIdParam);
+  const isAdminUser = isAdminRole(user?.role);
+  const { siteId: globalSiteId, setSiteId: setGlobalSiteId } = useSite();
+  const lockedSingleSiteId = !isAdminUser && sites.length === 1 ? sites[0].id : "";
+
+  const [reportsSiteId, setReportsSiteId] = useState(
+    () => lockedSingleSiteId || siteIdParam || globalSiteId || "",
+  );
   const [historyType, setHistoryType] = useState("");
   // Highlight the KPI shortcut until a filter is changed directly in the strip or list.
   const [archiveKpiFilter, setArchiveKpiFilter] = useState<ReportArchiveKpiKey | null>(null);
@@ -55,10 +62,10 @@ export function useReportsArchive({
   const [selectedReportId, setSelectedReportId] = useState<string | null>(null);
 
   useEffect(() => {
-    setReportsSiteId(siteIdParam);
+    setReportsSiteId(lockedSingleSiteId || siteIdParam || globalSiteId || "");
     setArchiveKpiFilter(null);
     setHistoryPage(1);
-  }, [siteIdParam]);
+  }, [lockedSingleSiteId, siteIdParam, globalSiteId]);
 
   const {
     data: templatesData,
@@ -162,7 +169,6 @@ export function useReportsArchive({
     refetchArchiveCounts,
   ]);
 
-  const isAdminUser = isAdminRole(user?.role);
   const userSiteIds = useMemo(() => {
     const explicit = [
       ...(Array.isArray(user?.siteIds) ? user.siteIds : []),
@@ -231,7 +237,9 @@ export function useReportsArchive({
   }
 
   function selectHistorySite(siteId: string) {
-    setReportsSiteId(siteId);
+    const resolved = lockedSingleSiteId || siteId;
+    setReportsSiteId(resolved);
+    setGlobalSiteId(resolved || null);
     setArchiveKpiFilter(null);
     setHistoryPage(1);
   }
@@ -278,6 +286,7 @@ export function useReportsArchive({
     isRefreshing: isTemplatesFetching || isHistoryRefreshing,
     currentUserId: user?.id,
     isAdminUser,
+    isSiteLocked: Boolean(lockedSingleSiteId),
     canReadReports,
     userSiteIds,
     refresh,
@@ -290,14 +299,18 @@ export function ReportsArchiveTab({
   onGenerate,
   onOpenPreview,
   onCreateTemplate,
+  onEditTemplate,
+  onToggleTemplateStatus,
   onDeleteTemplate,
 }: {
   archive: ReturnType<typeof useReportsArchive>;
   canExportReports: boolean;
-  onGenerate: (template?: ReportTemplateDto) => void;
+  onGenerate: (template?: ReportTemplateDto, reportType?: string) => void;
   onOpenPreview: (report: ReportGenerationDto) => void;
-  onCreateTemplate: () => void;
-  onDeleteTemplate: (template: ReportTemplateDto) => void;
+  onCreateTemplate?: () => void;
+  onEditTemplate?: (template: ReportTemplateDto) => void;
+  onToggleTemplateStatus?: (template: ReportTemplateDto) => void;
+  onDeleteTemplate?: (template: ReportTemplateDto) => void;
 }) {
   const { t } = useLocale();
   const {
@@ -318,6 +331,7 @@ export function ReportsArchiveTab({
     historyTotal,
     historyType,
     isAdminUser,
+    isSiteLocked,
     isHistoryLoading,
     isHistoryRefreshing,
     refreshHistory,
@@ -351,7 +365,7 @@ export function ReportsArchiveTab({
       if (reportType === "AI_PERFORMANCE") return code.includes("AI");
       return false;
     });
-    onGenerate(match || active[0]);
+    onGenerate(match || active[0], reportType);
   };
 
   return (
@@ -367,7 +381,7 @@ export function ReportsArchiveTab({
       />
 
       {countErrors.length > 0 && (
-        <p role="status" className="px-1 text-xs font-medium text-destructive">
+        <p role="status" className="px-1 text-xs font-medium text-danger">
           {countErrors.join(" ")} {t("reports.archive.refreshHint")}
         </p>
       )}
@@ -395,6 +409,7 @@ export function ReportsArchiveTab({
             fetching={isHistoryRefreshing}
             onRefresh={refreshHistory}
             sites={sites}
+            siteLocked={isSiteLocked}
             selectedSiteId={reportsSiteId}
             onSiteChange={selectHistorySite}
             selectedType={historyType}
@@ -432,9 +447,12 @@ export function ReportsArchiveTab({
         <ReportTemplateCards
           templates={templates}
           canExport={canExportReports}
-          onSelectTemplate={onGenerate}
-          onCreateTemplate={canExportReports ? onCreateTemplate : undefined}
-          onDeleteTemplate={canExportReports ? onDeleteTemplate : undefined}
+          isAdmin={isAdminUser}
+          onSelectTemplate={(tpl) => onGenerate(tpl)}
+          onCreateTemplate={isAdminUser ? onCreateTemplate : undefined}
+          onEditTemplate={isAdminUser ? onEditTemplate : undefined}
+          onToggleStatus={isAdminUser ? onToggleTemplateStatus : undefined}
+          onDeleteTemplate={isAdminUser ? onDeleteTemplate : undefined}
         />
       </section>
     </div>

@@ -42,9 +42,11 @@ export function getCronJobCategoryMeta(jobName: CronJobName) {
 export function CronLastRunBadge({
   execution,
   t,
+  locale,
 }: {
   execution?: RecentExecutionState;
   t: (key: string) => string;
+  locale?: string;
 }) {
   if (execution) {
     let label = `${t("cron.justRan")} (${execution.durationMs}ms)`;
@@ -52,7 +54,7 @@ export function CronLastRunBadge({
       const date = new Date(execution.timestamp);
       const timeText = Number.isNaN(date.getTime())
         ? "—"
-        : new Intl.DateTimeFormat(undefined, {
+        : new Intl.DateTimeFormat(locale || undefined, {
             timeZone: "Asia/Ho_Chi_Minh",
             day: "2-digit",
             month: "2-digit",
