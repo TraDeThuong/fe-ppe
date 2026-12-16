@@ -1,9 +1,9 @@
-# Kiểm tra mỗi lần push lên main và mỗi pull request: kiểu, unit test và build Turbopack mặc định.
+# Kiểm tra mỗi lần push lên main hoặc develop và mỗi pull request: kiểu, unit test và build Turbopack mặc định.
 name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
 
 permissions:
