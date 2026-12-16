@@ -22,6 +22,9 @@ const probe = async (target = "ai") =>
   ).json();
 
 const originalApiBase = process.env.NEXT_PUBLIC_API_BASE_URL;
+const originalApiProxyUrl = process.env.API_PROXY_URL;
+const originalMinioHealthUrl = process.env.MINIO_HEALTH_URL;
+const originalTraefikPingUrl = process.env.TRAEFIK_PING_URL;
 type MeStub = { status?: number; role?: string; permissions?: string[]; isActive?: boolean };
 let meStub: MeStub = { role: "SAFETY_OFFICER", permissions: ["SYSTEM_CONFIG_READ"] };
 let authCalls: { url: string; headers: Record<string, string> }[] = [];
@@ -40,6 +43,9 @@ const routedFetch: typeof fetch = async (url, options) => {
 beforeEach(() => {
   process.env.AI_ENGINE_URL = "http://ai.internal:8000/";
   process.env.NEXT_PUBLIC_API_BASE_URL = "http://gateway.internal/api/v1/";
+  delete process.env.API_PROXY_URL;
+  delete process.env.MINIO_HEALTH_URL;
+  delete process.env.TRAEFIK_PING_URL;
   meStub = { role: "SAFETY_OFFICER", permissions: ["SYSTEM_CONFIG_READ"] };
   authCalls = [];
   __resetProbeAuthCache();
@@ -56,6 +62,12 @@ afterEach(() => {
   else process.env.NEXT_PUBLIC_API_BASE_URL = originalApiBase;
   if (originalAiBase === undefined) delete process.env.AI_ENGINE_URL;
   else process.env.AI_ENGINE_URL = originalAiBase;
+  if (originalApiProxyUrl === undefined) delete process.env.API_PROXY_URL;
+  else process.env.API_PROXY_URL = originalApiProxyUrl;
+  if (originalMinioHealthUrl === undefined) delete process.env.MINIO_HEALTH_URL;
+  else process.env.MINIO_HEALTH_URL = originalMinioHealthUrl;
+  if (originalTraefikPingUrl === undefined) delete process.env.TRAEFIK_PING_URL;
+  else process.env.TRAEFIK_PING_URL = originalTraefikPingUrl;
 });
 
 describe("AI health compatibility in the frontend proxy", () => {
@@ -254,5 +266,58 @@ describe("AI health compatibility in the frontend proxy", () => {
       assert.equal(res.status, 200);
     }
     assert.equal(authCalls.length, 1);
+  });
+
+  it("derives MinIO health URL from API_PROXY_URL when MINIO_HEALTH_URL is unset", async () => {
+    process.env.API_PROXY_URL = "https://gateway.prod.example/api/v1";
+    const urls: string[] = [];
+    globalThis.fetch = async (url) => {
+      urls.push(String(url));
+      return new Response(null, { status: 200 });
+    };
+    const res = await probe("minio");
+    assert.equal(res.ok, true);
+    assert.deepEqual(urls, ["https://gateway.prod.example/minio/health/live"]);
+  });
+
+  it("forwards minimal auth credentials to /api/models after /health 404", async () => {
+    const seen: { url: string; headers?: Record<string, string> }[] = [];
+    globalThis.fetch = async (url, options) => {
+      seen.push({ url: String(url), headers: (options?.headers ?? {}) as Record<string, string> });
+      return String(url).endsWith("/health") ? json({ detail: "Not Found" }, 404) : json([model]);
+    };
+    const res = await (
+      await GET(
+        new NextRequest("http://localhost:3000/api/system/health-probe?target=ai", {
+          headers: {
+            cookie: "accessToken=jwt-abc; refreshToken=secret-ref; theme=dark",
+            authorization: "Bearer jwt-abc",
+          },
+        }),
+      )
+    ).json();
+    assert.equal(res.ok, true);
+    assert.equal(res.verifiedVia, "ai-models-api");
+    assert.equal(seen[1].url, "http://ai.internal:8000/api/models");
+    assert.equal(seen[1].headers?.cookie, "accessToken=jwt-abc");
+    assert.equal(seen[1].headers?.authorization, "Bearer jwt-abc");
+  });
+
+  it("falls back from /api/models 403 to /api/live/config 200 for SYSTEM_CONFIG_READ callers", async () => {
+    const urls: string[] = [];
+    globalThis.fetch = async (url) => {
+      urls.push(String(url));
+      if (String(url).endsWith("/health")) return json({}, 404);
+      if (String(url).endsWith("/api/models")) return json({ detail: "Forbidden" }, 403);
+      return json({ max_sessions: 4, active_sessions: 0 });
+    };
+    const res = await probe("ai");
+    assert.equal(res.ok, true);
+    assert.equal(res.verifiedVia, "ai-live-config");
+    assert.deepEqual(urls, [
+      "http://ai.internal:8000/health",
+      "http://ai.internal:8000/api/models",
+      "http://ai.internal:8000/api/live/config",
+    ]);
   });
 });
