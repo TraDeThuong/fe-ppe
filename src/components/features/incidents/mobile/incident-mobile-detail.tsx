@@ -24,7 +24,6 @@ import { useHideMobileTabBar } from "@/components/features/app-shell/mobile-chro
 import { useEntityLookup } from "@/hooks/use-entity-lookup";
 import { useLocale } from "@/providers/locale-provider";
 import type { EvidenceItem, IncidentItem } from "@/types";
-import { IncidentChecksumVerifier } from "../incident-checksum-verifier";
 import { IncidentTelemetryChips } from "../table/incident-thumbnail";
 import { useIncidentGalleryPhotos } from "../viewer/use-incident-gallery-photos";
 import type { GalleryMediaItem } from "../viewer/evidence-lightbox-modal";
@@ -435,7 +434,7 @@ export function IncidentMobileDetail({
         {comments}
       </Disclosure>
 
-      {(note || files.length > 0 || primaryEvidence?.id || auditTrail) && (
+      {(note || files.length > 0 || auditTrail) && (
         <Disclosure title={isVietnamese ? "Xem thêm" : "More details"}>
           <div className="space-y-4">
             {note && (
@@ -471,12 +470,6 @@ export function IncidentMobileDetail({
                   ))}
                 </ul>
               </div>
-            )}
-            {primaryEvidence?.id && (
-              <IncidentChecksumVerifier
-                evidenceId={primaryEvidence.id}
-                expectedChecksum={primaryEvidence.metadata?.checksum}
-              />
             )}
             {auditTrail}
           </div>
