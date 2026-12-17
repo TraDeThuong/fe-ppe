@@ -867,19 +867,14 @@ describe("Zalo Bot channel (ZALO_BOT)", () => {
     assert.ok(!html.includes("Tạo mã liên kết") && !html.includes("Create link code"));
   });
 
-  it("renders the not-linked state with create-code button and private/group guidance", () => {
+  it("renders the not-linked state with create-code button and without the verbose how-to list", () => {
     const html = renderZaloCard(buildZaloStatus());
     assert.ok(html.includes('data-state="not_linked"'));
     assert.ok(html.includes("Tạo mã liên kết") || html.includes("Create link code"));
-    assert.ok(html.includes("bot.example"));
-    assert.ok(html.includes("Cá nhân") || html.includes("(Private)"));
-    assert.ok(html.includes("(Nhóm)") || html.includes("(Group)"));
+    assert.ok(!html.includes("Cách liên kết") && !html.includes("How to link"));
     // Chưa liên kết → không bật được kênh
     assert.ok(getSwitchTag(html).includes('disabled=""'));
     assert.ok(getSwitchTag(html).includes('aria-checked="false"'));
-
-    const noGroupHtml = renderZaloCard(buildZaloStatus({ canJoinGroups: false }));
-    assert.ok(!noGroupHtml.includes("(Nhóm)") && !noGroupHtml.includes("(Group)"));
   });
 
   it("renders the link command box with copy button, countdown and expired state", () => {
