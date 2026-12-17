@@ -55,7 +55,6 @@ import {
   IncidentMetaCard,
   IncidentAssignmentCard,
   IncidentCommentsTimeline,
-  IncidentChecksumVerifier,
   IncidentStatusBadge,
   ReviewIncidentModal,
   AssignIncidentModal,
@@ -804,11 +803,6 @@ function IncidentDetailBody({ id }: IncidentDetailContentProps) {
                 ? () => setIsAttachOpen(true)
                 : undefined
             }
-          />
-
-          <IncidentChecksumVerifier
-            evidenceId={primaryEvidence?.id}
-            expectedChecksum={primaryEvidence?.metadata?.checksum}
           />
         </div>
 
