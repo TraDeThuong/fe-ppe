@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 import { PageSkeleton } from "@/components/features/app-shell/page-skeleton";
 import { CameraIntelligenceContent } from "@/components/features/cameras/detail/camera-intelligence-content";
@@ -16,6 +17,7 @@ async function CameraDetailWrapper({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await connection();
   const { id } = await params;
   const queryClient = createServerQueryClient();
 
