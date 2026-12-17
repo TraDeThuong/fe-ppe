@@ -1214,6 +1214,15 @@ describe("Notifications R2 (unread-count, archive & zero-404 stale incidentId gu
     assert.equal(existing.has(uuid1), true);
     assert.equal(existing.has(uuid2), false);
 
+    // Cùng request xác minh còn thu kèm vị trí camera/công trường để chuông phân biệt tin theo camera
+    const locations = new Map<string, { cameraId?: string; siteId?: string }>();
+    await batchVerifyIncidentIds(
+      [uuid1],
+      async () => ({ items: [{ id: uuid1, cameraId: "cam-1", siteId: "site-1" }] }),
+      locations,
+    );
+    assert.deepEqual(locations.get(uuid1), { cameraId: "cam-1", siteId: "site-1" });
+
     assert.equal(
       resolveIncidentExistenceStatus({
         id: uuid1,
