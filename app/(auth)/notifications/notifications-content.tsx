@@ -305,31 +305,33 @@ export default function NotificationsContent() {
     !filter.fromDate &&
     !filter.toDate &&
     meta?.total !== undefined;
+  // KPI + header hiển thị trên mọi tab, nên số liệu kỳ không được phụ thuộc tab đang mở
+  // (trước đây chỉ bật ở tab Hộp thư → các tab khác hiện "Chưa tải được dữ liệu" dù không có request lỗi).
   const unreadBellQuery = useUnreadCount({
-    enabled: activeTab === "inbox" && canReadNotifications && !hasPeriodFilter,
+    enabled: canReadNotifications && !hasPeriodFilter,
   });
   const totalQuery = useNotificationTotal(period, {
-    enabled: showDesktop && activeTab === "inbox" && canReadNotifications && !canReuseInboxTotal,
+    enabled: showDesktop && canReadNotifications && !canReuseInboxTotal,
   });
   const unreadQuery = useNotificationTotal(
     { ...period, isRead: false },
-    { enabled: activeTab === "inbox" && canReadNotifications && hasPeriodFilter },
+    { enabled: canReadNotifications && hasPeriodFilter },
   );
   const alertsQuery = useNotificationTotal(
     { ...period, type: "ALERT" },
-    { enabled: showDesktop && activeTab === "inbox" && canReadNotifications },
+    { enabled: showDesktop && canReadNotifications },
   );
   const periodTotal = canReuseInboxTotal ? meta?.total : totalQuery.data;
   const periodUnreadCount = hasPeriodFilter ? unreadQuery.data : unreadBellQuery.data;
   const periodAlertCount = alertsQuery.data;
   const isStatsLoading =
-    (showDesktop && activeTab === "inbox" && !canReuseInboxTotal && totalQuery.isLoading) ||
-    (activeTab === "inbox" && (hasPeriodFilter ? unreadQuery.isLoading : unreadBellQuery.isLoading)) ||
-    (showDesktop && activeTab === "inbox" && alertsQuery.isLoading);
+    (showDesktop && !canReuseInboxTotal && totalQuery.isLoading) ||
+    (hasPeriodFilter ? unreadQuery.isLoading : unreadBellQuery.isLoading) ||
+    (showDesktop && alertsQuery.isLoading);
 
   const handleRefresh = () => {
     if (isListTab) void refetchNotifications();
-    if (activeTab === "inbox" && canReadNotifications) {
+    if (canReadNotifications) {
       if (hasPeriodFilter) void unreadQuery.refetch();
       else void unreadBellQuery.refetch();
       if (showDesktop) {
