@@ -17,7 +17,9 @@ import { isNotificationRead } from "@/lib/notification-inbox";
 import {
   AlertTriangle,
   Bell,
+  Camera,
   CheckCheck,
+  MapPin,
   Volume2,
   VolumeX,
   ExternalLink,
@@ -90,7 +92,8 @@ export function NotificationBell() {
   );
 
   const bellNotifications = notificationData?.data || [];
-  const { statusMap: incidentStatusMap } = useNotificationIncidentExistence(
+  const { statusMap: incidentStatusMap, locationMap: incidentLocationMap } =
+    useNotificationIncidentExistence(
     bellNotifications,
     { enabled: open && canReadNotifications && bellNotifications.length > 0 },
   );
@@ -371,6 +374,17 @@ export function NotificationBell() {
                   : undefined;
                 const isIncidentDeleted =
                   Boolean(item.incidentId) && incStatus === "deleted";
+                // Phân biệt tin theo camera/công trường: ưu tiên dữ liệu trong tin, sau đó tra từ sự cố liên kết
+                const location = item.incidentId
+                  ? incidentLocationMap.get(item.incidentId)
+                  : undefined;
+                const cameraLabel =
+                  cluster.cameraCode ||
+                  parsedItem.cameraCode ||
+                  (location?.cameraId ? getCameraCode(location.cameraId, "") : "");
+                const siteLabel =
+                  parsedItem.siteName ||
+                  (location?.siteId ? getSiteName(location.siteId, "") : "");
                 const multiLabels = cluster.isMultiViolation
                   ? cluster.violationCodes
                       .map((code) => formatViolationTypeLabel(code, isVietnamese))
@@ -411,6 +425,25 @@ export function NotificationBell() {
                         {formatRelativeNotificationTime(item.createdAt, isVietnamese)}
                       </span>
                     </span>
+                    {(cameraLabel || siteLabel) && (
+                      <span
+                        data-testid="bell-item-location"
+                        className="mt-0.5 flex min-w-0 items-center gap-x-2 text-[10.5px] text-muted-foreground"
+                      >
+                        {cameraLabel && (
+                          <span className="inline-flex min-w-0 items-center gap-0.5 font-mono text-[10px] font-semibold text-foreground/80">
+                            <Camera className="size-2.5 shrink-0 text-primary/80" aria-hidden="true" />
+                            <span className="truncate">{cameraLabel}</span>
+                          </span>
+                        )}
+                        {siteLabel && (
+                          <span className="inline-flex min-w-0 max-w-[45%] items-center gap-0.5">
+                            <MapPin className="size-2.5 shrink-0 text-primary/80" aria-hidden="true" />
+                            <span className="truncate">{siteLabel}</span>
+                          </span>
+                        )}
+                      </span>
+                    )}
                     <span className="mt-0.5 block line-clamp-2 text-[11px] text-muted-foreground leading-snug">
                       {multiLabels ||
                         (parsedItem.kind === "COMMENT" && parsedItem.commentAuthor

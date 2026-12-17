@@ -28,6 +28,20 @@ export type IncidentExistenceStatus =
   | "deleted"
   | "unavailable";
 
+/** Vị trí (camera / công trường) của sự cố, lấy kèm từ cùng request xác minh tồn tại (không tốn thêm API). */
+export interface IncidentLocationRef {
+  cameraId?: string;
+  siteId?: string;
+}
+
+type IncidentLocationSource = Pick<IncidentItem, "id"> &
+  Partial<Pick<IncidentItem, "cameraId" | "siteId">>;
+
+function toLocationRef(item: IncidentLocationSource): IncidentLocationRef | null {
+  if (!item.cameraId && !item.siteId) return null;
+  return { cameraId: item.cameraId || undefined, siteId: item.siteId || undefined };
+}
+
 const MAX_PAGE_SIZE = 100;
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -40,7 +54,8 @@ export async function batchVerifyIncidentIds(
   ids: readonly string[],
   fetchPage: (
     params: IncidentQueryParams,
-  ) => Promise<{ items: Pick<IncidentItem, "id">[]; meta?: PaginationMeta }>,
+  ) => Promise<{ items: IncidentLocationSource[]; meta?: PaginationMeta }>,
+  locations?: Map<string, IncidentLocationRef>,
 ): Promise<Set<string>> {
   const uniqueValidIds = Array.from(
     new Set(ids.map((id) => id.trim()).filter((id) => isValidIncidentUuid(id))),
@@ -57,7 +72,10 @@ export async function batchVerifyIncidentIds(
       limit: Math.min(MAX_PAGE_SIZE, batch.length),
     });
     for (const item of res.items ?? []) {
-      if (item?.id) existing.add(item.id);
+      if (!item?.id) continue;
+      existing.add(item.id);
+      const ref = locations ? toLocationRef(item) : null;
+      if (ref) locations?.set(item.id, ref);
     }
   }
 
@@ -140,28 +158,30 @@ export function useNotificationIncidentExistence(
     return Array.from(out).sort();
   }, [itemsOrIds]);
 
-  const activeCatalogIds = useMemo(() => {
+  const { activeCatalogIds, catalogLocations } = useMemo(() => {
     const set = new Set<string>(options?.knownExistingIds ?? []);
+    const locations = new Map<string, IncidentLocationRef>();
+    const remember = (item: IncidentItem) => {
+      set.add(item.id);
+      const ref = toLocationRef(item);
+      if (ref) locations.set(item.id, ref);
+    };
     const cachedLists = queryClient.getQueriesData<{ items?: IncidentItem[] }>({
       queryKey: incidentKeys.lists(),
     });
     for (const [key, value] of cachedLists) {
       if (Array.isArray(key) && key.includes("notification-existence")) continue;
       for (const item of value?.items ?? []) {
-        if (item?.id && !isIncidentDeletedLocally(item.id)) {
-          set.add(item.id);
-        }
+        if (item?.id && !isIncidentDeletedLocally(item.id)) remember(item);
       }
     }
     const cachedDetails = queryClient.getQueriesData<IncidentItem>({
       queryKey: incidentKeys.details(),
     });
     for (const [, item] of cachedDetails) {
-      if (item?.id && !isIncidentDeletedLocally(item.id)) {
-        set.add(item.id);
-      }
+      if (item?.id && !isIncidentDeletedLocally(item.id)) remember(item);
     }
-    return set;
+    return { activeCatalogIds: set, catalogLocations: locations };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [queryClient, options?.knownExistingIds, rawIds, deletedVersion]);
 
@@ -180,16 +200,21 @@ export function useNotificationIncidentExistence(
   const enabled = (options?.enabled ?? true) && canReadIncidents;
   const queryEnabled = enabled && idsToVerify.length > 0;
 
-  const query = useQuery<Set<string>>({
+  const query = useQuery<{ ids: Set<string>; locations: Map<string, IncidentLocationRef> }>({
     queryKey: [
       ...incidentKeys.lists(),
       "notification-existence",
       idsToVerify,
     ] as const,
-    queryFn: ({ signal }) =>
-      batchVerifyIncidentIds(idsToVerify, (params) =>
-        incidentService.getIncidents(params, { signal, suppressToast: true }),
-      ),
+    queryFn: async ({ signal }) => {
+      const locations = new Map<string, IncidentLocationRef>();
+      const ids = await batchVerifyIncidentIds(
+        idsToVerify,
+        (params) => incidentService.getIncidents(params, { signal, suppressToast: true }),
+        locations,
+      );
+      return { ids, locations };
+    },
     enabled: queryEnabled,
     staleTime: 30_000,
     gcTime: typeof window === "undefined" ? 0 : 5 * 60_000,
@@ -211,7 +236,7 @@ export function useNotificationIncidentExistence(
           querySuccess: !queryEnabled || query.isSuccess,
           queryError: queryEnabled && query.isError,
           queryLoading: queryEnabled && (query.isLoading || query.isFetching),
-          verifiedIds: query.data,
+          verifiedIds: query.data?.ids,
         }),
       );
     }
@@ -231,8 +256,15 @@ export function useNotificationIncidentExistence(
     deletedVersion,
   ]);
 
+  const locationMap = useMemo(() => {
+    const map = new Map<string, IncidentLocationRef>(catalogLocations);
+    for (const [id, ref] of query.data?.locations ?? []) map.set(id, ref);
+    return map;
+  }, [catalogLocations, query.data]);
+
   return {
     statusMap,
+    locationMap,
     isChecking: queryEnabled && query.isLoading,
   };
 }

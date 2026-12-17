@@ -347,7 +347,7 @@ export function parseNotificationDisplay(
       if (/^cảnh báo vi phạm ppe\b/i.test(titleWithoutBrackets)) {
         cleanTitle = `PPE Violation Alert: ${resolvedViolation} at ${siteName || "Construction Site"}`;
       }
-      if (/^phát hiện vi phạm\b/i.test(rawBody)) {
+      if (/^phát hiện vi phạm\b/i.test(rawBody) || /tại vị trí camera\s/i.test(rawBody)) {
         const cameraPhrase = cameraCode
           ? `camera ${cameraCode}`
           : isUnknownCamText
