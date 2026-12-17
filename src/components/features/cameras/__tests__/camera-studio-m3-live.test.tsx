@@ -290,7 +290,7 @@ describe("M3 Camera Studio Live Components", () => {
     }
   });
 
-  it("gates Save Telemetry on PPE_MODEL_MANAGE + positive FPS/Latency and posts clean payload from CameraLiveTelemetry", async () => {
+  it("does not render manual Save Telemetry panel in CameraLiveTelemetry (AI service pushes telemetry automatically)", async () => {
     const env = await setupDom();
     const container = env.dom.window.document.getElementById("root")!;
     const queryClient = new QueryClient({
@@ -352,23 +352,11 @@ describe("M3 Camera Studio Live Components", () => {
 
       const saveBtn = Array.from(container.querySelectorAll("button")).find((b) =>
         b.textContent?.includes("Lưu hiệu năng AI"),
-      ) as HTMLButtonElement;
-      assert.ok(saveBtn);
-      assert.equal(saveBtn.disabled, false);
-
-      await act(async () => {
-        saveBtn.click();
-      });
-
-      assert.equal(postedBodies.length, 1);
-      const body = postedBodies[0] as Record<string, unknown>;
-      assert.equal(body.cameraId, CAM_UUID);
-      assert.equal(body.modelVersionId, MV_UUID);
-      assert.equal(body.fps, 26.2);
-      assert.equal(body.latencyMs, 17.8);
-      assert.equal(body.p95LatencyMs, 25.1);
-      assert.equal(body.e2eAlertLatencyMs, 195);
-      assert.equal(body.frameCount, 420);
+      );
+      // AI service tự đẩy telemetry định kỳ về Reporting -> không còn nút lưu thủ công
+      assert.equal(saveBtn, undefined);
+      assert.ok(!container.textContent?.includes("Ghi nhận Hiệu năng AI"));
+      assert.equal(postedBodies.length, 0);
     } finally {
       await act(async () => {
         root.unmount();
