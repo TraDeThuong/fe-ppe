@@ -74,15 +74,23 @@ export function formatRelativeNotificationTime(
     return isVietnamese ? `${diffMin} phút trước` : `${diffMin}m ago`;
   if (diffHour < 24)
     return isVietnamese ? `${diffHour} giờ trước` : `${diffHour}h ago`;
-  if (diffDay === 1) return isVietnamese ? "Hôm qua" : "Yesterday";
-  if (diffDay < 7)
-    return isVietnamese ? `${diffDay} ngày trước` : `${diffDay}d ago`;
 
-  return date.toLocaleDateString(isVietnamese ? "vi-VN" : "en-US", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
+  // Từ hôm qua trở đi luôn kèm giờ:phút để phân biệt các cảnh báo cùng camera trong cùng ngày
+  const localeTag = isVietnamese ? "vi-VN" : "en-US";
+  const timePart = date.toLocaleTimeString(localeTag, {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
   });
+  if (diffDay === 1) return isVietnamese ? `Hôm qua ${timePart}` : `Yesterday ${timePart}`;
+
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const dayMonth = isVietnamese
+    ? `${pad(date.getDate())}/${pad(date.getMonth() + 1)}`
+    : `${pad(date.getMonth() + 1)}/${pad(date.getDate())}`;
+  const datePart =
+    date.getFullYear() !== now.getFullYear() ? `${dayMonth}/${date.getFullYear()}` : dayMonth;
+  return `${timePart} ${datePart}`;
 }
 
 /**
@@ -354,6 +362,13 @@ export function parseNotificationDisplay(
             ? "unknown camera"
             : "on-site camera";
         cleanBody = `Detected ${resolvedViolation} at ${cameraPhrase}. Please inspect and resolve promptly.`;
+      } else if (
+        violationCode &&
+        cleanBody.replace(/[.\s]+$/, "").toLowerCase() ===
+          formatViolationTypeLabel(violationCode, true).toLowerCase()
+      ) {
+        // Nội dung cũ chỉ là nhãn vi phạm tiếng Việt (VD: "Không mặc áo phản quang") → dùng nhãn tiếng Anh
+        cleanBody = resolvedViolation;
       }
     }
     if (/phát hiện đăng nhập từ thiết bị mới/i.test(cleanTitle)) {
