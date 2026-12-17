@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { BROADCAST_USER_ID } from "../notification-inbox";
 import {
+  formatRelativeNotificationTime,
   formatViolationTypeLabel,
   parseNotificationDisplay,
 } from "../notification-display";
@@ -28,6 +29,31 @@ function makeNotification(
 }
 
 describe("notification-display", () => {
+  it("extracts camera from new PPE content format and localizes Vietnamese-only bodies in English", () => {
+    const fresh = makeNotification({
+      title: "🚨 Cảnh báo vi phạm PPE [MEDIUM]: NO_VEST tại Công trường",
+      content: "Không mặc áo phản quang tại vị trí camera CAM-CONG-TRUONG-02-EHPU.",
+    });
+    assert.equal(parseNotificationDisplay(fresh, true).cameraCode, "CAM-CONG-TRUONG-02-EHPU");
+    assert.equal(
+      parseNotificationDisplay(fresh, false).cleanBody,
+      "Detected No Safety Vest at camera CAM-CONG-TRUONG-02-EHPU. Please inspect and resolve promptly.",
+    );
+
+    const legacy = makeNotification({
+      title: "🚨 Cảnh báo vi phạm PPE [MEDIUM]: NO_VEST tại Công trường",
+      content: "Không mặc áo phản quang",
+    });
+    assert.equal(parseNotificationDisplay(legacy, false).cleanBody, "No Safety Vest");
+  });
+
+  it("keeps hour:minute for notifications older than today", () => {
+    const old = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
+    old.setHours(15, 8, 0, 0);
+    assert.match(formatRelativeNotificationTime(old, true), /^15:08 \d{2}\/\d{2}/);
+    const yesterday = new Date(Date.now() - 30 * 60 * 60 * 1000);
+    assert.match(formatRelativeNotificationTime(yesterday, false), /^Yesterday \d{2}:\d{2}$/);
+  });
   it("translates PPE violation codes to Vietnamese and English labels", () => {
     assert.equal(formatViolationTypeLabel("NO_HELMET", true), "Không đội mũ bảo hộ");
     assert.equal(formatViolationTypeLabel("no_vest", false), "No Safety Vest");
