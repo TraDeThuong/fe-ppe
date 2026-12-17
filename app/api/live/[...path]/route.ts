@@ -25,6 +25,15 @@ function resolveLiveProxyOptions(
         includeQuery: true,
       };
     }
+    if (path.length === 2 && path[1] === "snapshot") {
+      return {
+        method,
+        policy: AI_READ_POLICY,
+        streamResponse: true,
+        timeoutMs: 25_000,
+        includeQuery: true,
+      };
+    }
     if (path.length === 2 && path[1] === "stats") {
       return {
         method,

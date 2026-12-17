@@ -1,9 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
-import { AlertOctagon, BoxSelect, Check, Pause, Play, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
+import { AlertOctagon, BoxSelect, Check, Loader2, Pause, Play, Plus, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { parseCameraMediaFileId } from "@/components/features/cameras/camera-video-upload";
+import { isHtml5VideoUrl } from "@/components/features/cameras/camera-live-helpers";
 import { useLocale } from "@/providers/locale-provider";
+import { mediaService } from "@/services/media.service";
 import type { RestrictedAreaPoint } from "@/types";
 
 export interface RestrictedAreaCanvasProps {
@@ -11,6 +14,7 @@ export interface RestrictedAreaCanvasProps {
   onChange: (points: RestrictedAreaPoint[]) => void;
   imageUrl?: string;
   streamUrl?: string;
+  snapshotUrl?: string;
   cameraName?: string;
   disabled?: boolean;
 }
@@ -24,18 +28,10 @@ function getYouTubeEmbedUrl(url?: string): string | null {
     : null;
 }
 
-function isVideoSource(url?: string): boolean {
-  if (!url) return false;
-  if (url.includes("youtube.com") || url.includes("youtu.be")) return false;
-  if (/\.(jpg|jpeg|png|webp|avif|gif|svg)($|\?)/i.test(url)) return false;
-  return (
-    url.startsWith("/") ||
-    url.startsWith("http://") ||
-    url.startsWith("https://") ||
-    url.startsWith("blob:") ||
-    url.startsWith("data:video") ||
-    /\.(mp4|webm|ogg|mov|m4v)($|\?)/i.test(url)
-  );
+function appendCacheBust(url: string, nonce: number): string {
+  if (!nonce) return url;
+  const separator = url.includes("?") ? "&" : "?";
+  return `${url}${separator}t=${nonce}`;
 }
 
 const MAX_POINTS = 50;
@@ -55,13 +51,16 @@ export function RestrictedAreaCanvas({
   onChange,
   imageUrl,
   streamUrl,
+  snapshotUrl,
   cameraName,
   disabled = false,
 }: RestrictedAreaCanvasProps) {
   const { locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
+  const outerRef = useRef<HTMLDivElement>(null);
   const drawingRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const retriedMediaRef = useRef(false);
   const dragRef = useRef<{
     index: number;
     pointerId: number;
@@ -69,16 +68,90 @@ export function RestrictedAreaCanvas({
     startY: number;
     original: RestrictedAreaPoint;
   } | null>(null);
+  const [outerWidth, setOuterWidth] = useState(0);
   const [dimensions, setDimensions] = useState({ width: 640, height: 360 });
-  const [videoAspect, setVideoAspect] = useState<string>("16 / 9");
+  const isShortsUrl = Boolean(streamUrl && /youtube\.com\/shorts\//i.test(streamUrl));
+  const [mediaRatio, setMediaRatio] = useState<number>(isShortsUrl ? 9 / 16 : 16 / 9);
   const [isPaused, setIsPaused] = useState(false);
   const [videoError, setVideoError] = useState(false);
+  const [snapshotError, setSnapshotError] = useState(false);
+  const [snapshotNonce, setSnapshotNonce] = useState(0);
+  const [loadedSnapshotKey, setLoadedSnapshotKey] = useState<string | null>(null);
   const [addingPoints, setAddingPoints] = useState(false);
+
+  const mediaFileId = parseCameraMediaFileId(streamUrl);
+  const [resolvedMediaUrl, setResolvedMediaUrl] = useState<string | null>(null);
+  const [isResolvingMedia, setIsResolvingMedia] = useState(Boolean(mediaFileId));
+  const [mediaResolveError, setMediaResolveError] = useState(false);
+  const [mediaRefreshTick, setMediaRefreshTick] = useState(0);
+
+  useEffect(() => {
+    setMediaRatio(isShortsUrl ? 9 / 16 : 16 / 9);
+    setVideoError(false);
+    setSnapshotError(false);
+    setSnapshotNonce(0);
+    setLoadedSnapshotKey(null);
+    retriedMediaRef.current = false;
+  }, [isShortsUrl, snapshotUrl, streamUrl]);
+
+  useEffect(() => {
+    if (!mediaFileId) {
+      setResolvedMediaUrl(null);
+      setIsResolvingMedia(false);
+      setMediaResolveError(false);
+      return;
+    }
+    let cancelled = false;
+    setIsResolvingMedia(true);
+    setMediaResolveError(false);
+    mediaService
+      .getDownloadUrl(mediaFileId)
+      .then((res) => {
+        if (cancelled) return;
+        setResolvedMediaUrl(res.downloadUrl || null);
+        setMediaResolveError(!res.downloadUrl);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setResolvedMediaUrl(null);
+        setMediaResolveError(true);
+      })
+      .finally(() => {
+        if (!cancelled) setIsResolvingMedia(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [mediaFileId, mediaRefreshTick]);
+
+  const directHtml5Url = !mediaFileId && isHtml5VideoUrl(streamUrl) ? streamUrl!.trim() : null;
+  const playbackUrl = mediaFileId ? resolvedMediaUrl : directHtml5Url;
   const isDrawing = points.length === 0 || addingPoints;
 
   const youtubeUrl = getYouTubeEmbedUrl(streamUrl);
-  const isNativeVideo = isVideoSource(streamUrl) && !videoError;
+  const snapshotWithNonce = useMemo(
+    () => (snapshotUrl ? appendCacheBust(snapshotUrl, snapshotNonce) : null),
+    [snapshotNonce, snapshotUrl],
+  );
+  const showMediaLoading = Boolean(mediaFileId && isResolvingMedia && !playbackUrl && !mediaResolveError);
+  const showNativeVideo = Boolean(playbackUrl && !videoError);
+  const showSnapshotImg = Boolean(!showMediaLoading && !showNativeVideo && snapshotWithNonce && !snapshotError);
+  const isSnapshotLoading = Boolean(showSnapshotImg && loadedSnapshotKey !== snapshotWithNonce);
+  const showYouTubeIframe = Boolean(!showMediaLoading && !showNativeVideo && !showSnapshotImg && youtubeUrl);
   const fallbackConstructionImage = "/images/camera-live-evidence.jpg";
+
+  useEffect(() => {
+    const outer = outerRef.current;
+    if (!outer) return;
+    const updateOuter = () => {
+      const { width } = outer.getBoundingClientRect();
+      if (width > 0) setOuterWidth(width);
+    };
+    updateOuter();
+    const observer = new ResizeObserver(updateOuter);
+    observer.observe(outer);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     const drawing = drawingRef.current;
@@ -96,7 +169,7 @@ export function RestrictedAreaCanvas({
   const handleVideoLoadedMetadata = (e: React.SyntheticEvent<HTMLVideoElement>) => {
     const v = e.currentTarget;
     if (v.videoWidth && v.videoHeight) {
-      setVideoAspect(`${v.videoWidth} / ${v.videoHeight}`);
+      setMediaRatio(v.videoWidth / v.videoHeight);
     }
   };
 
@@ -194,87 +267,168 @@ export function RestrictedAreaCanvas({
     ]);
   };
 
+  const maxViewportH =
+    typeof window !== "undefined" ? Math.min(window.innerHeight * 0.56, 520) : 460;
+  const maxBoxH = Math.max(240, maxViewportH);
+  const clampedRatio =
+    Number.isFinite(mediaRatio) && mediaRatio > 0.2 && mediaRatio < 5
+      ? mediaRatio
+      : 16 / 9;
+  const computedBoxW =
+    outerWidth > 0 ? Math.min(outerWidth, maxBoxH * clampedRatio) : 0;
+  const computedBoxH = computedBoxW > 0 ? computedBoxW / clampedRatio : 0;
+  const hasExactBox = computedBoxW > 0 && computedBoxH > 0;
+
   const svgPoints = points
     .map((p) => `${p.x * dimensions.width},${p.y * dimensions.height}`)
     .join(" ");
 
   return (
     <div className="space-y-3">
-      {/* Interactive Danger Canvas Container */}
-      <div
-        style={{
-          aspectRatio: videoAspect,
-          maxHeight: "56vh",
-          margin: "0 auto",
-        }}
-        className="relative w-full overflow-hidden rounded-2xl border-2 border-dashed border-danger/60 bg-neutral-950 shadow-nm-inset select-none flex items-center justify-center"
-      >
-        {/* Background Visual Layer */}
-        {youtubeUrl ? (
-          <iframe
-            src={youtubeUrl}
-            title={cameraName || "Camera Stream"}
-            className="absolute inset-0 h-full w-full object-cover pointer-events-none border-0"
-          />
-        ) : isNativeVideo ? (
-          <video
-            ref={videoRef}
-            src={streamUrl}
-            autoPlay
-            playsInline
-            muted
-            loop
-            preload="auto"
-            poster={imageUrl}
-            onLoadedMetadata={handleVideoLoadedMetadata}
-            onCanPlay={(e) => {
-              if (!isPaused) {
-                e.currentTarget.play().catch(() => {});
-              }
-            }}
-            onError={() => setVideoError(true)}
-            className="absolute inset-0 h-full w-full object-contain pointer-events-none"
-          />
-        ) : (
-          <img
-            src={imageUrl || fallbackConstructionImage}
-            alt={cameraName || "Camera Frame"}
-            className="absolute inset-0 h-full w-full object-contain pointer-events-none opacity-90"
-          />
-        )}
-
-        {/* Danger Header Overlay */}
-        <div className="absolute top-2.5 left-2.5 z-10 pointer-events-none flex items-center gap-2">
-          <span className="rounded-lg bg-red-950/85 backdrop-blur-md px-2.5 py-1 font-mono text-[10px] font-bold text-red-200 border border-red-500/30 shadow-sm flex items-center gap-1.5">
-            <AlertOctagon className="h-3 w-3 text-danger animate-pulse" />
-            <span>
-              {cameraName
-                ? `${isVietnamese ? "CAMERA THAM CHIẾU" : "REF CAM"}: ${cameraName}`
-                : isVietnamese
-                ? "ẢNH MẪU HIỆN TRƯỜNG CÔNG TRƯỜNG"
-                : "CONSTRUCTION SITE REFERENCE"}
-            </span>
-          </span>
-          {isNativeVideo && (
-            <button
-              type="button"
-              onClick={togglePause}
-              className="pointer-events-auto rounded-lg bg-red-950/85 hover:bg-red-900/90 px-2 py-1 font-mono text-[10px] text-white border border-red-500/40 transition flex items-center gap-1 cursor-pointer"
-            >
-              {isPaused ? (
-                <>
-                  <Play className="h-2.5 w-2.5 text-emerald-400" />
-                  <span>{isVietnamese ? "Tiếp tục phát" : "Play"}</span>
-                </>
-              ) : (
-                <>
-                  <Pause className="h-2.5 w-2.5 text-amber-400" />
-                  <span>{isVietnamese ? "Tạm dừng" : "Pause"}</span>
-                </>
+      {/* Interactive Danger Canvas Container (khớp chính xác tỷ lệ khung hình thực tế) */}
+      <div ref={outerRef} className="w-full flex justify-center">
+        <div
+          style={
+            hasExactBox
+              ? {
+                  width: `${Math.round(computedBoxW)}px`,
+                  height: `${Math.round(computedBoxH)}px`,
+                }
+              : {
+                  aspectRatio: String(clampedRatio),
+                  maxHeight: "56vh",
+                  margin: "0 auto",
+                }
+          }
+          className={`relative ${hasExactBox ? "" : "w-full"} overflow-hidden rounded-2xl border-2 border-dashed border-danger/60 bg-neutral-950 shadow-nm-inset select-none flex items-center justify-center`}
+        >
+          {/* Background Visual Layer */}
+          {showMediaLoading ? (
+            <div className="flex flex-col items-center gap-2 text-xs text-muted-foreground">
+              <Loader2 className="h-5 w-5 animate-spin text-primary" />
+              <span>
+                {isVietnamese
+                  ? "Đang tải video camera..."
+                  : "Loading camera video..."}
+              </span>
+            </div>
+          ) : showNativeVideo ? (
+            <video
+              ref={videoRef}
+              src={playbackUrl!}
+              autoPlay
+              playsInline
+              muted
+              loop
+              preload="auto"
+              poster={imageUrl}
+              onLoadedMetadata={handleVideoLoadedMetadata}
+              onCanPlay={(e) => {
+                if (!isPaused) {
+                  e.currentTarget.play().catch(() => {});
+                }
+              }}
+              onError={() => {
+                if (mediaFileId && !retriedMediaRef.current) {
+                  retriedMediaRef.current = true;
+                  setMediaRefreshTick((n) => n + 1);
+                  return;
+                }
+                setVideoError(true);
+              }}
+              className="absolute inset-0 h-full w-full object-fill pointer-events-none"
+            />
+          ) : showSnapshotImg ? (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={snapshotWithNonce!}
+                alt={cameraName || "Camera Live Frame"}
+                onLoad={(e) => {
+                  const img = e.currentTarget;
+                  if (img.naturalWidth && img.naturalHeight) {
+                    setMediaRatio(img.naturalWidth / img.naturalHeight);
+                  }
+                  setSnapshotError(false);
+                  setLoadedSnapshotKey(snapshotWithNonce);
+                }}
+                onError={() => {
+                  setSnapshotError(true);
+                  setLoadedSnapshotKey(snapshotWithNonce);
+                }}
+                className="absolute inset-0 h-full w-full object-fill pointer-events-none"
+              />
+              {isSnapshotLoading && (
+                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 bg-neutral-950/80 text-xs text-white/80">
+                  <Loader2 className="h-5 w-5 animate-spin text-primary" />
+                  <span>
+                    {isVietnamese
+                      ? "Đang trích khung hình từ camera..."
+                      : "Capturing camera frame..."}
+                  </span>
+                </div>
               )}
-            </button>
+            </>
+          ) : showYouTubeIframe ? (
+            <iframe
+              src={youtubeUrl!}
+              title={cameraName || "Camera Stream"}
+              className="absolute inset-0 h-full w-full object-cover pointer-events-none border-0"
+            />
+          ) : (
+            <img
+              src={imageUrl || fallbackConstructionImage}
+              alt={cameraName || "Camera Frame"}
+              className="absolute inset-0 h-full w-full object-contain pointer-events-none opacity-90"
+            />
           )}
-        </div>
+
+          {/* Danger Header Overlay */}
+          <div className="absolute top-2.5 left-2.5 z-10 pointer-events-none flex flex-wrap items-center gap-2">
+            <span className="rounded-lg bg-red-950/85 backdrop-blur-md px-2.5 py-1 font-mono text-[10px] font-bold text-red-200 border border-red-500/30 shadow-sm flex items-center gap-1.5">
+              <AlertOctagon className="h-3 w-3 text-danger animate-pulse" />
+              <span>
+                {cameraName
+                  ? `${isVietnamese ? "CAMERA THAM CHIẾU" : "REF CAM"}: ${cameraName}`
+                  : isVietnamese
+                  ? "ẢNH MẪU HIỆN TRƯỜNG CÔNG TRƯỜNG"
+                  : "CONSTRUCTION SITE REFERENCE"}
+              </span>
+            </span>
+            {showNativeVideo && (
+              <button
+                type="button"
+                onClick={togglePause}
+                className="pointer-events-auto rounded-lg bg-red-950/85 hover:bg-red-900/90 px-2 py-1 font-mono text-[10px] text-white border border-red-500/40 transition flex items-center gap-1 cursor-pointer"
+              >
+                {isPaused ? (
+                  <>
+                    <Play className="h-2.5 w-2.5 text-emerald-400" />
+                    <span>{isVietnamese ? "Tiếp tục phát" : "Play"}</span>
+                  </>
+                ) : (
+                  <>
+                    <Pause className="h-2.5 w-2.5 text-amber-400" />
+                    <span>{isVietnamese ? "Tạm dừng" : "Pause"}</span>
+                  </>
+                )}
+              </button>
+            )}
+            {showSnapshotImg && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSnapshotError(false);
+                  setSnapshotNonce(Date.now());
+                }}
+                className="pointer-events-auto rounded-lg bg-red-950/85 hover:bg-red-900/90 px-2 py-1 font-mono text-[10px] text-white border border-red-500/40 transition flex items-center gap-1 cursor-pointer"
+              >
+                <RefreshCw className={`h-2.5 w-2.5 text-sky-400 ${isSnapshotLoading ? "animate-spin" : ""}`} />
+                <span>{isVietnamese ? "Chụp lại khung hình" : "Refresh frame"}</span>
+              </button>
+            )}
+          </div>
 
         <div
           ref={drawingRef}
@@ -359,6 +513,7 @@ export function RestrictedAreaCanvas({
               ? "Cần tối thiểu 3 điểm"
               : "Requires ≥ 3 points"}
           </span>
+        </div>
         </div>
       </div>
 

@@ -299,6 +299,23 @@ function createAiTestService(studio = false) {
       const base = `${live}/${encodeURIComponent(cameraId)}/stream`;
       return cacheBust ? `${base}?t=${cacheBust}` : base;
     },
+
+    getLiveSnapshotUrl(
+      cameraId: string,
+      options?: {
+        cameraUuid?: string | null;
+        source?: string | null;
+        cacheBust?: number;
+      },
+    ): string {
+      const base = `${live}/${encodeURIComponent(cameraId)}/snapshot`;
+      const params = new URLSearchParams();
+      if (options?.cameraUuid) params.set("camera_uuid", options.cameraUuid);
+      if (options?.source) params.set("source", options.source);
+      if (options?.cacheBust) params.set("t", String(options.cacheBust));
+      const query = params.toString();
+      return query ? `${base}?${query}` : base;
+    },
   };
 }
 

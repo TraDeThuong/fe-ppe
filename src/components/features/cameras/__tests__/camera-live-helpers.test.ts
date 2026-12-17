@@ -11,6 +11,7 @@ import {
   extractIncidentEvidencePair,
   filterSessionsForCameras,
   findSessionForCamera,
+  getDbIncidentSnapshotUrl,
   getYouTubeEmbedUrl,
   hasMaskedCredentials,
   isHtml5VideoUrl,
@@ -789,4 +790,61 @@ test("toLiveRoiPolygonsFromConfig & mergeSavedCameraRoiPolygons preserve multi-p
       ],
     ],
   );
+});
+
+test("getDbIncidentSnapshotUrl & extractIncidentEvidencePair prefer presignedUrl over unsigned url/storageKey", () => {
+  const incidentWithPresigned: IncidentItem = {
+    id: "inc-presigned-1",
+    siteId: "site-1",
+    cameraId: sampleCamera.id,
+    violationType: "RESTRICTED_AREA",
+    severity: "CRITICAL",
+    status: "PENDING_REVIEW",
+    detectedAt: "2026-12-17T08:00:00Z",
+    snapshotUrl: "http://localhost:9000/ppe-evidences/evidences/site/cam/snap.jpg",
+    trackId: 12,
+    createdAt: "2026-12-17T08:00:00Z",
+    updatedAt: "2026-12-17T08:00:00Z",
+    evidences: [
+      {
+        id: "ev-ref-signed",
+        incidentId: "inc-presigned-1",
+        cameraId: sampleCamera.id,
+        evidenceType: "REFERENCE_SNAPSHOT",
+        storageKey: "evidences/site/cam/ref.jpg",
+        url: "http://localhost:9000/ppe-evidences/evidences/site/cam/ref.jpg",
+        presignedUrl:
+          "http://localhost:9000/ppe-evidences/evidences/site/cam/ref.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Signature=refsig",
+        fileName: "ref.jpg",
+        mimeType: "image/jpeg",
+        fileSize: 1024,
+        capturedAt: "2026-12-17T07:59:58Z",
+        createdAt: "2026-12-17T07:59:58Z",
+      },
+      {
+        id: "ev-snap-signed",
+        incidentId: "inc-presigned-1",
+        cameraId: sampleCamera.id,
+        evidenceType: "SNAPSHOT",
+        storageKey: "evidences/site/cam/snap.jpg",
+        url: "http://localhost:9000/ppe-evidences/evidences/site/cam/snap.jpg",
+        presignedUrl:
+          "http://localhost:9000/ppe-evidences/evidences/site/cam/snap.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Signature=snapsig",
+        fileName: "snap.jpg",
+        mimeType: "image/jpeg",
+        fileSize: 2048,
+        capturedAt: "2026-12-17T08:00:00Z",
+        createdAt: "2026-12-17T08:00:00Z",
+      },
+    ],
+  };
+
+  const snapUrl = getDbIncidentSnapshotUrl(incidentWithPresigned);
+  assert.ok(snapUrl.includes("X-Amz-Signature=snapsig"), `Expected signed snapshot URL, got: ${snapUrl}`);
+
+  const pair = extractIncidentEvidencePair(incidentWithPresigned, "CAM-01");
+  assert.equal(pair.isPair, true);
+  assert.ok(pair.afterUrl?.includes("X-Amz-Signature=snapsig"));
+  assert.ok(pair.beforeUrl?.includes("X-Amz-Signature=refsig"));
+  assert.ok(pair.lightboxItem?.primaryUrl.includes("X-Amz-Signature=snapsig"));
 });
