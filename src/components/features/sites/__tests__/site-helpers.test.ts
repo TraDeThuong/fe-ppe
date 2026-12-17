@@ -97,10 +97,12 @@ describe("site-helpers", () => {
         helmetConfirmationDuration: 3.5,
         confirmationDuration: 3.5,
         vestConfirmationDuration: 6.5,
+        restrictedAreaConfirmationDuration: 7.5,
       }),
       {
         helmetConfirmationDuration: 3.5,
         vestConfirmationDuration: 6.5,
+        restrictedAreaConfirmationDuration: 7.5,
       },
     );
 
@@ -112,7 +114,30 @@ describe("site-helpers", () => {
       {
         helmetConfirmationDuration: 2,
         vestConfirmationDuration: 4,
+        restrictedAreaConfirmationDuration: 2,
       },
+    );
+
+    // Missing restrictedAreaConfirmationDuration falls back to the effective Helmet value (not constant 2s)
+    assert.deepEqual(
+      resolveSiteConfirmationDurations({
+        helmetConfirmationDuration: 5,
+        vestConfirmationDuration: 6,
+      }),
+      {
+        helmetConfirmationDuration: 5,
+        vestConfirmationDuration: 6,
+        restrictedAreaConfirmationDuration: 5,
+      },
+    );
+
+    // Restricted area value is clamped to 1-60s like Helmet/Vest
+    assert.equal(
+      resolveSiteConfirmationDurations({
+        helmetConfirmationDuration: 3,
+        restrictedAreaConfirmationDuration: 120,
+      }).restrictedAreaConfirmationDuration,
+      60,
     );
   });
 });

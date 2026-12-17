@@ -95,6 +95,8 @@ export interface CameraLiveRulesTrayProps {
   onConfirmHelmetSecChange: (value: number) => void;
   confirmVestSec: number;
   onConfirmVestSecChange: (value: number) => void;
+  confirmRestrictedSec: number;
+  onConfirmRestrictedSecChange: (value: number) => void;
   confidenceThreshold: number;
   onConfidenceThresholdChange?: (value: number) => void;
   cooldownSec: number;
@@ -120,6 +122,8 @@ export const CameraLiveRulesTray = memo(function CameraLiveRulesTray({
   onConfirmHelmetSecChange,
   confirmVestSec,
   onConfirmVestSecChange,
+  confirmRestrictedSec,
+  onConfirmRestrictedSecChange,
   confidenceThreshold,
   onConfidenceThresholdChange,
   cooldownSec,
@@ -201,8 +205,11 @@ export const CameraLiveRulesTray = memo(function CameraLiveRulesTray({
           </div>
         </div>
 
-        {/* Sustain Timers + Confidence & Cooldown */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {/* Hàng 1: 3 ô thời gian xác nhận (Mũ · Áo · Vùng cấm) */}
+        <div
+          className="grid grid-cols-1 gap-3 sm:grid-cols-3"
+          data-testid="camera-live-rules-timers"
+        >
           {[
             {
               key: "helmet",
@@ -221,6 +228,18 @@ export const CameraLiveRulesTray = memo(function CameraLiveRulesTray({
               value: confirmVestSec,
               fallback: 4.0,
               onChange: onConfirmVestSecChange,
+            },
+            {
+              key: "restricted",
+              label: isVietnamese
+                ? "Xác nhận vùng cấm (giây)"
+                : "Restricted area confirm (s)",
+              ruleTag: isVietnamese ? "Vùng cấm" : "Restricted Area",
+              enabled: enableRestrictedArea,
+              value: confirmRestrictedSec,
+              // Ô trống khi blur -> theo thời gian xác nhận Mũ hiện tại
+              fallback: confirmHelmetSec,
+              onChange: onConfirmRestrictedSecChange,
             },
           ].map((timer) => (
             <div
@@ -259,7 +278,10 @@ export const CameraLiveRulesTray = memo(function CameraLiveRulesTray({
               />
             </div>
           ))}
+        </div>
 
+        {/* Hàng 2: Ngưỡng tin cậy + Thời gian chống lặp */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {/* AI Confidence Threshold */}
           <div className="flex items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary/[0.05] px-3.5 py-2.5">
             <div className="min-w-0">

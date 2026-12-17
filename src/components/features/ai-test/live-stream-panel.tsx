@@ -180,6 +180,7 @@ export function LiveStreamPanel({
   const [aiFps, setAiFps] = useState<number>(15);
   const [confirmHelmetSec, setConfirmHelmetSec] = useState<number>(2.0);
   const [confirmVestSec, setConfirmVestSec] = useState<number>(4.0);
+  const [confirmRestrictedSec, setConfirmRestrictedSec] = useState<number>(2.0);
   const [confidenceThreshold, setConfidenceThreshold] = useState<number>(0.8);
   const [cooldownSec, setCooldownSec] = useState<number>(30);
 
@@ -320,6 +321,15 @@ export function LiveStreamPanel({
           if (typeof ac.confirmation_duration_vest_s === "number" && Number.isFinite(ac.confirmation_duration_vest_s)) {
             setConfirmVestSec(Math.min(MAX_LIVE_CONFIRM_SEC, Math.max(0.5, ac.confirmation_duration_vest_s)));
           }
+          // Thiếu trường Vùng cấm (AI cũ / chưa cấu hình) -> theo thời gian xác nhận Mũ đang chạy
+          const restrictedSec =
+            typeof ac.confirmation_duration_restricted_s === "number" &&
+            Number.isFinite(ac.confirmation_duration_restricted_s)
+              ? ac.confirmation_duration_restricted_s
+              : ac.confirmation_duration_s;
+          if (typeof restrictedSec === "number" && Number.isFinite(restrictedSec)) {
+            setConfirmRestrictedSec(Math.min(MAX_LIVE_CONFIRM_SEC, Math.max(0.5, restrictedSec)));
+          }
           if (typeof ac.confidence_threshold === "number" && Number.isFinite(ac.confidence_threshold)) {
             setConfidenceThreshold(Math.min(1.0, Math.max(0.05, Number(ac.confidence_threshold.toFixed(2)))));
           }
@@ -412,6 +422,7 @@ export function LiveStreamPanel({
         ai_fps: aiFps,
         confirmation_duration_s: Math.min(MAX_LIVE_CONFIRM_SEC, Math.max(0.5, confirmHelmetSec)),
         confirmation_duration_vest_s: Math.min(MAX_LIVE_CONFIRM_SEC, Math.max(0.5, confirmVestSec)),
+        confirmation_duration_restricted_s: Math.min(MAX_LIVE_CONFIRM_SEC, Math.max(0.5, confirmRestrictedSec)),
         confidence_threshold: Math.min(1.0, Math.max(0.05, Number(confidenceThreshold.toFixed(2)))),
         cooldown_s: Math.min(3600, Math.max(1, Math.round(cooldownSec))),
         enable_no_helmet: enableNoHelmet,
@@ -449,6 +460,7 @@ export function LiveStreamPanel({
       ai_fps: aiFps,
       confirmation_duration_s: Math.min(MAX_LIVE_CONFIRM_SEC, Math.max(0.5, confirmHelmetSec)),
       confirmation_duration_vest_s: Math.min(MAX_LIVE_CONFIRM_SEC, Math.max(0.5, confirmVestSec)),
+      confirmation_duration_restricted_s: Math.min(MAX_LIVE_CONFIRM_SEC, Math.max(0.5, confirmRestrictedSec)),
       confidence_threshold: Math.min(1.0, Math.max(0.05, Number(confidenceThreshold.toFixed(2)))),
       cooldown_s: Math.min(3600, Math.max(1, Math.round(cooldownSec))),
       enable_no_helmet: enableNoHelmet,
@@ -720,7 +732,7 @@ export function LiveStreamPanel({
                     {activeModelName}
                   </span>
                   <span className="rounded-lg border border-amber-500/30 bg-amber-500/15 px-2 py-0.5 font-mono font-semibold text-amber-800 dark:text-amber-300">
-                    {targetFps}/{aiFps} FPS • {confirmHelmetSec}s/{confirmVestSec}s
+                    {targetFps}/{aiFps} FPS • {confirmHelmetSec}s/{confirmVestSec}s/{confirmRestrictedSec}s
                   </span>
                   <span className="rounded-lg bg-primary/10 px-2 py-0.5 font-mono font-semibold text-primary">
                     Conf {confidenceThreshold.toFixed(2)} • Cooldown {cooldownSec}s
@@ -738,7 +750,11 @@ export function LiveStreamPanel({
                         stats.active_config.confidence_threshold ?? confidenceThreshold,
                       ).toFixed(2)}{" "}
                       / {stats.active_config.confirmation_duration_s ?? confirmHelmetSec}s·
-                      {stats.active_config.confirmation_duration_vest_s ?? confirmVestSec}s /{" "}
+                      {stats.active_config.confirmation_duration_vest_s ?? confirmVestSec}s·
+                      {stats.active_config.confirmation_duration_restricted_s ??
+                        stats.active_config.confirmation_duration_s ??
+                        confirmRestrictedSec}
+                      s /{" "}
                       {stats.active_config.cooldown_s ?? cooldownSec}s
                     </span>
                   )}
@@ -989,8 +1005,8 @@ export function LiveStreamPanel({
                   </span>
                 </div>
 
-                {/* Hàng 1: 2 ô Sustain Timer + Ngưỡng tin cậy AI & Cooldown lặp */}
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {/* Hàng 1: 3 ô Sustain Timer (Mũ · Áo · Vùng cấm) */}
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   {[
                     {
                       key: "helmet_sustain",
@@ -1009,6 +1025,16 @@ export function LiveStreamPanel({
                       value: confirmVestSec,
                       fallback: 4,
                       onChange: setConfirmVestSec,
+                    },
+                    {
+                      key: "restricted_sustain",
+                      label: t("aiTest.live.sustainRestrictedLabel"),
+                      ruleTag: t("aiTest.live.restrictedRuleTag"),
+                      enabled: enableRestrictedArea,
+                      value: confirmRestrictedSec,
+                      // Ô trống khi blur -> theo thời gian xác nhận Mũ hiện tại
+                      fallback: confirmHelmetSec,
+                      onChange: setConfirmRestrictedSec,
                     },
                   ].map((timer) => (
                     <div
@@ -1045,7 +1071,10 @@ export function LiveStreamPanel({
                       />
                     </div>
                   ))}
+                </div>
 
+                {/* Hàng 2: Ngưỡng tin cậy AI & Cooldown lặp */}
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {/* Ngưỡng tin cậy AI */}
                   <div className="flex items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary/[0.05] px-3.5 py-2.5 shadow-[3px_3px_6px_rgba(0,0,0,0.06),-3px_-3px_6px_rgba(255,255,255,0.65)] dark:shadow-[3px_3px_6px_rgba(0,0,0,0.35)]">
                     <div className="min-w-0">
@@ -1099,7 +1128,7 @@ export function LiveStreamPanel({
                   </div>
                 </div>
 
-                {/* Hàng 2: 4 Công tắc nhận diện đều nhau (chỉ dùng Primary & Accent) */}
+                {/* Hàng 3: 4 Công tắc nhận diện đều nhau (chỉ dùng Primary & Accent) */}
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
                   {[
                     {

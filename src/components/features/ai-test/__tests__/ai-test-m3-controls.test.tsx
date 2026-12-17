@@ -602,6 +602,7 @@ describe("M3 AI Test Sandbox Controls & Race Guards", () => {
       const startedPayload = startPayloads[0] as Record<string, unknown>;
       assert.equal(startedPayload.confidence_threshold, 0.65);
       assert.equal(startedPayload.cooldown_s, 15);
+      assert.equal(startedPayload.confirmation_duration_restricted_s, 2);
 
       // Re-render with activeCameraId="CAM-01" to verify hot-config & active_config badge
       await act(async () => {
@@ -625,7 +626,7 @@ describe("M3 AI Test Sandbox Controls & Race Guards", () => {
       await act(async () => {
         await new Promise((r) => setTimeout(r, 40));
       });
-      assert.ok((container.textContent ?? "").includes("AI: 0.65 / 2s·4s / 15s"));
+      assert.ok((container.textContent ?? "").includes("AI: 0.65 / 2s·4s·2s / 15s"));
 
       await act(async () => {
         setNativeInputValue(confInput, "0.9");
@@ -651,8 +652,9 @@ describe("M3 AI Test Sandbox Controls & Race Guards", () => {
       const patched = patchPayloads[0].payload as Record<string, unknown>;
       assert.equal(patched.confidence_threshold, 0.9);
       assert.equal(patched.cooldown_s, 45);
+      assert.equal(patched.confirmation_duration_restricted_s, 2);
       // Optimistically reflects hot-updated config in the AI: badge immediately
-      assert.ok((container.textContent ?? "").includes("AI: 0.90 / 2s·4s / 45s"));
+      assert.ok((container.textContent ?? "").includes("AI: 0.90 / 2s·4s·2s / 45s"));
     } finally {
       await act(async () => {
         root.unmount();
@@ -749,10 +751,14 @@ describe("M3 AI Test Sandbox Controls & Race Guards", () => {
       const confInput = container.querySelector('input[aria-label="Ngưỡng tin cậy AI"]') as HTMLInputElement;
       const cooldownInput = container.querySelector('input[aria-label="Thời gian chống trùng"]') as HTMLInputElement;
       const helmetInput = container.querySelector('input[aria-label="Ngưỡng mũ bảo hộ"]') as HTMLInputElement;
+      const restrictedInput = container.querySelector('input[aria-label="Ngưỡng vùng cấm"]') as HTMLInputElement;
       assert.equal(confInput.value, "0.55");
       assert.equal(cooldownInput.value, "120");
       assert.equal(helmetInput.value, "3.5");
-      assert.ok((container.textContent ?? "").includes("AI: 0.55 / 3.5s·5s / 120s"));
+      // active_config thiếu confirmation_duration_restricted_s -> fallback theo Mũ (3.5s)
+      assert.ok(restrictedInput);
+      assert.equal(restrictedInput.value, "3.5");
+      assert.ok((container.textContent ?? "").includes("AI: 0.55 / 3.5s·5s·3.5s / 120s"));
     } finally {
       await act(async () => {
         root.unmount();

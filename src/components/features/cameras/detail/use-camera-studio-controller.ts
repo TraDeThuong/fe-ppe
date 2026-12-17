@@ -164,6 +164,7 @@ export function useCameraStudioController(cameraId: string) {
   const [aiFps, setAiFps] = useState<number>(15);
   const [confirmHelmetSec, setConfirmHelmetSec] = useState<number>(2.0);
   const [confirmVestSec, setConfirmVestSec] = useState<number>(4.0);
+  const [confirmRestrictedSec, setConfirmRestrictedSec] = useState<number>(2.0);
   const [confidenceThreshold, setConfidenceThreshold] = useState<number>(0.8);
   const [cooldownSec, setCooldownSec] = useState<number>(30);
 
@@ -208,6 +209,7 @@ export function useCameraStudioController(cameraId: string) {
     setAiFps(defaults.aiFps);
     setConfirmHelmetSec(defaults.confirmHelmetSec);
     setConfirmVestSec(defaults.confirmVestSec);
+    setConfirmRestrictedSec(defaults.confirmRestrictedSec);
     if (defaults.confidenceThreshold !== undefined) {
       setConfidenceThreshold(defaults.confidenceThreshold);
     }
@@ -229,6 +231,7 @@ export function useCameraStudioController(cameraId: string) {
     setEnableRestrictedArea(defaults.enableRestrictedArea);
     setConfirmHelmetSec(defaults.confirmHelmetSec);
     setConfirmVestSec(defaults.confirmVestSec);
+    setConfirmRestrictedSec(defaults.confirmRestrictedSec);
     if (defaults.confidenceThreshold !== undefined) {
       setConfidenceThreshold(defaults.confidenceThreshold);
     }
@@ -368,6 +371,7 @@ export function useCameraStudioController(cameraId: string) {
             aiFps,
             confirmHelmetSec,
             confirmVestSec,
+            confirmRestrictedSec,
             confidenceThreshold,
             cooldownSec,
             enableNoHelmet,
@@ -420,6 +424,7 @@ export function useCameraStudioController(cameraId: string) {
       canManage,
       confirmHelmetSec,
       confirmVestSec,
+      confirmRestrictedSec,
       confidenceThreshold,
       cooldownSec,
       effectiveSource,
@@ -561,6 +566,10 @@ export function useCameraStudioController(cameraId: string) {
         MAX_STORED_CONFIRM_SEC,
         Math.max(1, Number(confirmVestSec.toFixed(1))),
       );
+      const safeRestrictedSec = Math.min(
+        MAX_STORED_CONFIRM_SEC,
+        Math.max(1, Number(confirmRestrictedSec.toFixed(1))),
+      );
       await updateCameraSafetyMutation.mutateAsync({
         cameraId: camera.id,
         payload: {
@@ -571,6 +580,7 @@ export function useCameraStudioController(cameraId: string) {
           helmetConfirmationDuration: safeHelmetSec,
           confirmationDuration: safeHelmetSec,
           vestConfirmationDuration: safeVestSec,
+          restrictedAreaConfirmationDuration: safeRestrictedSec,
           cooldownDuration: Math.min(300, Math.max(5, Math.round(cooldownSec))),
           enableNoHelmet,
           enableNoVest,
@@ -587,6 +597,7 @@ export function useCameraStudioController(cameraId: string) {
             aiFps,
             confirmHelmetSec,
             confirmVestSec,
+            confirmRestrictedSec,
             confidenceThreshold,
             cooldownSec,
             enableNoHelmet,
@@ -609,6 +620,7 @@ export function useCameraStudioController(cameraId: string) {
     confidenceThreshold,
     confirmHelmetSec,
     confirmVestSec,
+    confirmRestrictedSec,
     cooldownSec,
     enableNoHelmet,
     enableNoVest,
@@ -802,6 +814,8 @@ export function useCameraStudioController(cameraId: string) {
     setConfirmHelmetSec,
     confirmVestSec,
     setConfirmVestSec,
+    confirmRestrictedSec,
+    setConfirmRestrictedSec,
     confidenceThreshold,
     setConfidenceThreshold,
     cooldownSec,

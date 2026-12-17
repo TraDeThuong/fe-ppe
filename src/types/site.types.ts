@@ -93,6 +93,7 @@ export interface SiteSafetyConfigItem {
   helmetConfirmationDuration?: number;
   confirmationDuration: number;
   vestConfirmationDuration?: number;
+  restrictedAreaConfirmationDuration?: number;
   cooldownDuration: number;
   enableNoHelmet: boolean;
   enableNoVest: boolean;
@@ -218,6 +219,7 @@ export interface UpdateSiteSafetyConfigPayload {
   helmetConfirmationDuration?: number;
   confirmationDuration?: number;
   vestConfirmationDuration?: number;
+  restrictedAreaConfirmationDuration?: number;
   cooldownDuration?: number;
   enableNoHelmet?: boolean;
   enableNoVest?: boolean;
@@ -250,6 +252,7 @@ export interface SystemDefaultSafetyConfigResponse {
   helmetConfirmationDuration?: number;
   confirmationDuration: number;
   vestConfirmationDuration?: number;
+  restrictedAreaConfirmationDuration?: number;
   cooldownDuration: number;
   rules?: {
     enableNoHelmet: boolean;
@@ -270,6 +273,7 @@ export interface CameraSafetyConfigItem {
   helmetConfirmationDuration?: number | null;
   confirmationDuration: number | null;
   vestConfirmationDuration?: number | null;
+  restrictedAreaConfirmationDuration?: number | null;
   cooldownDuration: number | null;
   enableNoHelmet: boolean | null;
   enableNoVest: boolean | null;
@@ -289,6 +293,7 @@ export interface UpdateCameraSafetyConfigPayload {
   helmetConfirmationDuration?: number | null;
   confirmationDuration?: number | null;
   vestConfirmationDuration?: number | null;
+  restrictedAreaConfirmationDuration?: number | null;
   cooldownDuration?: number | null;
   enableNoHelmet?: boolean | null;
   enableNoVest?: boolean | null;
@@ -310,6 +315,7 @@ export interface EffectiveSafetyConfigResponse {
   helmetConfirmationDuration?: number;
   confirmationDuration: number;
   vestConfirmationDuration?: number;
+  restrictedAreaConfirmationDuration?: number;
   cooldownDuration: number;
   rules: {
     enableNoHelmet: boolean;

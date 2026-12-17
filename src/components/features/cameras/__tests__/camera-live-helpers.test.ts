@@ -89,6 +89,7 @@ test("buildCameraStartPayload & buildCameraHotConfigPayload enforce BE schema wi
     aiFps: 0,
     confirmHelmetSec: 0.1,
     confirmVestSec: 5.5,
+    confirmRestrictedSec: 75,
     enableNoHelmet: true,
     enableNoVest: false,
     enableRestrictedArea: true,
@@ -103,6 +104,7 @@ test("buildCameraStartPayload & buildCameraHotConfigPayload enforce BE schema wi
     ai_fps: 1,
     confirmation_duration_s: 0.5,
     confirmation_duration_vest_s: 5.5,
+    confirmation_duration_restricted_s: 60,
     enable_no_helmet: true,
     enable_no_vest: false,
     enable_restricted_area: true,
@@ -116,6 +118,7 @@ test("buildCameraStartPayload & buildCameraHotConfigPayload enforce BE schema wi
       "camera_id",
       "confirmation_duration_s",
       "confirmation_duration_vest_s",
+      "confirmation_duration_restricted_s",
       "enable_no_helmet",
       "enable_no_vest",
       "enable_restricted_area",
@@ -131,12 +134,14 @@ test("buildCameraStartPayload & buildCameraHotConfigPayload enforce BE schema wi
     aiFps: 15,
     confirmHelmetSec: 2.0,
     confirmVestSec: 4.0,
+    confirmRestrictedSec: 3.0,
     enableNoHelmet: true,
     enableNoVest: true,
     enableRestrictedArea: false,
     enableSceneCut: true,
   });
   assert.equal(hotPayload.enable_restricted_area, false);
+  assert.equal(hotPayload.confirmation_duration_restricted_s, 3.0);
   assert.equal(hotPayload.target_fps, 25);
 });
 
@@ -216,6 +221,8 @@ test("deriveLiveDefaultsFromConfig hydrates independent helmet and vest confirma
   assert.equal(defaults.enableRestrictedArea, false);
   assert.equal(defaults.confirmHelmetSec, 3.5);
   assert.equal(defaults.confirmVestSec, 6.0);
+  // Thiếu restrictedAreaConfirmationDuration -> theo Mũ hiệu lực (3.5s), không phải hằng 2s
+  assert.equal(defaults.confirmRestrictedSec, 3.5);
   assert.equal(defaults.confidenceThreshold, 0.7);
   assert.equal(defaults.cooldownSec, 110);
 
@@ -227,12 +234,14 @@ test("deriveLiveDefaultsFromConfig hydrates independent helmet and vest confirma
   assert.equal(startPayload.cooldown_s, 110);
   assert.equal(startPayload.confirmation_duration_s, 3.5);
   assert.equal(startPayload.confirmation_duration_vest_s, 6.0);
+  assert.equal(startPayload.confirmation_duration_restricted_s, 3.5);
 
   const hotPayload = buildCameraHotConfigPayload(defaults);
   assert.equal(hotPayload.confidence_threshold, 0.7);
   assert.equal(hotPayload.cooldown_s, 110);
   assert.equal(hotPayload.confirmation_duration_s, 3.5);
   assert.equal(hotPayload.confirmation_duration_vest_s, 6.0);
+  assert.equal(hotPayload.confirmation_duration_restricted_s, 3.5);
 
   // Backward compatibility: legacy payload missing vestConfirmationDuration keeps Vest at 4.0s
   const legacyDefaults = deriveLiveDefaultsFromConfig(null, {
@@ -251,6 +260,61 @@ test("deriveLiveDefaultsFromConfig hydrates independent helmet and vest confirma
   });
   assert.equal(legacyDefaults.confirmHelmetSec, 2.0);
   assert.equal(legacyDefaults.confirmVestSec, 4.0);
+  assert.equal(legacyDefaults.confirmRestrictedSec, 2.0);
+});
+
+test("deriveLiveDefaultsFromConfig reads independent restricted area confirmation and sends confirmation_duration_restricted_s", () => {
+  const baseEffective = {
+    siteId: "site-1",
+    siteName: null,
+    siteCode: null,
+    cameraId: sampleCamera.id,
+    cameraName: null,
+    cameraCode: null,
+    confidenceThreshold: 0.8,
+    cooldownDuration: 30,
+    rules: { enableNoHelmet: true, enableNoVest: true, enableRestrictedArea: true },
+    source: "SITE_LEVEL",
+    resolvedAt: "",
+  };
+
+  const independent = deriveLiveDefaultsFromConfig(null, {
+    ...baseEffective,
+    helmetConfirmationDuration: 3,
+    confirmationDuration: 3,
+    vestConfirmationDuration: 5,
+    restrictedAreaConfirmationDuration: 7.5,
+  });
+  assert.equal(independent.confirmHelmetSec, 3);
+  assert.equal(independent.confirmVestSec, 5);
+  assert.equal(independent.confirmRestrictedSec, 7.5);
+
+  const startPayload = buildCameraStartPayload(sampleCamera, {
+    source: "sample.mp4",
+    ...independent,
+  });
+  assert.equal(startPayload.confirmation_duration_s, 3);
+  assert.equal(startPayload.confirmation_duration_restricted_s, 7.5);
+  assert.equal(
+    buildCameraHotConfigPayload(independent).confirmation_duration_restricted_s,
+    7.5,
+  );
+
+  // Thiếu trường Vùng cấm -> fallback = Mũ hiệu lực (9s), không phải hằng 2s
+  const missing = deriveLiveDefaultsFromConfig(null, {
+    ...baseEffective,
+    helmetConfirmationDuration: 9,
+    confirmationDuration: 9,
+  });
+  assert.equal(missing.confirmRestrictedSec, 9);
+
+  // Clamp giống Mũ/Áo (tối đa 60s)
+  const clamped = deriveLiveDefaultsFromConfig(null, {
+    ...baseEffective,
+    confirmationDuration: 2,
+    restrictedAreaConfirmationDuration: 120,
+  });
+  assert.equal(clamped.confirmRestrictedSec, 60);
 });
 
 test("computeSyncedLiveFps adapts target_fps and ai_fps to backend inference latency to prevent bbox lag", () => {
@@ -590,6 +654,7 @@ test("productionMode supports masked RTSP via M2M camera_uuid lookup and dynamic
       aiFps: 15,
       confirmHelmetSec: 2,
       confirmVestSec: 4,
+      confirmRestrictedSec: 2,
       enableNoHelmet: true,
       enableNoVest: true,
       enableRestrictedArea: true,
@@ -609,6 +674,7 @@ test("productionMode supports masked RTSP via M2M camera_uuid lookup and dynamic
       aiFps: 15,
       confirmHelmetSec: 2,
       confirmVestSec: 4,
+      confirmRestrictedSec: 2,
       enableNoHelmet: true,
       enableNoVest: true,
       enableRestrictedArea: true,
@@ -687,6 +753,7 @@ test("toLiveRoiPolygons ignores zero-area site placeholders and converts plotted
     aiFps: 15,
     confirmHelmetSec: 2,
     confirmVestSec: 4,
+    confirmRestrictedSec: 2,
     enableNoHelmet: true,
     enableNoVest: true,
     enableRestrictedArea: true,
@@ -772,6 +839,7 @@ test("toLiveRoiPolygonsFromConfig & mergeSavedCameraRoiPolygons preserve multi-p
     aiFps: 15,
     confirmHelmetSec: 2,
     confirmVestSec: 4,
+    confirmRestrictedSec: 2,
     enableNoHelmet: true,
     enableNoVest: true,
     enableRestrictedArea: true,

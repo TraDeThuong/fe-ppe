@@ -31,6 +31,7 @@ export const SITE_SAFETY_RULE_LIMITS = {
   MAX_CONFIRMATION_DURATION: 60,
   DEFAULT_HELMET_CONFIRMATION_DURATION: 2,
   DEFAULT_VEST_CONFIRMATION_DURATION: 4,
+  DEFAULT_RESTRICTED_AREA_CONFIRMATION_DURATION: 2,
 } as const;
 
 export function clampSiteConfirmationDuration(
@@ -53,10 +54,12 @@ export function resolveSiteConfirmationDurations(
     helmetConfirmationDuration?: number | null;
     confirmationDuration?: number | null;
     vestConfirmationDuration?: number | null;
+    restrictedAreaConfirmationDuration?: number | null;
   } | null,
 ): {
   helmetConfirmationDuration: number;
   vestConfirmationDuration: number;
+  restrictedAreaConfirmationDuration: number;
 } {
   const rawHelmet =
     source?.helmetConfirmationDuration ?? source?.confirmationDuration;
@@ -69,10 +72,17 @@ export function resolveSiteConfirmationDurations(
     source?.vestConfirmationDuration,
     SITE_SAFETY_RULE_LIMITS.DEFAULT_VEST_CONFIRMATION_DURATION,
   );
+  // Đọc độc lập restrictedAreaConfirmationDuration; thiếu trường (service/payload cũ)
+  // thì fallback theo thời gian xác nhận Mũ đang hiệu lực (không phải hằng số mặc định)
+  const restrictedAreaConfirmationDuration = clampSiteConfirmationDuration(
+    source?.restrictedAreaConfirmationDuration,
+    helmetConfirmationDuration,
+  );
 
   return {
     helmetConfirmationDuration,
     vestConfirmationDuration,
+    restrictedAreaConfirmationDuration,
   };
 }
 

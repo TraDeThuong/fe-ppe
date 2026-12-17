@@ -47,18 +47,25 @@ function safeResolveDurations(source?: {
   helmetConfirmationDuration?: number | null;
   confirmationDuration?: number | null;
   vestConfirmationDuration?: number | null;
+  restrictedAreaConfirmationDuration?: number | null;
 } | null) {
   if (typeof resolveSiteConfirmationDurations === "function") {
     return resolveSiteConfirmationDurations(source);
   }
+  const helmetConfirmationDuration = safeClampDuration(
+    source?.helmetConfirmationDuration ?? source?.confirmationDuration,
+    2,
+  );
   return {
-    helmetConfirmationDuration: safeClampDuration(
-      source?.helmetConfirmationDuration ?? source?.confirmationDuration,
-      2,
-    ),
+    helmetConfirmationDuration,
     vestConfirmationDuration: safeClampDuration(
       source?.vestConfirmationDuration,
       4,
+    ),
+    // Thiếu trường Vùng cấm -> fallback theo Mũ đang hiệu lực
+    restrictedAreaConfirmationDuration: safeClampDuration(
+      source?.restrictedAreaConfirmationDuration,
+      helmetConfirmationDuration,
     ),
   };
 }
@@ -96,6 +103,10 @@ export function SiteSafetyConfigModal({
   const [enableRestrictedArea, setEnableRestrictedArea] = useState(true);
   const [helmetConfirmationDuration, setHelmetConfirmationDuration] = useState(2);
   const [vestConfirmationDuration, setVestConfirmationDuration] = useState(4);
+  const [
+    restrictedAreaConfirmationDuration,
+    setRestrictedAreaConfirmationDuration,
+  ] = useState(2);
   const [confidenceThreshold, setConfidenceThreshold] = useState(0.8);
   const [cooldownDuration, setCooldownDuration] = useState(30);
   const [modelVersionId, setModelVersionId] = useState<string>("");
@@ -109,6 +120,9 @@ export function SiteSafetyConfigModal({
       setEnableRestrictedArea(src.enableRestrictedArea ?? true);
       setHelmetConfirmationDuration(durations.helmetConfirmationDuration);
       setVestConfirmationDuration(durations.vestConfirmationDuration);
+      setRestrictedAreaConfirmationDuration(
+        durations.restrictedAreaConfirmationDuration,
+      );
       setConfidenceThreshold(Number(src.confidenceThreshold) || 0.8);
       setCooldownDuration(src.cooldownDuration ?? 30);
       setModelVersionId(src.modelVersionId ?? "");
@@ -134,6 +148,10 @@ export function SiteSafetyConfigModal({
       vestConfirmationDuration,
       4,
     );
+    const safeRestrictedAreaDuration = safeClampDuration(
+      restrictedAreaConfirmationDuration,
+      safeHelmetDuration,
+    );
 
     const payload: UpdateSiteSafetyConfigPayload = {
       enableNoHelmet,
@@ -142,6 +160,7 @@ export function SiteSafetyConfigModal({
       helmetConfirmationDuration: safeHelmetDuration,
       confirmationDuration: safeHelmetDuration,
       vestConfirmationDuration: safeVestDuration,
+      restrictedAreaConfirmationDuration: safeRestrictedAreaDuration,
       confidenceThreshold,
       cooldownDuration,
       ...(canChangeAiModel
@@ -305,7 +324,7 @@ export function SiteSafetyConfigModal({
           </div>
         </div>
 
-        {/* Temporal Confirmation (Helmet & Vest), AI Confidence & Cooldown */}
+        {/* Temporal Confirmation (Helmet, Vest & Restricted Area), AI Confidence & Cooldown */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 rounded-2xl border border-border/40 bg-surface/40 p-4">
           {/* Helmet Confirmation Duration (NO_HELMET) */}
           <div className="space-y-1.5">
@@ -368,6 +387,42 @@ export function SiteSafetyConfigModal({
             />
             <p className="text-[10px] text-muted-foreground">
               {t("sites.safetyConfig.confirmVestHelp")}
+            </p>
+          </div>
+
+          {/* Restricted Area Confirmation Duration (RESTRICTED_AREA) */}
+          <div
+            className={`space-y-1.5 transition-opacity sm:col-span-2 ${
+              enableRestrictedArea ? "" : "opacity-50"
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <label
+                htmlFor="modal-range-restricted"
+                className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"
+              >
+                <AlertOctagon className="h-3.5 w-3.5 text-danger" />
+                <span>{t("sites.safetyConfig.confirmRestricted")}</span>
+              </label>
+              <span className="font-mono text-xs font-bold text-danger">
+                {restrictedAreaConfirmationDuration}s
+              </span>
+            </div>
+            <input
+              id="modal-range-restricted"
+              type="range"
+              min={1}
+              max={60}
+              step={0.5}
+              value={restrictedAreaConfirmationDuration}
+              disabled={disabled || !enableRestrictedArea}
+              onChange={(e) =>
+                setRestrictedAreaConfirmationDuration(Number(e.target.value))
+              }
+              className="h-2 w-full cursor-pointer appearance-none rounded-full bg-surface shadow-[inset_2px_2px_4px_rgba(0,0,0,0.12)] accent-danger disabled:cursor-not-allowed dark:bg-black/50"
+            />
+            <p className="text-[10px] text-muted-foreground">
+              {t("sites.safetyConfig.confirmRestrictedHelp")}
             </p>
           </div>
 

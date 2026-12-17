@@ -121,6 +121,7 @@ describe("M3 Camera Studio Live Components", () => {
     function Harness() {
       const [helmet, setHelmet] = useState(2);
       const [vest, setVest] = useState(4);
+      const [restricted, setRestricted] = useState(2);
       return (
         <QueryClientProvider client={queryClient}>
           <LocaleProvider>
@@ -133,6 +134,8 @@ describe("M3 Camera Studio Live Components", () => {
               onConfirmHelmetSecChange={setHelmet}
               confirmVestSec={vest}
               onConfirmVestSecChange={setVest}
+              confirmRestrictedSec={restricted}
+              onConfirmRestrictedSecChange={setRestricted}
               confidenceThreshold={0.8}
               cooldownSec={30}
               enableNoHelmet={true}
@@ -145,6 +148,7 @@ describe("M3 Camera Studio Live Components", () => {
               onEnableSceneCutChange={() => {}}
             />
             <span data-testid="helmet-committed">{helmet}</span>
+            <span data-testid="restricted-committed">{restricted}</span>
           </LocaleProvider>
         </QueryClientProvider>
       );
@@ -170,6 +174,31 @@ describe("M3 Camera Studio Live Components", () => {
       });
       assert.equal(helmetInput.value, "1.5");
       assert.equal(container.querySelector('[data-testid="helmet-committed"]')?.textContent, "1.5");
+
+      // Hàng 1 gồm đúng 3 ô thời gian xác nhận: Mũ · Áo · Vùng cấm
+      const timersRow = container.querySelector('[data-testid="camera-live-rules-timers"]');
+      assert.ok(timersRow);
+      assert.match(timersRow.className, /sm:grid-cols-3/);
+      const timerInputs = Array.from(timersRow.querySelectorAll("input")).map(
+        (input) => input.getAttribute("aria-label"),
+      );
+      assert.deepEqual(timerInputs, [
+        "Xác nhận thiếu mũ (giây)",
+        "Xác nhận thiếu áo (giây)",
+        "Xác nhận vùng cấm (giây)",
+      ]);
+
+      const restrictedInput = container.querySelector(
+        'input[aria-label="Xác nhận vùng cấm (giây)"]',
+      ) as HTMLInputElement;
+      assert.ok(restrictedInput);
+      assert.equal(restrictedInput.disabled, false);
+      assert.equal(restrictedInput.getAttribute("max"), "60");
+      assert.match(timersRow.textContent ?? "", /Vùng cấm/);
+      await act(async () => {
+        setNativeInputValue(restrictedInput, "6.5");
+      });
+      assert.equal(container.querySelector('[data-testid="restricted-committed"]')?.textContent, "6.5");
     } finally {
       await act(async () => {
         root.unmount();
