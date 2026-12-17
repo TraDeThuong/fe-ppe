@@ -440,7 +440,6 @@ export function ZaloBotChannelCard({ className = "" }: { className?: string }) {
     }
   };
 
-  const botName = status?.botAccountName || token?.data.botAccountName || t("notifications.zalo.botFallback");
   const disabledByServer = cardState === "not_configured";
 
   const badge = (() => {
@@ -548,14 +547,6 @@ export function ZaloBotChannelCard({ className = "" }: { className?: string }) {
 
         {cardState === "not_linked" && status && (
           <>
-            <div className="space-y-1.5 text-[11px] leading-relaxed text-muted-foreground">
-              <span className="font-semibold text-foreground">{t("notifications.zalo.howTo")}</span>
-              <ol className="list-decimal space-y-1 pl-4">
-                <li>{t("notifications.zalo.howToPrivate", { bot: botName })}</li>
-                {status.canJoinGroups && <li>{t("notifications.zalo.howToGroup", { bot: botName })}</li>}
-              </ol>
-            </div>
-
             {botUrl && (
               <div className="space-y-2">
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
