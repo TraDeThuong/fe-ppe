@@ -347,9 +347,16 @@ export function CameraIntelligenceContent({
             name: camera.name,
             code: camera.code,
             zoneId: camera.zoneId,
-            streamUrl: effectiveSource || camera.streamUrl,
+            streamUrl: overrideSource.trim() || camera.streamUrl,
             snapshotUrl: camera.snapshotUrl,
+            liveCameraId,
+            hasOverrideSource: Boolean(overrideSource.trim()),
           }}
+          initialAreaId={
+            cameraConfig?.roiPolygons?.[0]?.restrictedAreaId ??
+            cameraConfig?.roiPolygons?.[0]?.id ??
+            null
+          }
           initialPoints={
             cameraConfig?.roiPolygons?.[0]?.points ??
             cameraConfig?.roiPolygon ??

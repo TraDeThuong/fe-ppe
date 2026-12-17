@@ -819,9 +819,6 @@ export function filterSessionsForCameras(
  * Resolves the primary violation snapshot URL stored in Incident DB / MinIO.
  */
 export function getDbIncidentSnapshotUrl(incident: IncidentItem): string {
-  if (incident.snapshotUrl) {
-    return resolveEvidenceUrl(incident.snapshotUrl);
-  }
   const snapshot =
     incident.evidences?.find(
       (ev) => ev.evidenceType === EVIDENCE_TYPE.SNAPSHOT,
@@ -830,6 +827,12 @@ export function getDbIncidentSnapshotUrl(incident: IncidentItem): string {
       (ev) => ev.evidenceType !== EVIDENCE_TYPE.REFERENCE_SNAPSHOT,
     ) ??
     incident.evidences?.[0];
+  if (snapshot?.presignedUrl) {
+    return resolveEvidenceUrl(snapshot.presignedUrl);
+  }
+  if (incident.snapshotUrl) {
+    return resolveEvidenceUrl(incident.snapshotUrl);
+  }
   if (!snapshot) return "";
   return resolveEvidenceUrl(snapshot.url || snapshot.storageKey);
 }
@@ -862,7 +865,7 @@ export function extractIncidentEvidencePair(
     (ev) => ev.evidenceType === EVIDENCE_TYPE.REFERENCE_SNAPSHOT,
   );
   const beforeUrl = refEv
-    ? resolveEvidenceUrl(refEv.url || refEv.storageKey) || null
+    ? resolveEvidenceUrl(refEv.presignedUrl || refEv.url || refEv.storageKey) || null
     : null;
   const primaryUrl = afterUrl || beforeUrl || "";
   const isPair = Boolean(beforeUrl && afterUrl);

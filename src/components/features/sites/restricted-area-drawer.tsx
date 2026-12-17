@@ -21,6 +21,7 @@ import {
 } from "@/hooks/sites/use-restricted-areas";
 import { useCan } from "@/hooks/use-can";
 import { useLocale } from "@/providers/locale-provider";
+import { aiTestService } from "@/services/ai-test.service";
 import type {
   RestrictedAreaItem,
   RestrictedAreaPoint,
@@ -71,6 +72,8 @@ export interface FixedCameraContext {
   zoneId?: string | null;
   streamUrl?: string | null;
   snapshotUrl?: string | null;
+  liveCameraId?: string;
+  hasOverrideSource?: boolean;
 }
 
 export interface RestrictedAreaDrawerProps {
@@ -86,6 +89,7 @@ export interface RestrictedAreaDrawerProps {
    */
   mode?: "site-metadata" | "camera-polygon";
   fixedCamera?: FixedCameraContext | null;
+  initialAreaId?: string | null;
   initialPoints?: RestrictedAreaPoint[] | null;
   onSaveCameraPolygon?: (
     points: RestrictedAreaPoint[],
@@ -102,6 +106,7 @@ export function RestrictedAreaDrawer({
   defaultZoneId,
   mode = "site-metadata",
   fixedCamera = null,
+  initialAreaId = null,
   initialPoints = null,
   onSaveCameraPolygon,
 }: RestrictedAreaDrawerProps) {
@@ -160,7 +165,7 @@ export function RestrictedAreaDrawer({
       return;
     }
 
-    const sessionKey = `${isCameraMode ? "cam" : "site"}:${area?.id ?? "new"}:${fixedCamera?.id ?? ""}:${defaultZoneId ?? ""}`;
+    const sessionKey = `${isCameraMode ? "cam" : "site"}:${area?.id ?? initialAreaId ?? "new"}:${fixedCamera?.id ?? ""}:${defaultZoneId ?? ""}`;
     if (initSessionRef.current === sessionKey) {
       return;
     }
@@ -184,15 +189,30 @@ export function RestrictedAreaDrawer({
       return;
     }
 
-    // Camera-polygon mode: pre-select matching area from site if available
+    // Camera-polygon mode: chỉ auto-chọn vùng đã liên kết với chính camera này hoặc vùng chưa vẽ;
+    // không tự đổ tọa độ của camera khác sang camera chưa vẽ.
     const cameraZoneId = fixedCamera?.zoneId || defaultZoneId || "";
-    const preferredArea =
+    const camPts = extractPlottedBoundaryPoints(initialPoints);
+    const linkedArea =
       area ??
-      (cameraZoneId
-        ? siteAreas.find((a) => a.zoneId === cameraZoneId)
-        : undefined) ??
-      siteAreas[0] ??
-      null;
+      (initialAreaId
+        ? siteAreas.find((a) => a.id === initialAreaId) ?? null
+        : null);
+    const unplottedSiteArea =
+      !linkedArea && camPts.length === 0
+        ? (cameraZoneId
+            ? siteAreas.find(
+                (a) =>
+                  a.zoneId === cameraZoneId &&
+                  extractPlottedBoundaryPoints(a.boundary).length === 0,
+              )
+            : undefined) ??
+          siteAreas.find(
+            (a) => extractPlottedBoundaryPoints(a.boundary).length === 0,
+          ) ??
+          null
+        : null;
+    const preferredArea = linkedArea ?? unplottedSiteArea;
 
     if (preferredArea) {
       setSelectedSiteAreaId(preferredArea.id);
@@ -201,8 +221,9 @@ export function RestrictedAreaDrawer({
       setStatus(preferredArea.status === "INACTIVE" ? "INACTIVE" : "ACTIVE");
       setZoneId(preferredArea.zoneId || cameraZoneId);
 
-      const areaPts = extractPlottedBoundaryPoints(preferredArea.boundary);
-      const camPts = extractPlottedBoundaryPoints(initialPoints);
+      const areaPts = linkedArea
+        ? extractPlottedBoundaryPoints(preferredArea.boundary)
+        : [];
       setPoints(camPts.length ? camPts : areaPts);
     } else {
       setSelectedSiteAreaId("NEW");
@@ -216,12 +237,15 @@ export function RestrictedAreaDrawer({
       setDescription("");
       setStatus("ACTIVE");
       setZoneId(cameraZoneId);
-      setPoints(extractPlottedBoundaryPoints(initialPoints));
+      setPoints(camPts);
     }
   }, [
     open,
     isCameraMode,
+    canReadAreas,
+    isAreasLoading,
     area,
+    initialAreaId,
     defaultZoneId,
     fixedCamera,
     initialPoints,
@@ -229,16 +253,34 @@ export function RestrictedAreaDrawer({
     isVietnamese,
   ]);
 
+  const liveSnapshotUrl = useMemo(() => {
+    if (!isCameraMode || !fixedCamera) return undefined;
+    return aiTestService.getLiveSnapshotUrl(
+      fixedCamera.liveCameraId || fixedCamera.code || fixedCamera.id,
+      {
+        cameraUuid: fixedCamera.id,
+        source: fixedCamera.hasOverrideSource ? fixedCamera.streamUrl : undefined,
+      },
+    );
+  }, [fixedCamera, isCameraMode]);
+
   const handleSelectSiteAreaInCameraMode = (nextAreaId: string) => {
     setSelectedSiteAreaId(nextAreaId);
     setValidationError(null);
+    const camPts = extractPlottedBoundaryPoints(initialPoints);
 
     if (nextAreaId === "NEW") {
-      setName("");
+      setName(
+        fixedCamera
+          ? isVietnamese
+            ? `Vùng cấm ${fixedCamera.name}`
+            : `Restricted Area - ${fixedCamera.name}`
+          : "",
+      );
       setDescription("");
       setStatus("ACTIVE");
       setZoneId(fixedCamera?.zoneId || defaultZoneId || "");
-      setPoints(extractPlottedBoundaryPoints(initialPoints));
+      setPoints(camPts);
       return;
     }
 
@@ -248,9 +290,12 @@ export function RestrictedAreaDrawer({
       setDescription(found.description || "");
       setStatus(found.status === "INACTIVE" ? "INACTIVE" : "ACTIVE");
       setZoneId(found.zoneId || fixedCamera?.zoneId || defaultZoneId || "");
-      const areaPts = extractPlottedBoundaryPoints(found.boundary);
-      const camPts = extractPlottedBoundaryPoints(initialPoints);
-      setPoints(areaPts.length ? areaPts : camPts);
+      const linkedAreaId = area?.id ?? initialAreaId;
+      const areaPts =
+        linkedAreaId && found.id === linkedAreaId
+          ? extractPlottedBoundaryPoints(found.boundary)
+          : [];
+      setPoints(camPts.length ? camPts : areaPts);
     }
   };
 
@@ -658,6 +703,7 @@ export function RestrictedAreaDrawer({
               points={points}
               onChange={setPoints}
               streamUrl={fixedCamera?.streamUrl || undefined}
+              snapshotUrl={liveSnapshotUrl}
               imageUrl={fixedCamera?.snapshotUrl || undefined}
               cameraName={
                 fixedCamera ? `${fixedCamera.name} (${fixedCamera.code})` : undefined
