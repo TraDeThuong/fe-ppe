@@ -24,7 +24,7 @@ import { Button } from "@/components/ui/button";
 import { IncidentSeverityBadge } from "@/components/features/incidents/incident-severity-badge";
 import { IncidentStatusBadge } from "@/components/features/incidents/incident-status-badge";
 import { useLocale } from "@/providers/locale-provider";
-import { resolveEvidenceUrl } from "@/lib/evidence-url";
+import { getDbIncidentSnapshotUrl } from "@/components/features/cameras/camera-live-helpers";
 import {
   clusterIncidentsByPerson,
   type IncidentAggregationMode,
@@ -751,24 +751,22 @@ export function DashboardLiveIncidents({
 
                   {/* Khung ảnh Snapshot lõm vào bề mặt nền */}
                   {(() => {
-                    const thumbRaw =
-                      inc.snapshotUrl ||
-                      inc.evidences?.find((e) => e.evidenceType === "SNAPSHOT")?.url ||
-                      inc.evidences?.find((e) => e.evidenceType === "SNAPSHOT")?.storageKey ||
-                      inc.evidences?.[0]?.url ||
-                      inc.evidences?.[0]?.storageKey;
-                    const thumbSrc = thumbRaw ? resolveEvidenceUrl(thumbRaw) : "";
+                    // Bucket evidences là private -> ưu tiên presignedUrl do Incident Service ký
+                    const thumbSrc = getDbIncidentSnapshotUrl(inc);
                     return (
                       <div className="relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-[12px] bg-background shadow-[inset_2px_2px_5px_var(--shadow-dark),inset_-2px_-2px_5px_var(--shadow-light)]">
-                        {thumbSrc ? (
+                        <Camera className="absolute size-5 text-muted-foreground/70" />
+                        {thumbSrc && (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
                             src={thumbSrc}
-                            alt={isVietnamese ? "Ảnh chụp vi phạm" : "Violation Snapshot"}
-                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                            alt=""
+                            aria-label={isVietnamese ? "Ảnh chụp vi phạm" : "Violation Snapshot"}
+                            onError={(e) => {
+                              e.currentTarget.style.display = "none";
+                            }}
+                            className="relative h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                           />
-                        ) : (
-                          <Camera className="size-5 text-muted-foreground/70" />
                         )}
                         {cluster.rawCount > 1 && (
                           <span className="absolute bottom-0.5 right-0.5 rounded-md bg-black/75 px-1 font-mono text-[9px] font-black text-white">
