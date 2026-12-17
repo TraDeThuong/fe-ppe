@@ -42,6 +42,8 @@ export interface CameraLiveControlDeckProps {
   onConfirmHelmetSecChange: (value: number) => void;
   confirmVestSec: number;
   onConfirmVestSecChange: (value: number) => void;
+  confirmRestrictedSec: number;
+  onConfirmRestrictedSecChange: (value: number) => void;
   confidenceThreshold?: number;
   onConfidenceThresholdChange?: (value: number) => void;
   cooldownSec?: number;
@@ -91,6 +93,8 @@ export const CameraLiveControlDeck = memo(function CameraLiveControlDeck({
   onConfirmHelmetSecChange,
   confirmVestSec,
   onConfirmVestSecChange,
+  confirmRestrictedSec,
+  onConfirmRestrictedSecChange,
   confidenceThreshold = 0.8,
   onConfidenceThresholdChange,
   cooldownSec = 30,
@@ -235,7 +239,7 @@ export const CameraLiveControlDeck = memo(function CameraLiveControlDeck({
                   {activeModelName}
                 </span>
                 <span className="rounded-lg bg-accent/15 px-2 py-0.5 font-mono font-semibold text-accent">
-                  {targetFps}/{aiFps} FPS • {confirmHelmetSec}s/{confirmVestSec}s
+                  {targetFps}/{aiFps} FPS • {confirmHelmetSec}s/{confirmVestSec}s/{confirmRestrictedSec}s
                 </span>
                 <span className="rounded-lg bg-primary/10 px-2 py-0.5 font-mono font-semibold text-primary">
                   Conf {confidenceThreshold.toFixed(2)} • Cooldown {cooldownSec}s
@@ -257,7 +261,11 @@ export const CameraLiveControlDeck = memo(function CameraLiveControlDeck({
                       activeAiConfig.confidence_threshold ?? confidenceThreshold,
                     ).toFixed(2)}{" "}
                     / {activeAiConfig.confirmation_duration_s ?? confirmHelmetSec}s·
-                    {activeAiConfig.confirmation_duration_vest_s ?? confirmVestSec}s /{" "}
+                    {activeAiConfig.confirmation_duration_vest_s ?? confirmVestSec}s·
+                    {activeAiConfig.confirmation_duration_restricted_s ??
+                      activeAiConfig.confirmation_duration_s ??
+                      confirmRestrictedSec}
+                    s /{" "}
                     {activeAiConfig.cooldown_s ?? cooldownSec}s
                   </span>
                 )}
@@ -607,6 +615,8 @@ export const CameraLiveControlDeck = memo(function CameraLiveControlDeck({
               onConfirmHelmetSecChange={onConfirmHelmetSecChange}
               confirmVestSec={confirmVestSec}
               onConfirmVestSecChange={onConfirmVestSecChange}
+              confirmRestrictedSec={confirmRestrictedSec}
+              onConfirmRestrictedSecChange={onConfirmRestrictedSecChange}
               confidenceThreshold={confidenceThreshold}
               onConfidenceThresholdChange={onConfidenceThresholdChange}
               cooldownSec={cooldownSec}

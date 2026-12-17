@@ -417,6 +417,8 @@ export interface CameraLiveFormValues {
   aiFps: number;
   confirmHelmetSec: number;
   confirmVestSec: number;
+  /** Thời gian xác nhận Vùng cấm (giây), độc lập với Mũ/Áo. */
+  confirmRestrictedSec: number;
   confidenceThreshold?: number;
   cooldownSec?: number;
   enableNoHelmet: boolean;
@@ -638,6 +640,16 @@ export function deriveLiveDefaultsFromConfig(
       ? clampStoredConfirmSec(Number(effectiveSafety.vestConfirmationDuration), 4.0)
       : 4.0;
 
+  // Đọc độc lập restrictedAreaConfirmationDuration; thiếu trường (service/payload cũ)
+  // thì fallback theo thời gian xác nhận Mũ đang hiệu lực (không phải hằng số 2s)
+  const confirmRestrictedSec =
+    effectiveSafety?.restrictedAreaConfirmationDuration != null
+      ? clampStoredConfirmSec(
+          Number(effectiveSafety.restrictedAreaConfirmationDuration),
+          confirmHelmetSec,
+        )
+      : confirmHelmetSec;
+
   const confidenceThreshold =
     effectiveSafety?.confidenceThreshold != null
       ? clampConfidence(Number(effectiveSafety.confidenceThreshold), 0.8)
@@ -668,6 +680,7 @@ export function deriveLiveDefaultsFromConfig(
     aiFps,
     confirmHelmetSec,
     confirmVestSec,
+    confirmRestrictedSec,
     confidenceThreshold,
     cooldownSec,
     enableNoHelmet,
@@ -697,6 +710,10 @@ export function buildCameraStartPayload(
     ai_fps: clampFps(values.aiFps, 15),
     confirmation_duration_s: clampConfirmSec(values.confirmHelmetSec, 2.0),
     confirmation_duration_vest_s: clampConfirmSec(values.confirmVestSec, 4.0),
+    confirmation_duration_restricted_s: clampConfirmSec(
+      values.confirmRestrictedSec,
+      clampConfirmSec(values.confirmHelmetSec, 2.0),
+    ),
     enable_no_helmet: values.enableNoHelmet,
     enable_no_vest: values.enableNoVest,
     enable_restricted_area: values.enableRestrictedArea,
@@ -744,6 +761,10 @@ export function buildCameraHotConfigPayload(
     enable_scene_cut: values.enableSceneCut,
     confirmation_duration_s: clampConfirmSec(values.confirmHelmetSec, 2.0),
     confirmation_duration_vest_s: clampConfirmSec(values.confirmVestSec, 4.0),
+    confirmation_duration_restricted_s: clampConfirmSec(
+      values.confirmRestrictedSec,
+      clampConfirmSec(values.confirmHelmetSec, 2.0),
+    ),
   };
   if (values.confidenceThreshold !== undefined) {
     payload.confidence_threshold = clampConfidence(values.confidenceThreshold, 0.8);

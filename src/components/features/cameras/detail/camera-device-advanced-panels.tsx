@@ -314,12 +314,18 @@ export function CameraDeviceAdvancedPanels({
                 </div>
                 <div className={`rounded-xl p-2 ${NM.recessed}`}>
                   <span className="text-[10px] text-muted-foreground">
-                    {isVi ? "Mũ · Áo / Cooldown" : "Helmet · Vest / Cooldown"}
+                    {isVi
+                      ? "Mũ · Áo · Vùng cấm / Cooldown"
+                      : "Helmet · Vest · Restricted / Cooldown"}
                   </span>
                   <p className="font-mono font-bold text-foreground">
                     {effectiveSafety.helmetConfirmationDuration ??
                       effectiveSafety.confirmationDuration}
-                    s · {effectiveSafety.vestConfirmationDuration ?? 4}s /{" "}
+                    s · {effectiveSafety.vestConfirmationDuration ?? 4}s ·{" "}
+                    {effectiveSafety.restrictedAreaConfirmationDuration ??
+                      effectiveSafety.helmetConfirmationDuration ??
+                      effectiveSafety.confirmationDuration}
+                    s /{" "}
                     {effectiveSafety.cooldownDuration}s
                   </p>
                 </div>

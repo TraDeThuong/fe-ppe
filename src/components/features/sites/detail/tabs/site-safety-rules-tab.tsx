@@ -62,18 +62,25 @@ function safeResolveDurations(source?: {
   helmetConfirmationDuration?: number | null;
   confirmationDuration?: number | null;
   vestConfirmationDuration?: number | null;
+  restrictedAreaConfirmationDuration?: number | null;
 } | null) {
   if (typeof resolveSiteConfirmationDurations === "function") {
     return resolveSiteConfirmationDurations(source);
   }
+  const helmetConfirmationDuration = safeClampDuration(
+    source?.helmetConfirmationDuration ?? source?.confirmationDuration,
+    2,
+  );
   return {
-    helmetConfirmationDuration: safeClampDuration(
-      source?.helmetConfirmationDuration ?? source?.confirmationDuration,
-      2,
-    ),
+    helmetConfirmationDuration,
     vestConfirmationDuration: safeClampDuration(
       source?.vestConfirmationDuration,
       4,
+    ),
+    // Thiếu trường Vùng cấm -> fallback theo Mũ đang hiệu lực
+    restrictedAreaConfirmationDuration: safeClampDuration(
+      source?.restrictedAreaConfirmationDuration,
+      helmetConfirmationDuration,
     ),
   };
 }
@@ -113,6 +120,10 @@ export function SiteSafetyRulesTab({ site, cameraCount }: SiteSafetyRulesTabProp
     useState<number>(2);
   const [vestConfirmationDuration, setVestConfirmationDuration] =
     useState<number>(4);
+  const [
+    restrictedAreaConfirmationDuration,
+    setRestrictedAreaConfirmationDuration,
+  ] = useState<number>(2);
   const [confidenceThreshold, setConfidenceThreshold] = useState<number>(0.8);
   const [cooldownDuration, setCooldownDuration] = useState<number>(30);
   const [modelVersionId, setModelVersionId] = useState<string>("");
@@ -127,6 +138,9 @@ export function SiteSafetyRulesTab({ site, cameraCount }: SiteSafetyRulesTabProp
       setEnableRestrictedArea(sourceConfig.enableRestrictedArea ?? true);
       setHelmetConfirmationDuration(durations.helmetConfirmationDuration);
       setVestConfirmationDuration(durations.vestConfirmationDuration);
+      setRestrictedAreaConfirmationDuration(
+        durations.restrictedAreaConfirmationDuration,
+      );
       setConfidenceThreshold(Number(sourceConfig.confidenceThreshold) || 0.8);
       setCooldownDuration(sourceConfig.cooldownDuration ?? 30);
       setModelVersionId(sourceConfig.modelVersionId ?? "");
@@ -143,6 +157,8 @@ export function SiteSafetyRulesTab({ site, cameraCount }: SiteSafetyRulesTabProp
       helmetConfirmationDuration !==
         baselineDurations.helmetConfirmationDuration ||
       vestConfirmationDuration !== baselineDurations.vestConfirmationDuration ||
+      restrictedAreaConfirmationDuration !==
+        baselineDurations.restrictedAreaConfirmationDuration ||
       Math.abs(confidenceThreshold - (Number(sourceConfig.confidenceThreshold) || 0.8)) > 0.001 ||
       cooldownDuration !== (sourceConfig.cooldownDuration ?? 30) ||
       modelVersionId !== (sourceConfig.modelVersionId ?? "")
@@ -154,6 +170,7 @@ export function SiteSafetyRulesTab({ site, cameraCount }: SiteSafetyRulesTabProp
     enableRestrictedArea,
     helmetConfirmationDuration,
     vestConfirmationDuration,
+    restrictedAreaConfirmationDuration,
     confidenceThreshold,
     cooldownDuration,
     modelVersionId,
@@ -180,6 +197,10 @@ export function SiteSafetyRulesTab({ site, cameraCount }: SiteSafetyRulesTabProp
       vestConfirmationDuration,
       4,
     );
+    const safeRestrictedAreaDuration = safeClampDuration(
+      restrictedAreaConfirmationDuration,
+      safeHelmetDuration,
+    );
     const payload: UpdateSiteSafetyConfigPayload = {
       enableNoHelmet,
       enableNoVest,
@@ -187,6 +208,7 @@ export function SiteSafetyRulesTab({ site, cameraCount }: SiteSafetyRulesTabProp
       helmetConfirmationDuration: safeHelmetDuration,
       confirmationDuration: safeHelmetDuration,
       vestConfirmationDuration: safeVestDuration,
+      restrictedAreaConfirmationDuration: safeRestrictedAreaDuration,
       confidenceThreshold,
       cooldownDuration,
       ...(canChangeAiModel
@@ -220,6 +242,9 @@ export function SiteSafetyRulesTab({ site, cameraCount }: SiteSafetyRulesTabProp
     );
     setHelmetConfirmationDuration(defaultDurations.helmetConfirmationDuration);
     setVestConfirmationDuration(defaultDurations.vestConfirmationDuration);
+    setRestrictedAreaConfirmationDuration(
+      defaultDurations.restrictedAreaConfirmationDuration,
+    );
     setConfidenceThreshold(Number(systemDefault.confidenceThreshold) || 0.8);
     setCooldownDuration(systemDefault.cooldownDuration ?? 30);
     if (canChangeAiModel) {
@@ -458,8 +483,8 @@ export function SiteSafetyRulesTab({ site, cameraCount }: SiteSafetyRulesTabProp
       3. THRESHOLD & MODEL CONTROLS (EXTRUDED CONTAINERS + INSET WELLS)
   ========================================================= */}
   <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-    {/* Confirmation Duration: Independent Helmet (NO_HELMET) & Vest (NO_VEST) (1 - 60s) */}
-    <section className="flex flex-col justify-between rounded-[24px] border border-white/60 bg-surface p-5 shadow-[8px_8px_18px_var(--shadow-dark),-8px_-8px_18px_rgba(255,255,255,0.85)] dark:border-white/[0.06] dark:bg-card dark:shadow-[8px_8px_20px_rgba(0,0,0,0.55),-3px_-3px_10px_rgba(255,255,255,0.03)]">
+    {/* Confirmation Duration: Independent Helmet (NO_HELMET), Vest (NO_VEST) & Restricted Area (RESTRICTED_AREA) (1 - 60s) */}
+    <section className="flex flex-col justify-between lg:col-span-2 rounded-[24px] border border-white/60 bg-surface p-5 shadow-[8px_8px_18px_var(--shadow-dark),-8px_-8px_18px_rgba(255,255,255,0.85)] dark:border-white/[0.06] dark:bg-card dark:shadow-[8px_8px_20px_rgba(0,0,0,0.55),-3px_-3px_10px_rgba(255,255,255,0.03)]">
       <div className="flex items-start gap-3.5">
         <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px] border border-white/60 bg-surface text-primary shadow-[4px_4px_10px_var(--shadow-dark),-4px_-4px_10px_rgba(255,255,255,0.85)] dark:border-white/[0.05] dark:bg-card dark:shadow-[4px_4px_10px_rgba(0,0,0,0.45),-2px_-2px_5px_rgba(255,255,255,0.02)]">
           <Clock className="h-4.5 w-4.5" />
@@ -467,19 +492,19 @@ export function SiteSafetyRulesTab({ site, cameraCount }: SiteSafetyRulesTabProp
         <div className="min-w-0 flex-1">
           <h4 className="text-[13px] font-extrabold text-foreground">
             {isVietnamese
-              ? "Ngưỡng thời gian xác nhận vi phạm (Mũ & Áo độc lập)"
-              : "Violation Confirmation Time (Independent Helmet & Vest)"}
+              ? "Ngưỡng thời gian xác nhận vi phạm (Mũ, Áo & Vùng cấm độc lập)"
+              : "Violation Confirmation Time (Independent Helmet, Vest & Restricted Area)"}
           </h4>
           <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
             {isVietnamese
-              ? "Thời gian vi phạm liên tục tối thiểu (1 – 60 giây, bước 0.5s) cho từng loại PPE trước khi phát cảnh báo."
-              : "Minimum sustained violation duration (1 – 60 sec, step 0.5s) per PPE type before triggering an alert."}
+              ? "Thời gian vi phạm liên tục tối thiểu (1 – 60 giây, bước 0.5s) cho từng loại vi phạm trước khi phát cảnh báo."
+              : "Minimum sustained violation duration (1 – 60 sec, step 0.5s) per violation type before triggering an alert."}
           </p>
         </div>
       </div>
 
-      {/* Dual Deep Inset Wells: Helmet (default 2s) & Vest (default 4s) */}
-      <div className="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+      {/* Triple Deep Inset Wells: Helmet (default 2s), Vest (default 4s) & Restricted Area (default 2s) */}
+      <div className="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-3">
         {/* 1. Helmet Confirmation Slider (NO_HELMET) */}
         <div className="rounded-[18px] bg-background/60 p-3.5 shadow-[inset_4px_4px_9px_var(--shadow-dark),inset_-4px_-4px_9px_rgba(255,255,255,0.85)] dark:bg-black/30 dark:shadow-[inset_4px_4px_10px_rgba(0,0,0,0.7),inset_-2px_-2px_6px_rgba(255,255,255,0.03)]">
           <div className="flex items-center justify-between gap-2">
@@ -547,6 +572,54 @@ export function SiteSafetyRulesTab({ site, cameraCount }: SiteSafetyRulesTabProp
               setVestConfirmationDuration(parseFloat(e.target.value))
             }
             className="mt-3 h-2.5 w-full cursor-pointer appearance-none rounded-full bg-surface shadow-[inset_2px_2px_4px_var(--shadow-dark),inset_-2px_-2px_4px_rgba(255,255,255,0.8)] accent-amber-600 dark:bg-black/50 dark:accent-amber-400 dark:shadow-[inset_2px_2px_5px_rgba(0,0,0,0.8)]"
+          />
+
+          <div className="mt-2 flex justify-between font-mono text-[9.5px] font-semibold text-muted-foreground/75">
+            <span>1s</span>
+            <span>15s</span>
+            <span>30s</span>
+            <span>45s</span>
+            <span>60s</span>
+          </div>
+        </div>
+
+        {/* 3. Restricted Area Confirmation Slider (RESTRICTED_AREA) */}
+        <div
+          className={`rounded-[18px] bg-background/60 p-3.5 shadow-[inset_4px_4px_9px_var(--shadow-dark),inset_-4px_-4px_9px_rgba(255,255,255,0.85)] transition-opacity dark:bg-black/30 dark:shadow-[inset_4px_4px_10px_rgba(0,0,0,0.7),inset_-2px_-2px_6px_rgba(255,255,255,0.03)] ${
+            enableRestrictedArea ? "" : "opacity-50"
+          }`}
+          title={
+            isVietnamese
+              ? "Thời gian đứng liên tục trong vùng cấm (1–60s, mặc định 2s) trước khi cảnh báo"
+              : "Continuous time inside a restricted area (1–60s, default 2s) before alerting"
+          }
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-foreground">
+              <AlertOctagon className="h-3.5 w-3.5 text-danger" />
+              <span>{isVietnamese ? "Vùng cấm" : "Restricted Area"}</span>
+            </span>
+            <span className="rounded-xl border border-white/70 bg-surface px-2.5 py-0.5 font-mono text-xs font-black tabular-nums text-danger shadow-[3px_3px_7px_var(--shadow-dark),-3px_-3px_7px_rgba(255,255,255,0.9)] dark:border-white/[0.06] dark:bg-card dark:shadow-[3px_3px_7px_rgba(0,0,0,0.55)]">
+              {restrictedAreaConfirmationDuration} {isVietnamese ? "giây" : "sec"}
+            </span>
+          </div>
+
+          <input
+            type="range"
+            min="1"
+            max="60"
+            step="0.5"
+            disabled={!isSiteEditable || !enableRestrictedArea}
+            aria-label={
+              isVietnamese
+                ? "Thời gian xác nhận Vùng cấm"
+                : "Restricted area confirmation duration"
+            }
+            value={restrictedAreaConfirmationDuration}
+            onChange={(e) =>
+              setRestrictedAreaConfirmationDuration(parseFloat(e.target.value))
+            }
+            className="mt-3 h-2.5 w-full cursor-pointer appearance-none rounded-full bg-surface shadow-[inset_2px_2px_4px_var(--shadow-dark),inset_-2px_-2px_4px_rgba(255,255,255,0.8)] accent-danger disabled:cursor-not-allowed dark:bg-black/50 dark:shadow-[inset_2px_2px_5px_rgba(0,0,0,0.8)]"
           />
 
           <div className="mt-2 flex justify-between font-mono text-[9.5px] font-semibold text-muted-foreground/75">
@@ -665,7 +738,7 @@ export function SiteSafetyRulesTab({ site, cameraCount }: SiteSafetyRulesTabProp
     </section>
 
     {/* AI Model Version Selector */}
-    <section className="flex flex-col justify-between rounded-[24px] border border-white/60 bg-surface p-5 shadow-[8px_8px_18px_var(--shadow-dark),-8px_-8px_18px_rgba(255,255,255,0.85)] dark:border-white/[0.06] dark:bg-card dark:shadow-[8px_8px_20px_rgba(0,0,0,0.55),-3px_-3px_10px_rgba(255,255,255,0.03)]">
+    <section className="flex flex-col justify-between lg:col-span-2 rounded-[24px] border border-white/60 bg-surface p-5 shadow-[8px_8px_18px_var(--shadow-dark),-8px_-8px_18px_rgba(255,255,255,0.85)] dark:border-white/[0.06] dark:bg-card dark:shadow-[8px_8px_20px_rgba(0,0,0,0.55),-3px_-3px_10px_rgba(255,255,255,0.03)]">
       <div className="flex items-start gap-3.5">
         <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px] border border-white/60 bg-surface text-primary shadow-[4px_4px_10px_var(--shadow-dark),-4px_-4px_10px_rgba(255,255,255,0.85)] dark:border-white/[0.05] dark:bg-card dark:shadow-[4px_4px_10px_rgba(0,0,0,0.45),-2px_-2px_5px_rgba(255,255,255,0.02)]">
           <Cpu className="h-4.5 w-4.5" />

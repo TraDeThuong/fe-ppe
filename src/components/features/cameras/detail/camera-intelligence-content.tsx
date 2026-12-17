@@ -58,6 +58,8 @@ export function CameraIntelligenceContent({
     setConfirmHelmetSec,
     confirmVestSec,
     setConfirmVestSec,
+    confirmRestrictedSec,
+    setConfirmRestrictedSec,
     confidenceThreshold,
     setConfidenceThreshold,
     cooldownSec,
@@ -211,6 +213,8 @@ export function CameraIntelligenceContent({
           onConfirmHelmetSecChange={setConfirmHelmetSec}
           confirmVestSec={confirmVestSec}
           onConfirmVestSecChange={setConfirmVestSec}
+          confirmRestrictedSec={confirmRestrictedSec}
+          onConfirmRestrictedSecChange={setConfirmRestrictedSec}
           confidenceThreshold={confidenceThreshold}
           onConfidenceThresholdChange={setConfidenceThreshold}
           cooldownSec={cooldownSec}

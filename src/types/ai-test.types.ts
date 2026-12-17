@@ -233,6 +233,7 @@ export interface LiveStartPayload {
   roi_polygons?: number[][][] | null;
   confirmation_duration_s: number;
   confirmation_duration_vest_s?: number | null;
+  confirmation_duration_restricted_s?: number | null;
   confidence_threshold?: number | null;
   cooldown_s?: number | null;
   enable_no_helmet: boolean;
@@ -253,6 +254,7 @@ export interface LiveConfigPayload {
   enable_scene_cut?: boolean | null;
   confirmation_duration_s?: number | null;
   confirmation_duration_vest_s?: number | null;
+  confirmation_duration_restricted_s?: number | null;
   confidence_threshold?: number | null;
   cooldown_s?: number | null;
 }
@@ -264,6 +266,7 @@ export interface LiveActiveConfig {
   confidence_threshold?: number;
   confirmation_duration_s?: number;
   confirmation_duration_vest_s?: number;
+  confirmation_duration_restricted_s?: number;
   cooldown_s?: number;
   enable_no_helmet?: boolean;
   enable_no_vest?: boolean;
