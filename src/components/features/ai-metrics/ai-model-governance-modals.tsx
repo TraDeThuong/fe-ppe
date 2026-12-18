@@ -17,11 +17,13 @@ import {
   sanitizeManualCode,
 } from "@/lib/code-generator";
 import { useLocale } from "@/providers/locale-provider";
+import { aiTestService } from "@/services/ai-test.service";
 import type {
   AiModelDto,
   CreateAiModelDto,
   CreateAiModelVersionDto,
 } from "@/types";
+import type { ModelInfo } from "@/types/ai-test.types";
 
 export const MODEL_CODE_REGEX = /^[a-zA-Z0-9._-]+$/;
 export const SEMVER_REGEX = /^v?\d+\.\d+\.\d+$/;
@@ -389,6 +391,10 @@ export function CreateModelVersionModal({
   const [framework, setFramework] = useState("PyTorch");
   const [inputSize, setInputSize] = useState("640x640");
   const [formError, setFormError] = useState<string | null>(null);
+  const [availableWeights, setAvailableWeights] = useState<ModelInfo[]>([]);
+  const [isLoadingWeights, setIsLoadingWeights] = useState(false);
+  const [weightsError, setWeightsError] = useState(false);
+  const [weightsReloadNonce, setWeightsReloadNonce] = useState(0);
 
   const selectedModel = useMemo(
     () => models.find((m) => m.id === (modelId || models[0]?.id)),
@@ -412,6 +418,84 @@ export function CreateModelVersionModal({
     }
     wasOpenRef.current = open;
   }, [open, defaultModelId, models]);
+
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    let cancelled = false;
+    setIsLoadingWeights(true);
+    setWeightsError(false);
+
+    aiTestService
+      .getModels({ signal: controller.signal })
+      .then((items) => {
+        if (cancelled) return;
+        const valid = items
+          .map((item) => {
+            const rawPath = (item.path || item.name || "").trim().replace(/\\/g, "/");
+            const normalizedPath = rawPath.startsWith("models/") ? rawPath : `models/${rawPath}`;
+            return { ...item, path: normalizedPath };
+          })
+          .filter((item) => MODEL_PATH_REGEX.test(item.path))
+          .sort((a, b) => {
+            if (Boolean(a.is_default) !== Boolean(b.is_default)) {
+              return a.is_default ? -1 : 1;
+            }
+            return a.path.localeCompare(b.path);
+          });
+
+        setAvailableWeights(valid);
+        if (valid.length > 0) {
+          setModelPath((prev) =>
+            valid.some((item) => item.path === prev) ? prev : valid[0].path,
+          );
+        }
+      })
+      .catch((err) => {
+        if (cancelled || (err instanceof Error && err.name === "AbortError")) return;
+        setAvailableWeights([]);
+        setWeightsError(true);
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingWeights(false);
+      });
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [open, weightsReloadNonce]);
+
+  const weightOptions: SelectOption[] = useMemo(
+    () =>
+      availableWeights.map((item) => {
+        const fileName = item.path.replace(/^models\//, "");
+        const sizeLabel =
+          typeof item.size_mb === "number" && Number.isFinite(item.size_mb)
+            ? ` (${item.size_mb} MB)`
+            : "";
+        const defaultTag = item.is_default
+          ? isVi
+            ? " · Mặc định"
+            : " · Default"
+          : "";
+        return {
+          value: item.path,
+          label: `${fileName}${sizeLabel}${defaultTag}`,
+        };
+      }),
+    [availableWeights, isVi],
+  );
+
+  const handleWeightPathChange = (nextPath: string) => {
+    setModelPath(nextPath);
+    if (/\.onnx$/i.test(nextPath) && framework.trim().toLowerCase() === "pytorch") {
+      setFramework("ONNX");
+    } else if (/\.pt$/i.test(nextPath) && framework.trim().toLowerCase() === "onnx") {
+      setFramework("PyTorch");
+    }
+    if (formError) setFormError(null);
+  };
 
   const handleModelChange = (nextId: string) => {
     setModelId(nextId);
@@ -544,8 +628,8 @@ export function CreateModelVersionModal({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="space-y-1 sm:col-span-1">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="space-y-1">
             <label htmlFor={`${fieldPrefix}-framework`} className="text-xs font-bold text-foreground">
               {isVi ? "Kiến trúc" : "Framework"}
             </label>
@@ -557,7 +641,7 @@ export function CreateModelVersionModal({
               placeholder="PyTorch / ONNX"
             />
           </div>
-          <div className="space-y-1 sm:col-span-1">
+          <div className="space-y-1">
             <label htmlFor={`${fieldPrefix}-input-size`} className="text-xs font-bold text-foreground">
               {isVi ? "Kích thước đầu vào" : "Input Size"}
             </label>
@@ -573,25 +657,62 @@ export function CreateModelVersionModal({
               placeholder="640x640"
             />
           </div>
-          <div className="space-y-1 sm:col-span-1">
-            <label htmlFor={`${fieldPrefix}-weight-path`} className="text-xs font-bold text-foreground">
-              {isVi ? "Đường dẫn trọng số *" : "Weight Path *"}
-            </label>
-            <Input
-              id={`${fieldPrefix}-weight-path`}
-              name="modelPath"
-              required
-              value={modelPath}
-              onChange={(e) => {
-                setModelPath(e.target.value);
-                if (formError) setFormError(null);
-              }}
-              placeholder="models/yolo11_ppe.pt"
-            />
+          <div className="space-y-1 sm:col-span-2">
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor={`${fieldPrefix}-weight-path`} className="text-xs font-bold text-foreground">
+                {isVi ? "Đường dẫn trọng số *" : "Weight Path *"}
+              </label>
+              <button
+                type="button"
+                disabled={isLoadingWeights}
+                onClick={() => setWeightsReloadNonce((n) => n + 1)}
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline disabled:opacity-50"
+                title={isVi ? "Tải lại danh sách tệp model từ AI Service" : "Refresh model files from AI Service"}
+              >
+                <RefreshCw className={`h-3 w-3 ${isLoadingWeights ? "animate-spin" : ""}`} />
+                <span>{isVi ? "Làm mới danh sách" : "Refresh list"}</span>
+              </button>
+            </div>
+            {isLoadingWeights && weightOptions.length === 0 ? (
+              <Select
+                id={`${fieldPrefix}-weight-path`}
+                name="modelPath"
+                size="sm"
+                disabled
+                options={[]}
+                placeholder={isVi ? "Đang tải danh sách model từ AI Service..." : "Loading model files from AI Service..."}
+              />
+            ) : !weightsError && weightOptions.length > 0 ? (
+              <Select
+                id={`${fieldPrefix}-weight-path`}
+                name="modelPath"
+                size="sm"
+                options={weightOptions}
+                value={weightOptions.some((opt) => opt.value === modelPath) ? modelPath : weightOptions[0].value}
+                onValueChange={handleWeightPathChange}
+              />
+            ) : (
+              <Input
+                id={`${fieldPrefix}-weight-path`}
+                name="modelPath"
+                required
+                value={modelPath}
+                onChange={(e) => handleWeightPathChange(e.target.value)}
+                placeholder="models/yolo11_ppe.pt"
+              />
+            )}
             <p className="text-[10px] text-muted-foreground">
-              {isVi
-                ? "Tệp cục bộ dạng models/... (.pt hoặc .onnx)"
-                : "Local path models/... (.pt or .onnx)"}
+              {weightsError
+                ? isVi
+                  ? "Không tải được danh sách từ AI Service — bạn có thể nhập tay đường dẫn models/... (.pt hoặc .onnx)."
+                  : "Could not load files from AI Service — enter a local path models/... (.pt or .onnx)."
+                : !isLoadingWeights && weightOptions.length === 0
+                  ? isVi
+                    ? "Chưa tìm thấy tệp .pt/.onnx trên AI Service — nhập tay đường dẫn models/..."
+                    : "No .pt/.onnx files found on AI Service — enter models/... manually."
+                  : isVi
+                    ? `Chọn từ tệp .pt/.onnx có sẵn trên AI Service (${modelPath || "models/..."})`
+                    : `Select from existing .pt/.onnx files on AI Service (${modelPath || "models/..."})`}
             </p>
           </div>
         </div>
