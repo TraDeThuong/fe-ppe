@@ -29,8 +29,10 @@ export const VIOLATION_TYPE = {
   MULTI_VIOLATION: "MULTI_VIOLATION",
 } as const;
 
-export type ViolationType =
+export type KnownViolationType =
   (typeof VIOLATION_TYPE)[keyof typeof VIOLATION_TYPE];
+
+export type ViolationType = KnownViolationType | (string & {});
 
 export const INCIDENT_SEVERITY = {
   LOW: "LOW",
@@ -203,6 +205,9 @@ export interface IncidentItem {
   cameraCode?: string;
   violationId?: string | null;
   violationType: ViolationType | string;
+  ruleCategory?: string | null;
+  violationCodes?: string[] | null;
+  modelVersionId?: string | null;
   severity: IncidentSeverity | string;
   status: IncidentStatus | string;
   detectedAt: string;
@@ -245,6 +250,7 @@ export interface IncidentQueryParams {
   /** Lọc các sự cố thuộc một đợt giao việc — hợp đồng mục 4; BE cũ bỏ qua. */
   batchId?: string;
   violationType?: ViolationType | string;
+  ruleCategory?: string;
   severity?: IncidentSeverity | string;
   status?: IncidentStatus | string;
   fromDate?: string;
@@ -499,6 +505,7 @@ export interface ChecksumVerifyResult {
 
 export interface UpdateIncidentPayload {
   violationType?: ViolationType | string;
+  ruleCategory?: string;
   severity?: IncidentSeverity | string;
   description?: string | null;
 }

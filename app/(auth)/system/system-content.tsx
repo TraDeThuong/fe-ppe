@@ -28,6 +28,7 @@ import {
   type SystemTabKey,
 } from "@/components/features/system";
 import { AdminOrphanMediaCleanupDialog, normalizeCleanupCounts } from "@/components/features/system/system-info-panel";
+import { RuleCatalogManager } from "@/components/features/safety-rules/rule-catalog-manager";
 import { isAdminRole } from "@/lib/roles";
 import {
   useDebounce,
@@ -42,7 +43,7 @@ import { useLocale } from "@/providers/locale-provider";
 import { toast } from "@/lib/toast";
 import type { SystemConfigItem } from "@/types";
 
-const VALID_TABS: SystemTabKey[] = ["flags", "configs", "health", "platform"];
+const VALID_TABS: SystemTabKey[] = ["flags", "configs", "health", "platform", "catalog"];
 type HealthView = "table" | "cards";
 
 const STAT_TO_URL: Record<SystemStatKey, string> = {
@@ -72,6 +73,7 @@ export default function SystemContent() {
   const canReadSystem = authStatus === "authenticated" && can("SYSTEM_CONFIG_READ");
   const canManage = can("SYSTEM_CONFIG_MANAGE");
   const canCleanupMedia = isAdminRole(user?.role) && can("FILE_MANAGE");
+  const isAdmin = isAdminRole(user?.role);
   const canAccessMaintenance =
     can("MAINTENANCE_READ") || can("MAINTENANCE_MANAGE");
   const canReadAuditLogs = can("AUDIT_LOG_READ");
@@ -79,7 +81,12 @@ export default function SystemContent() {
 
   // URL state synchronization for active tab
   const tabFromUrl = searchParams.get("tab") as SystemTabKey | null;
-  const activeTab = tabFromUrl && VALID_TABS.includes(tabFromUrl) ? tabFromUrl : "flags";
+  const activeTab =
+    tabFromUrl &&
+    VALID_TABS.includes(tabFromUrl) &&
+    (tabFromUrl !== "catalog" || isAdmin)
+      ? tabFromUrl
+      : "flags";
   const healthView: HealthView = searchParams.get("view") === "cards" ? "cards" : "table";
 
   const handleTabChange = (nextTab: SystemTabKey) => {
@@ -462,6 +469,7 @@ export default function SystemContent() {
         onTabChange={handleTabChange}
         flagsCount={featureFlags.length}
         configsCount={totalConfigsCount}
+        showRuleCatalogTab={isAdmin}
       />
 
       {/* Tab 1: Feature Flags */}
@@ -591,6 +599,9 @@ export default function SystemContent() {
           lastCleanupResult={lastCleanupResult}
         />
       )}
+
+      {/* Tab 5: Dynamic Safety Rule Catalog (ADMIN only) */}
+      {activeTab === "catalog" && isAdmin && <RuleCatalogManager />}
 
       {/* Modals & Dialogs */}
       <CreateConfigModal

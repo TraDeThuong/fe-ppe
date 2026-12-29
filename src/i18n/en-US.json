@@ -959,6 +959,8 @@
   "system.tabs.configs": "System Configs",
   "system.tabs.health": "Service Health",
   "system.tabs.platform": "Infrastructure & Build",
+  "system.tabs.ruleCatalog": "Rule Catalog",
+  "ruleCatalog.title": "Dynamic Safety Rule Catalog",
   "system.kpi.totalConfigs": "Total Configurations",
   "system.kpi.configsDesc": "Active runtime parameters",
   "system.kpi.servicesHealthy": "Services Health",

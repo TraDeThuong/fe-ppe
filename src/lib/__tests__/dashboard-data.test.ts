@@ -292,7 +292,7 @@ describe("dashboard aggregate semantics", () => {
       incident({ violationType: "MULTI_VIOLATION" }),
     ]);
     assert.equal(
-      result.distribution.find((row) => row.key === "OTHER")?.count,
+      result.distribution.find((row) => row.key === "UNKNOWN")?.count,
       1,
     );
     assert.equal(

@@ -1,15 +1,16 @@
 "use client";
 
-import { Activity, Cpu, Info, Sliders } from "lucide-react";
+import { Activity, Cpu, Info, ShieldCheck, Sliders } from "lucide-react";
 import { useLocale } from "@/providers/locale-provider";
 
-export type SystemTabKey = "flags" | "configs" | "health" | "platform";
+export type SystemTabKey = "flags" | "configs" | "health" | "platform" | "catalog";
 
 export interface SystemTabsProps {
   activeTab: SystemTabKey;
   onTabChange: (tab: SystemTabKey) => void;
   flagsCount: number;
   configsCount: number;
+  showRuleCatalogTab?: boolean;
 }
 
 export function SystemTabs({
@@ -17,6 +18,7 @@ export function SystemTabs({
   onTabChange,
   flagsCount,
   configsCount,
+  showRuleCatalogTab = false,
 }: SystemTabsProps) {
   const { t } = useLocale();
 
@@ -48,6 +50,15 @@ export function SystemTabs({
       label: t("system.tabs.platform"),
       icon: Info,
     },
+    ...(showRuleCatalogTab
+      ? [
+          {
+            id: "catalog" as SystemTabKey,
+            label: t("system.tabs.ruleCatalog"),
+            icon: ShieldCheck,
+          },
+        ]
+      : []),
   ];
 
   return (

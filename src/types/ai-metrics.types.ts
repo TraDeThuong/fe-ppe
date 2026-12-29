@@ -1,4 +1,5 @@
 import type { PaginationMeta } from "./rbac.types";
+import type { ModelCapabilityManifest } from "./rule-catalog.types";
 
 /**
  * Contract AI Metrics & Model Governance theo Backend smart-ppe-reporting-service.
@@ -199,6 +200,7 @@ export interface AiModelVersionDto {
     latencyHistory?: LatencyDataPoint[];
     [key: string]: unknown;
   } | null;
+  capabilities?: ModelCapabilityManifest | null;
   deployedAt?: string | null;
   createdAt: string;
   aiRuntimeSync?: AiModelDeploySyncResultDto;
@@ -238,6 +240,7 @@ export interface CreateAiModelVersionDto {
   modelPath?: string;
   framework?: string;
   inputSize?: string;
+  capabilities?: ModelCapabilityManifest;
   metrics?: {
     precision?: number;
     recall?: number;

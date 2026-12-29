@@ -17,7 +17,9 @@ import {
   sanitizeManualCode,
 } from "@/lib/code-generator";
 import { useLocale } from "@/providers/locale-provider";
+import { useRuleCatalog } from "@/providers/rule-catalog-provider";
 import { aiTestService } from "@/services/ai-test.service";
+import { DEFAULT_MODEL_CAPABILITIES } from "@/types/rule-catalog.types";
 import type {
   AiModelDto,
   CreateAiModelDto,
@@ -382,6 +384,7 @@ export function CreateModelVersionModal({
   onSubmit,
 }: CreateModelVersionModalProps) {
   const { locale } = useLocale();
+  const { activeRules } = useRuleCatalog();
   const isVi = locale === "vi-VN";
   const fieldPrefix = useId().replace(/:/g, "");
 
@@ -390,6 +393,12 @@ export function CreateModelVersionModal({
   const [modelPath, setModelPath] = useState("models/yolo11s_joint_phase3.pt");
   const [framework, setFramework] = useState("PyTorch");
   const [inputSize, setInputSize] = useState("640x640");
+  const [supportedClassesText, setSupportedClassesText] = useState(
+    DEFAULT_MODEL_CAPABILITIES.supportedClasses.join(", "),
+  );
+  const [supportedRuleCodes, setSupportedRuleCodes] = useState<string[]>([
+    ...DEFAULT_MODEL_CAPABILITIES.supportedRuleCodes,
+  ]);
   const [formError, setFormError] = useState<string | null>(null);
   const [availableWeights, setAvailableWeights] = useState<ModelInfo[]>([]);
   const [isLoadingWeights, setIsLoadingWeights] = useState(false);
@@ -414,6 +423,10 @@ export function CreateModelVersionModal({
       setModelPath("models/yolo11s_joint_phase3.pt");
       setFramework("PyTorch");
       setInputSize("640x640");
+      setSupportedClassesText(
+        DEFAULT_MODEL_CAPABILITIES.supportedClasses.join(", "),
+      );
+      setSupportedRuleCodes([...DEFAULT_MODEL_CAPABILITIES.supportedRuleCodes]);
       setFormError(null);
     }
     wasOpenRef.current = open;
@@ -558,6 +571,15 @@ export function CreateModelVersionModal({
       return;
     }
 
+    const parsedClasses = Array.from(
+      new Set(
+        supportedClassesText
+          .split(",")
+          .map((c) => c.trim())
+          .filter(Boolean),
+      ),
+    );
+
     setFormError(null);
     try {
       await onSubmit(targetId, {
@@ -565,6 +587,15 @@ export function CreateModelVersionModal({
         modelPath: trimmedPath,
         framework: framework.trim() || "PyTorch",
         inputSize: trimmedInputSize,
+        capabilities: {
+          modelFamily: "YOLO11",
+          task: "OBJECT_DETECTION",
+          supportedClasses:
+            parsedClasses.length > 0
+              ? parsedClasses
+              : [...DEFAULT_MODEL_CAPABILITIES.supportedClasses],
+          supportedRuleCodes,
+        },
       });
       onOpenChange(false);
     } catch {
@@ -717,6 +748,55 @@ export function CreateModelVersionModal({
           </div>
         </div>
 
+        <div className="space-y-2.5 rounded-xl border border-border/30 bg-background/40 p-3">
+          <div>
+            <label
+              htmlFor={`${fieldPrefix}-supported-classes`}
+              className="mb-1 block text-xs font-semibold text-foreground"
+            >
+              {isVi
+                ? "Các lớp đối tượng hỗ trợ (phân cách bằng dấu phẩy)"
+                : "Supported classes (comma-separated)"}
+            </label>
+            <Input
+              id={`${fieldPrefix}-supported-classes`}
+              value={supportedClassesText}
+              onChange={(e) => setSupportedClassesText(e.target.value)}
+              placeholder="person, helmet, safety_vest, safety_gloves"
+            />
+          </div>
+          <div>
+            <p className="mb-1.5 text-xs font-semibold text-foreground">
+              {isVi ? "Quy tắc an toàn hỗ trợ" : "Supported safety rules"}
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {activeRules.map((rule) => {
+                const checked = supportedRuleCodes.includes(rule.code);
+                return (
+                  <button
+                    key={rule.code}
+                    type="button"
+                    onClick={() =>
+                      setSupportedRuleCodes((prev) =>
+                        prev.includes(rule.code)
+                          ? prev.filter((c) => c !== rule.code)
+                          : [...prev, rule.code],
+                      )
+                    }
+                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+                      checked
+                        ? "border-primary bg-primary/15 text-primary"
+                        : "border-border/40 bg-surface text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {isVi ? rule.displayNameVi : rule.displayNameEn}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
         <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-2">
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
             {isVi ? "Hủy" : "Cancel"}
@@ -808,6 +888,19 @@ export function ModelDetailModal({ modelId, onClose }: ModelDetailModalProps) {
                     <p className="mt-0.5 text-[11px] text-muted-foreground">
                       {v.framework} · {v.inputSize} {v.modelPath ? `· ${v.modelPath}` : ""}
                     </p>
+                    {v.capabilities?.supportedRuleCodes &&
+                      v.capabilities.supportedRuleCodes.length > 0 && (
+                        <div className="mt-1.5 flex flex-wrap gap-1">
+                          {v.capabilities.supportedRuleCodes.map((code) => (
+                            <span
+                              key={code}
+                              className="rounded-md bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-primary"
+                            >
+                              {code}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                   </div>
                 </div>
               ))}

@@ -217,21 +217,15 @@ export function aggregateDashboard(
     ? clusters.map(projectClusterToRepresentativeIncident)
     : incidents;
 
-  const distribution = new Map<string, number>(
-    ["NO_HELMET", "NO_VEST", "RESTRICTED_AREA", "MULTI_VIOLATION", "OTHER"].map(
-      (key) => [key, 0],
-    ),
-  );
-  const componentBreakdown = new Map<string, number>(
-    ["NO_HELMET", "NO_VEST", "RESTRICTED_AREA", "OTHER"].map((key) => [key, 0]),
-  );
+  const distribution = new Map<string, number>();
+  const componentBreakdown = new Map<string, number>();
 
   for (const raw of incidents) {
     const codes = extractComponentViolationCodes(raw);
     for (const code of codes) {
       if (code === "MULTI_VIOLATION") continue;
-      const key = componentBreakdown.has(code) ? code : "OTHER";
-      componentBreakdown.set(key, componentBreakdown.get(key)! + 1);
+      const key = (code || "OTHER").trim().toUpperCase();
+      componentBreakdown.set(key, (componentBreakdown.get(key) ?? 0) + 1);
     }
   }
 
@@ -257,10 +251,8 @@ export function aggregateDashboard(
   let reviewed = 0;
   let dismissed = 0;
   for (const item of effectiveItems) {
-    const type = distribution.has(item.violationType)
-      ? item.violationType
-      : "OTHER";
-    distribution.set(type, distribution.get(type)! + 1);
+    const type = (item.violationType || "OTHER").trim().toUpperCase();
+    distribution.set(type, (distribution.get(type) ?? 0) + 1);
     hours[Number(vnHour.format(new Date(item.detectedAt)))]++;
     const severity = severities.get(item.severity) ?? severities.get("OTHER")!;
     severity.count++;

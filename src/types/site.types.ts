@@ -86,6 +86,11 @@ export interface RestrictedAreaItem {
   };
 }
 
+import type {
+  EffectiveRuleConfigItem,
+  RuleConfigItem,
+} from "./rule-catalog.types";
+
 export interface SiteSafetyConfigItem {
   id: string;
   siteId: string;
@@ -98,6 +103,8 @@ export interface SiteSafetyConfigItem {
   enableNoHelmet: boolean;
   enableNoVest: boolean;
   enableRestrictedArea: boolean;
+  ruleConfigs?: RuleConfigItem[];
+  configVersion?: number;
   modelVersionId?: string | null;
   updatedBy?: string | null;
   createdAt: string;
@@ -224,6 +231,7 @@ export interface UpdateSiteSafetyConfigPayload {
   enableNoHelmet?: boolean;
   enableNoVest?: boolean;
   enableRestrictedArea?: boolean;
+  ruleConfigs?: RuleConfigItem[];
   modelVersionId?: string | null;
 }
 
@@ -278,6 +286,8 @@ export interface CameraSafetyConfigItem {
   enableNoHelmet: boolean | null;
   enableNoVest: boolean | null;
   enableRestrictedArea: boolean | null;
+  ruleConfigs?: RuleConfigItem[];
+  configVersion?: number;
   modelVersionId: string | null;
   createdAt: string;
   updatedAt: string;
@@ -298,11 +308,15 @@ export interface UpdateCameraSafetyConfigPayload {
   enableNoHelmet?: boolean | null;
   enableNoVest?: boolean | null;
   enableRestrictedArea?: boolean | null;
+  ruleConfigs?: RuleConfigItem[];
   modelVersionId?: string | null;
 }
 
 export interface EffectiveSafetyConfigResponse {
   siteId: string;
+  zoneId?: string | null;
+  ruleConfigs?: EffectiveRuleConfigItem[];
+  configVersion?: number;
   siteName: string | null;
   siteCode: string | null;
   cameraId: string | null;
