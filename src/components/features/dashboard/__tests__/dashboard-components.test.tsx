@@ -554,10 +554,15 @@ describe("Dashboard Components", () => {
     ]);
     it("renders a count radar including unknown types, without compliance", () => {
       const html = renderWithProviders(
-        <DashboardPpeRadarChart distribution={analytics.distribution} />,
+        <DashboardPpeRadarChart
+          distribution={[
+            ...analytics.distribution,
+            { key: "NO_GLOVES", count: 1 },
+          ]}
+        />,
       );
       assert.ok(html.includes("Radar số sự cố"));
-      assert.ok(html.includes("Khác"));
+      assert.ok(html.includes("Thiếu găng tay bảo hộ"));
       assert.ok(!html.includes("tuân thủ"));
       assert.ok(!html.replace(/<[^>]*>/g, "").includes("%"));
     });

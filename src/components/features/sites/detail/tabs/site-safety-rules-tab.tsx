@@ -31,7 +31,10 @@ import {
 } from "@/hooks/sites/use-site-safety-config";
 import { useCan } from "@/hooks/use-can";
 import { useLocale } from "@/providers/locale-provider";
+import { useRuleCatalog } from "@/providers/rule-catalog-provider";
+import { RuleConfigEditorList } from "@/components/features/safety-rules/rule-config-editor-list";
 import { aiMetricsService } from "@/services/ai-metrics.service";
+import type { RuleConfigItem } from "@/types/rule-catalog.types";
 import {
   clampSiteConfirmationDuration,
   formatModelVersionLabel,
@@ -127,6 +130,25 @@ export function SiteSafetyRulesTab({ site, cameraCount }: SiteSafetyRulesTabProp
   const [confidenceThreshold, setConfidenceThreshold] = useState<number>(0.8);
   const [cooldownDuration, setCooldownDuration] = useState<number>(30);
   const [modelVersionId, setModelVersionId] = useState<string>("");
+  const [extraRuleConfigs, setExtraRuleConfigs] = useState<RuleConfigItem[]>([]);
+  const { activeRules } = useRuleCatalog();
+  const extendedCatalogRules = useMemo(
+    () =>
+      activeRules.filter(
+        (r) =>
+          r.code !== "NO_HELMET" &&
+          r.code !== "NO_VEST" &&
+          r.code !== "RESTRICTED_AREA",
+      ),
+    [activeRules],
+  );
+  const selectedModelCapabilities = useMemo(() => {
+    const allVersions = aiModels.flatMap((m) => m.versions || []);
+    const matched = modelVersionId
+      ? allVersions.find((v) => v.id === modelVersionId)
+      : allVersions.find((v) => v.status === "DEPLOYED");
+    return matched?.capabilities ?? null;
+  }, [aiModels, modelVersionId]);
 
   const sourceConfig = config || site?.safetyConfigs?.[0];
 
@@ -144,6 +166,16 @@ export function SiteSafetyRulesTab({ site, cameraCount }: SiteSafetyRulesTabProp
       setConfidenceThreshold(Number(sourceConfig.confidenceThreshold) || 0.8);
       setCooldownDuration(sourceConfig.cooldownDuration ?? 30);
       setModelVersionId(sourceConfig.modelVersionId ?? "");
+      setExtraRuleConfigs(
+        Array.isArray(sourceConfig.ruleConfigs)
+          ? sourceConfig.ruleConfigs.filter(
+              (r) =>
+                r.code !== "NO_HELMET" &&
+                r.code !== "NO_VEST" &&
+                r.code !== "RESTRICTED_AREA",
+            )
+          : [],
+      );
     }
   }, [sourceConfig]);
 
@@ -161,7 +193,18 @@ export function SiteSafetyRulesTab({ site, cameraCount }: SiteSafetyRulesTabProp
         baselineDurations.restrictedAreaConfirmationDuration ||
       Math.abs(confidenceThreshold - (Number(sourceConfig.confidenceThreshold) || 0.8)) > 0.001 ||
       cooldownDuration !== (sourceConfig.cooldownDuration ?? 30) ||
-      modelVersionId !== (sourceConfig.modelVersionId ?? "")
+      modelVersionId !== (sourceConfig.modelVersionId ?? "") ||
+      JSON.stringify(extraRuleConfigs) !==
+        JSON.stringify(
+          Array.isArray(sourceConfig.ruleConfigs)
+            ? sourceConfig.ruleConfigs.filter(
+                (r) =>
+                  r.code !== "NO_HELMET" &&
+                  r.code !== "NO_VEST" &&
+                  r.code !== "RESTRICTED_AREA",
+              )
+            : [],
+        )
     );
   }, [
     sourceConfig,
@@ -174,6 +217,7 @@ export function SiteSafetyRulesTab({ site, cameraCount }: SiteSafetyRulesTabProp
     confidenceThreshold,
     cooldownDuration,
     modelVersionId,
+    extraRuleConfigs,
   ]);
 
   const modelVersions = useMemo(
@@ -211,6 +255,30 @@ export function SiteSafetyRulesTab({ site, cameraCount }: SiteSafetyRulesTabProp
       restrictedAreaConfirmationDuration: safeRestrictedAreaDuration,
       confidenceThreshold,
       cooldownDuration,
+      ruleConfigs: [
+        {
+          code: "NO_HELMET",
+          enabled: enableNoHelmet,
+          confirmationSeconds: safeHelmetDuration,
+          cooldownSeconds: cooldownDuration,
+          minConfidence: confidenceThreshold,
+        },
+        {
+          code: "NO_VEST",
+          enabled: enableNoVest,
+          confirmationSeconds: safeVestDuration,
+          cooldownSeconds: cooldownDuration,
+          minConfidence: confidenceThreshold,
+        },
+        {
+          code: "RESTRICTED_AREA",
+          enabled: enableRestrictedArea,
+          confirmationSeconds: safeRestrictedAreaDuration,
+          cooldownSeconds: cooldownDuration,
+          minConfidence: confidenceThreshold,
+        },
+        ...extraRuleConfigs,
+      ],
       ...(canChangeAiModel
         ? { modelVersionId: modelVersionId ? modelVersionId : null }
         : {}),
@@ -790,6 +858,35 @@ export function SiteSafetyRulesTab({ site, cameraCount }: SiteSafetyRulesTabProp
       </div>
     </section>
   </div>
+
+  {/* =========================================================
+      3b. EXTENDED DYNAMIC RULE CATALOG (ruleConfigs[])
+  ========================================================= */}
+  {extendedCatalogRules.length > 0 && (
+    <section className="rounded-[24px] border border-white/60 bg-surface p-5 shadow-[8px_8px_18px_var(--shadow-dark),-8px_-8px_18px_rgba(255,255,255,0.85)] dark:border-white/[0.06] dark:bg-card dark:shadow-[8px_8px_20px_rgba(0,0,0,0.55),-3px_-3px_10px_rgba(255,255,255,0.03)]">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h4 className="text-[13px] font-extrabold text-foreground">
+            {isVietnamese
+              ? "Quy tắc mở rộng từ Danh mục"
+              : "Extended Rules from Catalog"}
+          </h4>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
+            {isVietnamese
+              ? "Công tắc tự động khóa đối với các quy tắc chưa được mô hình AI đang chọn hỗ trợ."
+              : "Switches are automatically locked for rules unsupported by the selected AI model."}
+          </p>
+        </div>
+      </div>
+      <RuleConfigEditorList
+        catalog={extendedCatalogRules}
+        value={extraRuleConfigs}
+        onChange={setExtraRuleConfigs}
+        disabled={!isSiteEditable}
+        modelCapabilities={selectedModelCapabilities}
+      />
+    </section>
+  )}
 
   {/* =========================================================
       4. INHERITANCE SUMMARY: Site standard -> all cameras

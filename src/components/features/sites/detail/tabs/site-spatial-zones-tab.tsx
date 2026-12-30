@@ -25,6 +25,7 @@ import {
   extractPlottedBoundaryPoints,
   RestrictedAreaDrawer,
 } from "@/components/features/sites/restricted-area-drawer";
+import { ZoneSafetyConfigModal } from "@/components/features/sites/detail/zone-safety-config-modal";
 import { ZoneStatusBadge } from "@/components/features/sites/site-status-badge";
 import { useCameras } from "@/hooks/cameras";
 import {
@@ -63,6 +64,8 @@ export function SiteSpatialZonesTab({
   const canReadAreas = can("PPE_RESTRICTED_AREA_READ");
   const canManageZones = can("PPE_ZONE_MANAGE");
   const canManageAreas = can("PPE_RESTRICTED_AREA_MANAGE");
+  const canReadSafety = can("PPE_SAFETY_CONFIG_READ") || can("PPE_SAFETY_CONFIG_MANAGE");
+  const canManageSafety = can("PPE_SAFETY_CONFIG_MANAGE");
   const isSiteActive = site.status === "ACTIVE";
 
   // Cameras data to count cameras per zone
@@ -111,6 +114,7 @@ export function SiteSpatialZonesTab({
   // Delete Zone confirmation dialog
   const [deleteZoneTarget, setDeleteZoneTarget] = useState<ZoneItem | null>(null);
   const [forceDeleteZone, setForceDeleteZone] = useState(false);
+  const [policyZoneTarget, setPolicyZoneTarget] = useState<ZoneItem | null>(null);
 
   // Restricted area filter, delete & drawer state
   const [filterZoneId, setFilterZoneId] = useState<string>("");
@@ -660,6 +664,20 @@ export function SiteSpatialZonesTab({
 
                         {canManageZones && isSiteActive && (
                           <div className="flex items-center gap-1 shrink-0">
+                            {canReadSafety && (
+                              <button
+                                type="button"
+                                onClick={() => setPolicyZoneTarget(zone)}
+                                title={
+                                  isVietnamese
+                                    ? "Quy tắc an toàn khu vực"
+                                    : "Zone safety rules"
+                                }
+                                className="flex h-8 w-8 items-center justify-center rounded-xl text-muted-foreground/70 hover:bg-primary/10 hover:text-primary transition"
+                              >
+                                <Sliders className="h-3.5 w-3.5" />
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() => openEditZone(zone)}
@@ -1113,6 +1131,23 @@ export function SiteSpatialZonesTab({
             : "This restricted area will be removed and intrusion monitoring will stop on site cameras."}
         </p>
       </Modal>
+
+      <ZoneSafetyConfigModal
+        open={Boolean(policyZoneTarget)}
+        onOpenChange={(open) => {
+          if (!open) setPolicyZoneTarget(null);
+        }}
+        zone={
+          policyZoneTarget
+            ? {
+                id: policyZoneTarget.id,
+                name: policyZoneTarget.name,
+                code: policyZoneTarget.code,
+              }
+            : null
+        }
+        canManage={canManageSafety && isSiteActive}
+      />
     </div>
   );
 }

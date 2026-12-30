@@ -157,16 +157,13 @@ export function buildSiteAnalyticsFromStatistics(params: {
     bucket.resolvedCount += Math.max(0, item.resolvedCount ?? 0);
   }
 
-  // Violation breakdown distribution
-  const knownTypes = ["NO_HELMET", "NO_VEST", "RESTRICTED_AREA", "MULTI_VIOLATION"];
+  // Violation breakdown distribution (dynamic codes preserved, no collapsing into "OTHER")
   const distCounts = new Map<string, number>();
   for (const row of rawDistribution) {
     if (!row || row.violationType === "TOTAL_AGGREGATED") continue;
     const count = Math.max(0, row.count ?? 0);
     if (count <= 0) continue;
-    const normalizedType = knownTypes.includes(row.violationType)
-      ? row.violationType
-      : "OTHER";
+    const normalizedType = row.violationType.trim().toUpperCase() || "OTHER";
     distCounts.set(normalizedType, (distCounts.get(normalizedType) ?? 0) + count);
   }
   const distTotal = [...distCounts.values()].reduce((sum, n) => sum + n, 0);

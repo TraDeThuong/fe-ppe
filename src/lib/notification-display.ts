@@ -16,12 +16,20 @@ export type NotificationDisplayKind =
   | "BROADCAST"
   | "SYSTEM";
 
+import { FALLBACK_RULE_CATALOG } from "@/types/rule-catalog.types";
+
+const FALLBACK_NOTIF_CATALOG_MAP = new Map(
+  FALLBACK_RULE_CATALOG.map((r) => [r.code.toUpperCase(), r]),
+);
+
 const VIOLATION_LABELS: Record<string, { vi: string; en: string }> = {
   NO_HELMET: { vi: "Không đội mũ bảo hộ", en: "No Hard Hat" },
   NO_HARDHAT: { vi: "Không đội mũ bảo hộ", en: "No Hard Hat" },
   NO_VEST: { vi: "Không mặc áo phản quang", en: "No Safety Vest" },
   NO_BOOTS: { vi: "Không mang giày bảo hộ", en: "No Safety Boots" },
   NO_GLOVES: { vi: "Không đeo găng tay bảo hộ", en: "No Safety Gloves" },
+  NO_GOGGLES: { vi: "Không đeo kính bảo hộ", en: "No Safety Goggles" },
+  NO_HARNESS: { vi: "Không đeo dây đai an toàn", en: "No Safety Harness" },
   NO_MASK: { vi: "Không đeo khẩu trang", en: "No Mask" },
   RESTRICTED_AREA: { vi: "Xâm nhập vùng cấm", en: "Restricted Area Entry" },
   RESTRICTED_ZONE: { vi: "Vào khu vực cấm", en: "Restricted Zone Entry" },
@@ -29,7 +37,7 @@ const VIOLATION_LABELS: Record<string, { vi: string; en: string }> = {
 };
 
 const VIOLATION_CODE_RE =
-  /\b(NO_HELMET|NO_HARDHAT|NO_VEST|NO_BOOTS|NO_GLOVES|NO_MASK|RESTRICTED_AREA|RESTRICTED_ZONE|MULTI_VIOLATION)\b/i;
+  /\b(NO_HELMET|NO_HARDHAT|NO_VEST|NO_BOOTS|NO_GLOVES|NO_GOGGLES|NO_HARNESS|NO_MASK|RESTRICTED_AREA|RESTRICTED_ZONE|MULTI_VIOLATION)\b/i;
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -49,7 +57,11 @@ export function formatViolationTypeLabel(
   if (mapped) {
     return isVietnamese ? mapped.vi : mapped.en;
   }
-  return violationType;
+  const fallback = FALLBACK_NOTIF_CATALOG_MAP.get(key);
+  if (fallback) {
+    return isVietnamese ? fallback.displayNameVi : fallback.displayNameEn;
+  }
+  return violationType.replace(/_/g, " ");
 }
 
 /**

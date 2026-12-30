@@ -198,20 +198,25 @@ export function formatMediaDuration(seconds?: number | null): string {
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
+import { FALLBACK_RULE_CATALOG } from "@/types/rule-catalog.types";
+
+const FALLBACK_CATALOG_MAP = new Map(
+  FALLBACK_RULE_CATALOG.map((r) => [r.code.toUpperCase(), r]),
+);
+
 export function getViolationLabel(violationType?: string | null, isVi = true): string {
   if (!violationType) return isVi ? "Vi phạm PPE" : "PPE Violation";
   const key = violationType.toUpperCase().trim();
+  const catalogMatch = FALLBACK_CATALOG_MAP.get(key);
+  if (catalogMatch) {
+    return isVi ? catalogMatch.displayNameVi : catalogMatch.displayNameEn;
+  }
   const labels: Record<string, { vi: string; en: string }> = {
-    NO_HELMET: { vi: "Không đội mũ bảo hộ", en: "No Hard Hat" },
-    NO_VEST: { vi: "Không mặc áo phản quang", en: "No Safety Vest" },
-    NO_BOOTS: { vi: "Không mang giày bảo hộ", en: "No Safety Boots" },
-    NO_GLOVES: { vi: "Không đeo găng tay", en: "No Safety Gloves" },
     NO_MASK: { vi: "Không đeo khẩu trang", en: "No Mask" },
-    RESTRICTED_AREA: { vi: "Vào vùng cấm", en: "Restricted Area" },
     MULTI_VIOLATION: { vi: "Đa vi phạm PPE", en: "Multiple Violations" },
   };
   const found = labels[key];
-  return found ? (isVi ? found.vi : found.en) : violationType;
+  return found ? (isVi ? found.vi : found.en) : violationType.replace(/_/g, " ");
 }
 
 export function formatRelativeEvidenceTime(isoDate: string, isVi = true, nowMs = Date.now()): string {

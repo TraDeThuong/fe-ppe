@@ -216,6 +216,18 @@ export const aiMetricsService = {
     return unwrapData<AiModelVersionDto>(res);
   },
 
+  async updateAiModelVersionCapabilities(
+    modelId: string,
+    versionId: string,
+    capabilities: import("@/types/rule-catalog.types").ModelCapabilityManifest,
+  ): Promise<AiModelVersionDto> {
+    const res = await apiClient.patch<unknown>(
+      `/ai-models/${modelId}/versions/${versionId}/capabilities`,
+      { capabilities },
+    );
+    return unwrapData<AiModelVersionDto>(res);
+  },
+
   /**
    * PATCH /api/v1/ai-models/:id/versions/:versionId/deploy
    * Cập nhật phiên bản được chọn trong Registry.

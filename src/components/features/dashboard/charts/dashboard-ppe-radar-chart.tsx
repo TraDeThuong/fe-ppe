@@ -10,6 +10,7 @@ import {
   Shirt,
 } from "lucide-react";
 import { useLocale } from "@/providers/locale-provider";
+import { useRuleCatalog } from "@/providers/rule-catalog-provider";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import type { DashboardGroup } from "@/types/dashboard.types";
 import { DashboardPanel } from "../dashboard-data-state";
@@ -96,8 +97,14 @@ export function DashboardPpeRadarChart({
   variant = "full",
 }: DashboardPpeRadarChartProps) {
   const { t, number, locale } = useLocale();
+  const { getViolationLabel } = useRuleCatalog();
   const isVietnamese = locale === "vi-VN";
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
+  const labelFor = (key: string) => {
+    const i18nKey = `dashboard.type.${key}`;
+    const translated = t(i18nKey);
+    return translated === i18nKey ? getViolationLabel(key) : translated;
+  };
 
   const max = Math.max(1, ...distribution.map((row) => row.count));
   const total = distribution.reduce((sum, row) => sum + row.count, 0);
@@ -167,7 +174,7 @@ export function DashboardPpeRadarChart({
       ...(topViolation && topViolation.count > 0
         ? [
             {
-              label: t(`dashboard.type.${topViolation.key}`),
+              label: labelFor(topViolation.key),
               value: `${number.format(topViolation.count)} (${topShare}%)`,
               tone: "warning" as const,
             },
@@ -180,8 +187,8 @@ export function DashboardPpeRadarChart({
           ? "Chưa ghi nhận sự cố vi phạm PPE nào trong kỳ đang chọn."
           : "No PPE violation incidents were recorded in the selected period."
         : isVietnamese
-          ? `Trong ${number.format(total)} sự cố trong kỳ, loại phổ biến nhất là ${t(`dashboard.type.${topViolation.key}`)} với ${number.format(topViolation.count)} ca (${topShare}%).`
-          : `Out of ${number.format(total)} incidents in this period, the most frequent type is ${t(`dashboard.type.${topViolation.key}`)} with ${number.format(topViolation.count)} cases (${topShare}%).`,
+          ? `Trong ${number.format(total)} sự cố trong kỳ, loại phổ biến nhất là ${labelFor(topViolation.key)} với ${number.format(topViolation.count)} ca (${topShare}%).`
+          : `Out of ${number.format(total)} incidents in this period, the most frequent type is ${labelFor(topViolation.key)} with ${number.format(topViolation.count)} cases (${topShare}%).`,
     details:
       total === 0
         ? []
@@ -189,7 +196,7 @@ export function DashboardPpeRadarChart({
             .filter((row) => row.count > 0)
             .map(
               (row) =>
-                `${t(`dashboard.type.${row.key}`)}: ${number.format(row.count)} ${t("dashboard.charts.incidents")}`,
+                `${labelFor(row.key)}: ${number.format(row.count)} ${t("dashboard.charts.incidents")}`,
             ),
     meaning: isVietnamese
       ? "Biểu đồ này thể hiện cơ cấu các nhóm vi phạm PPE (không đội mũ, không áo phản quang, xâm nhập vùng cấm, đa vi phạm) để ưu tiên biện pháp chấn chỉnh trọng tâm."
@@ -363,7 +370,7 @@ export function DashboardPpeRadarChart({
                 {/* Axis Labels */}
                 {points.map((point) => {
                   const isActive = hoveredKey === point.key;
-                  const lines = splitRadarLabel(t(`dashboard.type.${point.key}`));
+                  const lines = splitRadarLabel(labelFor(point.key));
                   const lineHeight = 12;
                   const startY =
                     lines.length > 1
@@ -458,7 +465,7 @@ export function DashboardPpeRadarChart({
                           <RowIcon className="size-3.5" />
                         </span>
                         <span className="truncate text-xs font-bold text-foreground">
-                          {t(`dashboard.type.${row.key}`)}
+                          {labelFor(row.key)}
                         </span>
                       </div>
 
@@ -515,7 +522,7 @@ export function DashboardPpeRadarChart({
                         key={item.key}
                         className="inline-flex items-center gap-1 rounded-full bg-surface/90 px-2 py-0.5 font-mono text-[10px] font-bold text-foreground shadow-xs"
                       >
-                        <span>{t(`dashboard.type.${item.key}`)}</span>
+                        <span>{labelFor(item.key)}</span>
                         <span className="text-primary">{number.format(item.count)}</span>
                       </span>
                     ))}

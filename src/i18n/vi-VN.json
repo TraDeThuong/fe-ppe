@@ -959,6 +959,8 @@
   "system.tabs.configs": "Biến Cấu hình",
   "system.tabs.health": "Sức khỏe Dịch vụ",
   "system.tabs.platform": "Hạ tầng & Nền tảng",
+  "system.tabs.ruleCatalog": "Danh mục quy tắc",
+  "ruleCatalog.title": "Danh mục quy tắc an toàn động",
   "system.kpi.totalConfigs": "Tổng biến cấu hình",
   "system.kpi.configsDesc": "Tham số runtime đang chạy",
   "system.kpi.servicesHealthy": "Cụm Dịch vụ",

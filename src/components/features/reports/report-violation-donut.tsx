@@ -13,6 +13,8 @@ import {
   Activity,
 } from "lucide-react";
 import { useLocale } from "@/providers/locale-provider";
+import { useRuleCatalog } from "@/providers/rule-catalog-provider";
+import { RuleIcon } from "@/components/features/safety-rules/rule-icon";
 import { AnimatedNumber, useAnimatedProgress } from "@/components/ui/animated-number";
 import type { ViolationTypeStatDto } from "@/types";
 
@@ -65,27 +67,9 @@ export function ReportViolationDonut({
 }: ReportViolationDonutProps) {
   const { t, locale } = useLocale();
   const isVietnamese = locale === "vi-VN";
+  const { getRuleMeta } = useRuleCatalog();
 
   const [activeType, setActiveType] = useState<string | null>(null);
-
-  const labels: Record<string, { vi: string; en: string }> = {
-    NO_HELMET: {
-      vi: "Không đội mũ bảo hộ",
-      en: "No Safety Helmet",
-    },
-    NO_VEST: {
-      vi: "Không mặc áo phản quang",
-      en: "No High-Vis Vest",
-    },
-    RESTRICTED_AREA: {
-      vi: "Xâm nhập vùng cấm",
-      en: "Restricted Zone Intrusion",
-    },
-    MULTI_VIOLATION: {
-      vi: "Đa vi phạm PPE",
-      en: "Multiple PPE Violations",
-    },
-  };
 
   const total = useMemo(
     () => distribution.reduce((sum, item) => sum + item.count, 0),
@@ -93,12 +77,17 @@ export function ReportViolationDonut({
   );
   const donutSweep = useAnimatedProgress(100, { enabled: !loading && total > 0 });
 
-  const getLabel = (type: string) =>
-    labels[type]
-      ? isVietnamese
-        ? labels[type].vi
-        : labels[type].en
-      : type;
+  const getLabel = (type: string) => {
+    const row = distribution.find((d) => d.violationType === type) as
+      | (ViolationTypeStatDto & { displayNameVi?: string; displayNameEn?: string })
+      | undefined;
+    if (row?.displayNameVi || row?.displayNameEn) {
+      return isVietnamese
+        ? row.displayNameVi || row.displayNameEn || type
+        : row.displayNameEn || row.displayNameVi || type;
+    }
+    return getRuleMeta(type).displayName;
+  };
 
   const getIcon = (type: string) => {
     switch (type) {
@@ -110,8 +99,12 @@ export function ReportViolationDonut({
         return MapPinOff;
       case "MULTI_VIOLATION":
         return Layers3;
-      default:
-        return ShieldAlert;
+      default: {
+        const iconName = getRuleMeta(type).icon;
+        return function DynamicRuleIcon({ className }: { className?: string }) {
+          return <RuleIcon name={iconName} className={className} />;
+        };
+      }
     }
   };
 

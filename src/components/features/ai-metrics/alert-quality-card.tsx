@@ -11,6 +11,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useLocale } from "@/providers/locale-provider";
+import { useRuleCatalog } from "@/providers/rule-catalog-provider";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import type { AlertQualitySummary } from "@/lib/ai-performance";
 import type { ViolationTypeStatDto } from "@/types";
@@ -53,6 +54,7 @@ export function AlertQualityCard({
   onOpenGuide,
 }: AlertQualityCardProps) {
   const { t, locale } = useLocale();
+  const { getViolationLabel } = useRuleCatalog();
 
   const shellShadow =
     "shadow-[0_2px_0_rgba(255,255,255,0.8)_inset,0_-2px_0_rgba(0,0,0,0.025)_inset,8px_10px_18px_var(--shadow-dark),-8px_-8px_18px_var(--shadow-light)]";
@@ -292,7 +294,7 @@ export function AlertQualityCard({
                   const meta = getViolationBadgeMeta(item.violationType);
                   const displayLabel = meta.key
                     ? t(meta.key)
-                    : item.violationType.replace(/_/g, " ");
+                    : getViolationLabel(item.violationType);
                   const pct = Number.isFinite(item.percentage) ? Math.min(100, Math.max(0, item.percentage)) : 0;
                   return (
                     <div

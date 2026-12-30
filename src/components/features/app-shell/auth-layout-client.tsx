@@ -6,6 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useLocale } from "@/providers/locale-provider";
 import { RealtimeProvider } from "@/providers/realtime-provider";
 import { PrefetchProvider } from "@/providers/prefetch-provider";
+import { RuleCatalogProvider } from "@/providers/rule-catalog-provider";
 import { SiteProvider } from "@/contexts/SiteContext";
 import { AppShell } from "@/components/features/app-shell/app-shell";
 import { MaintenanceScreen } from "@/components/features/maintenance";
@@ -168,10 +169,12 @@ export function AuthLayoutClient({ children }: { children: React.ReactNode }) {
   return (
     <RealtimeProvider>
       <SiteProvider>
-        <PrefetchProvider>
-          {routeGuard}
-          <AppShell>{children}</AppShell>
-        </PrefetchProvider>
+        <RuleCatalogProvider>
+          <PrefetchProvider>
+            {routeGuard}
+            <AppShell>{children}</AppShell>
+          </PrefetchProvider>
+        </RuleCatalogProvider>
       </SiteProvider>
     </RealtimeProvider>
   );
