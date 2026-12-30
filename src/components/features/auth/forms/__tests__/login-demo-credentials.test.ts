@@ -1,48 +1,47 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { resolveDemoCredentials } from "../login-demo-credentials";
+import {
+  DEFAULT_DEMO_CREDENTIALS,
+  resolveDemoCredentials,
+} from "../login-demo-credentials";
 
 describe("resolveDemoCredentials", () => {
-  it("returns null when both env values are missing", () => {
-    assert.equal(resolveDemoCredentials({}), null);
-    assert.equal(
-      resolveDemoCredentials({ email: undefined, password: undefined }),
-      null,
+  it("falls back to public read-only demo credentials when env values are unset or blank", () => {
+    assert.deepEqual(resolveDemoCredentials({}), DEFAULT_DEMO_CREDENTIALS);
+    assert.deepEqual(
+      resolveDemoCredentials({ email: "   ", password: "  \t " }),
+      DEFAULT_DEMO_CREDENTIALS,
     );
   });
 
-  it("returns null when only email or only password is set", () => {
-    assert.equal(
-      resolveDemoCredentials({ email: "demo@ppe.local", password: "" }),
-      null,
-    );
-    assert.equal(
-      resolveDemoCredentials({ email: "", password: "DemoPassword123!" }),
-      null,
-    );
+  it("returns null when explicitly disabled via env flag", () => {
+    assert.equal(resolveDemoCredentials({ enabled: "false" }), null);
+    assert.equal(resolveDemoCredentials({ enabled: "0" }), null);
+    assert.equal(resolveDemoCredentials({ enabled: "OFF" }), null);
+    assert.equal(resolveDemoCredentials({ email: "false" }), null);
+    assert.equal(resolveDemoCredentials({ email: "disabled" }), null);
   });
 
-  it("returns null when values contain only whitespace", () => {
-    assert.equal(
-      resolveDemoCredentials({ email: "   ", password: "   " }),
-      null,
-    );
-    assert.equal(
-      resolveDemoCredentials({ email: "demo@ppe.local", password: "  \t  " }),
-      null,
-    );
-  });
-
-  it("returns trimmed credentials when both email and password are provided", () => {
+  it("returns trimmed custom credentials when overrides are provided", () => {
     assert.deepEqual(
       resolveDemoCredentials({
-        email: "  demo@ppe.local  ",
-        password: "  DemoPassword123!  ",
+        email: "  viewer@example.com  ",
+        password: "  Viewer@2026!  ",
       }),
       {
-        email: "demo@ppe.local",
-        password: "DemoPassword123!",
+        email: "viewer@example.com",
+        password: "Viewer@2026!",
+      },
+    );
+  });
+
+  it("merges partial overrides with the read-only defaults", () => {
+    assert.deepEqual(
+      resolveDemoCredentials({ email: "custom-demo@ppe.local" }),
+      {
+        email: "custom-demo@ppe.local",
+        password: DEFAULT_DEMO_CREDENTIALS.password,
       },
     );
   });
