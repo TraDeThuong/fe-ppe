@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { AlertTriangle, Loader2, Mail, WifiOff } from "lucide-react";
+import { AlertTriangle, KeyRound, Loader2, Mail, WifiOff } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -13,6 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { AuthFooterLink } from "../auth-footer-link";
 import { isLoginServerUnavailable } from "./login-server-status";
 import { releaseActionLock, tryAcquireActionLock } from "./login-action-lock";
+import { resolveDemoCredentials } from "./login-demo-credentials";
 import { resolveSocialLoginSlotState } from "./login-social-state";
 
 import {
@@ -300,7 +301,22 @@ export function LoginForm() {
     );
   }
 
+  const demoCredentials = useMemo(() => resolveDemoCredentials(), []);
   const lockoutActive = lockout !== null;
+
+  function handleFillDemoCredentials() {
+    if (!demoCredentials || isSubmitting || lockoutActive) return;
+    form.setValue("email", demoCredentials.email, {
+      shouldValidate: true,
+      shouldDirty: true,
+    });
+    form.setValue("password", demoCredentials.password, {
+      shouldValidate: true,
+      shouldDirty: true,
+    });
+    form.clearErrors();
+    setFailure({ kind: "none" });
+  }
   const maintenanceQuery = useMaintenanceStatus();
   const maintenanceStatus = maintenanceQuery.data;
 
@@ -538,6 +554,27 @@ export function LoginForm() {
           t("login.submit")
         )}
       </Button>
+
+      {demoCredentials && (
+        <div className="space-y-1.5">
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full"
+            data-testid="demo-login-fill-button"
+            disabled={isSubmitting || lockoutActive}
+            onClick={handleFillDemoCredentials}
+          >
+            <span className="inline-flex items-center gap-2">
+              <KeyRound className="size-4" aria-hidden="true" />
+              {t("login.demoFillButton")}
+            </span>
+          </Button>
+          <p className="text-center text-xs text-muted-foreground">
+            {t("login.demoFillHint")}
+          </p>
+        </div>
+      )}
 
       {/* Giữ vùng chứa cố định 76px (h-4 divider + gap-5 + h-10 button) để triệt tiêu CLS */}
       <div className="flex min-h-[76px] flex-col gap-5" data-testid="social-login-slot">
