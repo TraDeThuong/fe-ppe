@@ -392,6 +392,16 @@ function ModalEngine({
     onClose?.();
   }, [preventClose, onOpenChange, onClose]);
 
+  const closeRef = useRef(close);
+  const closeOnEscapeRef = useRef(closeOnEscape);
+  const preventCloseRef = useRef(preventClose);
+
+  useEffect(() => {
+    closeRef.current = close;
+    closeOnEscapeRef.current = closeOnEscape;
+    preventCloseRef.current = preventClose;
+  }, [close, closeOnEscape, preventClose]);
+
   useEffect(() => {
     if (!open) return;
 
@@ -406,19 +416,24 @@ function ModalEngine({
     const frame =
       typeof requestAnimationFrame === "function"
         ? requestAnimationFrame(() => {
-            dialogRef.current?.focus();
+            if (
+              dialogRef.current &&
+              !dialogRef.current.contains(document.activeElement)
+            ) {
+              dialogRef.current.focus();
+            }
           })
         : null;
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        if (!closeOnEscape || preventClose) {
+        if (!closeOnEscapeRef.current || preventCloseRef.current) {
           event.preventDefault();
           return;
         }
 
         event.preventDefault();
-        close();
+        closeRef.current();
         return;
       }
 
@@ -476,7 +491,7 @@ function ModalEngine({
       document.body.style.overflow = previousOverflow;
       previousFocusRef.current?.focus();
     };
-  }, [open, closeOnEscape, preventClose, close]);
+  }, [open]);
 
   if (!open) return null;
 
