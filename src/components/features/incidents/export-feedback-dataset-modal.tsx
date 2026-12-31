@@ -2,15 +2,17 @@
 
 import { useCallback, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Database, Download } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Database, Download, Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
+import { useCan } from "@/hooks/use-can";
 import { incidentKeys } from "@/hooks/incidents/incident.query-keys";
 import { escapeEvidenceCsvCell } from "@/lib/evidence-utils";
 import { toast } from "@/lib/toast";
 import { useLocale } from "@/providers/locale-provider";
 import { FEEDBACK_EXPORT_MAX_SAMPLES, incidentService } from "@/services/incident.service";
 import type {
+  ExportYoloDatasetResponse,
   FeedbackDatasetItem,
   FeedbackDatasetLabel,
   ViolationType,
@@ -101,15 +103,26 @@ export function ExportFeedbackDatasetModal({
   toDate,
 }: ExportFeedbackDatasetModalProps) {
   const { t, locale } = useLocale();
+  const can = useCan();
+  const canExportYolo = can("PPE_MODEL_MANAGE");
   const isVietnamese = locale === "vi-VN";
 
   const [labelFilter, setLabelFilter] = useState<"" | FeedbackDatasetLabel>("");
-  const [format, setFormat] = useState<"csv" | "json">("csv");
+  const [format, setFormat] = useState<"csv" | "json" | "yolo">("csv");
+  const [emptyFalseAlarmLabels, setEmptyFalseAlarmLabels] = useState(false);
+  const [includeSnapshotFallback, setIncludeSnapshotFallback] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [partialExport, setPartialExport] = useState<{ count: number; total: number } | null>(null);
+  const [yoloResult, setYoloResult] = useState<ExportYoloDatasetResponse | null>(null);
+
+  const effectiveFormat: "csv" | "json" | "yolo" =
+    format === "yolo" && !canExportYolo ? "csv" : format;
 
   const handleOpenChange = useCallback((nextOpen: boolean) => {
-    if (!nextOpen) setPartialExport(null);
+    if (!nextOpen) {
+      setPartialExport(null);
+      setYoloResult(null);
+    }
     onOpenChange(nextOpen);
   }, [onOpenChange]);
 
@@ -132,7 +145,11 @@ export function ExportFeedbackDatasetModal({
         { ...exportScope, page: 1, limit: 1 },
         { signal, suppressToast: true },
       );
-      return meta?.total ?? 0;
+      return {
+        total: meta?.total ?? 0,
+        rawFrameCount: meta?.rawFrameCount ?? 0,
+        missingRawFrameCount: meta?.missingRawFrameCount ?? 0,
+      };
     },
     enabled: open,
     staleTime: 0,
@@ -140,28 +157,77 @@ export function ExportFeedbackDatasetModal({
     retry: false,
     meta: { suppressErrorToast: true },
   });
-  const matchedTotal = matchedCountQuery.data ?? 0;
+  const matchedTotal = matchedCountQuery.data?.total ?? 0;
+  const rawFrameCount = matchedCountQuery.data?.rawFrameCount ?? 0;
+  const missingRawFrameCount = matchedCountQuery.data?.missingRawFrameCount ?? 0;
 
   let warningMessage = "";
-  if (partialExport) {
-    const count = partialExport.count.toLocaleString(locale);
-    const total = partialExport.total.toLocaleString(locale);
+  if (effectiveFormat !== "yolo") {
+    if (partialExport) {
+      const count = partialExport.count.toLocaleString(locale);
+      const total = partialExport.total.toLocaleString(locale);
+      warningMessage = isVietnamese
+        ? `Đã xuất ${count} trên ${total} mẫu khớp bộ lọc.`
+        : `Exported ${count} of ${total} matching samples.`;
+    } else if (matchedTotal > FEEDBACK_EXPORT_MAX_SAMPLES) {
+      const total = matchedTotal.toLocaleString(locale);
+      const limit = FEEDBACK_EXPORT_MAX_SAMPLES.toLocaleString(locale);
+      warningMessage = isVietnamese
+        ? `Bộ lọc hiện khớp ${total} mẫu. Tệp chỉ gồm ${limit} mẫu mới nhất.`
+        : `The current filters match ${total} samples. The file will only include the newest ${limit}.`;
+    }
+  } else if (matchedTotal > 500) {
     warningMessage = isVietnamese
-      ? `Đã xuất ${count} trên ${total} mẫu khớp bộ lọc.`
-      : `Exported ${count} of ${total} matching samples.`;
-  } else if (matchedTotal > FEEDBACK_EXPORT_MAX_SAMPLES) {
-    const total = matchedTotal.toLocaleString(locale);
-    const limit = FEEDBACK_EXPORT_MAX_SAMPLES.toLocaleString(locale);
-    warningMessage = isVietnamese
-      ? `Bộ lọc hiện khớp ${total} mẫu. Tệp chỉ gồm ${limit} mẫu mới nhất.`
-      : `The current filters match ${total} samples. The file will only include the newest ${limit}.`;
+      ? `Bộ lọc hiện khớp ${matchedTotal.toLocaleString(locale)} mẫu. Gói YOLO ZIP chỉ đóng gói tối đa 500 mẫu mới nhất.`
+      : `Current filters match ${matchedTotal.toLocaleString(locale)} samples. YOLO ZIP exports up to 500 newest samples.`;
   }
 
   const handleExport = async (e: React.FormEvent) => {
     e.preventDefault();
     setPartialExport(null);
+    setYoloResult(null);
     setExporting(true);
     try {
+      if (effectiveFormat === "yolo") {
+        const result = await incidentService.exportYoloDataset({
+          siteId: exportScope.siteId,
+          cameraId: exportScope.cameraId,
+          cameraIds: exportScope.cameraIds,
+          violationType: exportScope.violationType,
+          label: exportScope.label,
+          fromDate: exportScope.fromDate,
+          toDate: exportScope.toDate,
+          maxSamples: 500,
+          emptyFalseAlarmLabels,
+          includeSnapshotFallback,
+        });
+        setYoloResult(result);
+
+        if (result.includedCount === 0 || !result.downloadUrl) {
+          toast.info(
+            isVietnamese
+              ? `Không có mẫu ảnh gốc hợp lệ để đóng gói (bỏ qua ${result.skippedMissingRawCount} mẫu cũ thiếu raw_frame).`
+              : `No eligible clean raw_frame samples found (skipped ${result.skippedMissingRawCount} legacy samples missing raw_frame).`,
+          );
+          return;
+        }
+
+        const anchor = document.createElement("a");
+        anchor.href = result.downloadUrl;
+        anchor.download = result.fileName || "ppe_yolo_dataset.zip";
+        anchor.rel = "noopener noreferrer";
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+
+        toast.success(
+          isVietnamese
+            ? `Đã đóng gói ${result.includedCount} mẫu YOLO ZIP (lưu tại ${result.bucket}).`
+            : `Packaged ${result.includedCount} YOLO ZIP samples (archived in ${result.bucket}).`,
+        );
+        return;
+      }
+
       const { items, total } = await incidentService.exportFeedbackDatasetAll(exportScope);
       const count = items.length;
 
@@ -179,11 +245,11 @@ export function ExportFeedbackDatasetModal({
       }
 
       const content =
-        format === "csv"
+        effectiveFormat === "csv"
           ? serializeFeedbackDatasetToCsv(items)
           : serializeFeedbackDatasetToJson(items, total);
       const mimeType =
-        format === "csv"
+        effectiveFormat === "csv"
           ? "text/csv;charset=utf-8;"
           : "application/json;charset=utf-8;";
       const blob = new Blob([content], { type: mimeType });
@@ -192,7 +258,7 @@ export function ExportFeedbackDatasetModal({
       const dateStamp = new Date().toISOString().slice(0, 10);
       const suffix = labelFilter ? `_${labelFilter.toLowerCase()}` : "";
       anchor.href = url;
-      anchor.download = `ppe_ai_feedback_dataset${suffix}_${dateStamp}.${format}`;
+      anchor.download = `ppe_ai_feedback_dataset${suffix}_${dateStamp}.${effectiveFormat}`;
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
@@ -204,8 +270,8 @@ export function ExportFeedbackDatasetModal({
       }
 
       toast.success(isVietnamese
-        ? `Đã xuất ${count} mẫu phản hồi AI (${format.toUpperCase()}).`
-        : `Exported ${count} AI feedback samples (${format.toUpperCase()}).`);
+        ? `Đã xuất ${count} mẫu phản hồi AI (${effectiveFormat.toUpperCase()}).`
+        : `Exported ${count} AI feedback samples (${effectiveFormat.toUpperCase()}).`);
       handleOpenChange(false);
     } catch (err) {
       toast.error(
@@ -250,6 +316,7 @@ export function ExportFeedbackDatasetModal({
             onChange={(e) => {
               setLabelFilter(e.target.value as "" | FeedbackDatasetLabel);
               setPartialExport(null);
+              setYoloResult(null);
             }}
             disabled={exporting}
             className="w-full rounded-xl border border-border/50 bg-background px-3 py-2 text-xs font-medium text-foreground focus:border-primary focus:outline-none"
@@ -276,27 +343,120 @@ export function ExportFeedbackDatasetModal({
           <span className="block text-xs font-bold text-foreground">
             {isVietnamese ? "Định dạng tệp tải về" : "Export File Format"}
           </span>
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className={`grid gap-2.5 ${canExportYolo ? "grid-cols-3" : "grid-cols-2"}`}>
             {(["csv", "json"] as const).map((opt) => (
               <button
                 key={opt}
                 type="button"
-                onClick={() => setFormat(opt)}
+                onClick={() => {
+                  setFormat(opt);
+                  setYoloResult(null);
+                }}
                 disabled={exporting}
                 className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition ${
-                  format === opt
+                  effectiveFormat === opt
                     ? "border-primary bg-primary/10 text-primary shadow-xs"
                     : "border-border/50 bg-background text-muted-foreground hover:text-foreground"
                 }`}
               >
-                <Database className="h-3.5 w-3.5" />
+                <Database className="h-3.5 w-3.5 shrink-0" />
                 <span>
                   {opt === "csv" ? "CSV (Excel / Pandas)" : "JSON (AI Detections)"}
                 </span>
               </button>
             ))}
+            {canExportYolo && (
+              <button
+                type="button"
+                onClick={() => {
+                  setFormat("yolo");
+                  setPartialExport(null);
+                }}
+                disabled={exporting}
+                className={`flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-bold transition ${
+                  effectiveFormat === "yolo"
+                    ? "border-primary bg-primary/10 text-primary shadow-xs"
+                    : "border-border/50 bg-background text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Package className="h-3.5 w-3.5 shrink-0" />
+                <span>YOLO ZIP</span>
+              </button>
+            )}
           </div>
         </div>
+
+        {effectiveFormat === "yolo" && (
+          <div className="space-y-2.5 rounded-xl border border-primary/25 bg-primary/5 p-3 text-[11px]">
+            <div className="flex items-center justify-between gap-2 font-semibold text-foreground">
+              <span>
+                {isVietnamese
+                  ? "Ảnh gốc sạch sẵn sàng huấn luyện"
+                  : "Clean raw_frame images ready"}
+              </span>
+              <span className="tabular-nums text-primary">
+                {matchedCountQuery.isLoading
+                  ? "..."
+                  : `${rawFrameCount.toLocaleString(locale)} / ${matchedTotal.toLocaleString(locale)}`}
+              </span>
+            </div>
+            {missingRawFrameCount > 0 && !includeSnapshotFallback && (
+              <p className="text-warning">
+                {isVietnamese
+                  ? `${missingRawFrameCount.toLocaleString(locale)} sự cố cũ chưa có ảnh gốc raw_frame sẽ tự động được bỏ qua.`
+                  : `${missingRawFrameCount.toLocaleString(locale)} legacy incidents missing raw_frame will be skipped.`}
+              </p>
+            )}
+
+            <label className="flex items-start gap-2 text-foreground cursor-pointer">
+              <input
+                type="checkbox"
+                checked={emptyFalseAlarmLabels}
+                onChange={(e) => setEmptyFalseAlarmLabels(e.target.checked)}
+                disabled={exporting}
+                className="mt-0.5 rounded border-border"
+              />
+              <span>
+                {isVietnamese
+                  ? "Xuất nhãn .txt rỗng cho False Alarm (nền không có người)"
+                  : "Export empty .txt labels for False Alarm (background hard negatives)"}
+              </span>
+            </label>
+
+            <label className="flex items-start gap-2 text-foreground cursor-pointer">
+              <input
+                type="checkbox"
+                checked={includeSnapshotFallback}
+                onChange={(e) => setIncludeSnapshotFallback(e.target.checked)}
+                disabled={exporting}
+                className="mt-0.5 rounded border-border"
+              />
+              <span>
+                {isVietnamese
+                  ? "Cho phép fallback sang ảnh SNAPSHOT đã vẽ khung đỏ (chỉ tham khảo, không khuyến nghị huấn luyện)"
+                  : "Allow fallback to annotated SNAPSHOT images (reference only, not recommended for training)"}
+              </span>
+            </label>
+          </div>
+        )}
+
+        {yoloResult && yoloResult.includedCount > 0 && (
+          <div className="flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-2.5 text-[11px] text-foreground">
+            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            <div className="space-y-0.5">
+              <p className="font-semibold">
+                {isVietnamese
+                  ? `Đã đóng gói ${yoloResult.includedCount} mẫu (${yoloResult.falseAlarmCount} cảnh báo giả, ${yoloResult.trueViolationCount} vi phạm thật).`
+                  : `Packaged ${yoloResult.includedCount} samples (${yoloResult.falseAlarmCount} false alarms, ${yoloResult.trueViolationCount} true violations).`}
+              </p>
+              <p className="text-muted-foreground">
+                {isVietnamese
+                  ? `Bỏ qua: ${yoloResult.skippedMissingRawCount} thiếu ảnh gốc. Lưu trữ: ${yoloResult.bucket}/${yoloResult.storageKey}`
+                  : `Skipped: ${yoloResult.skippedMissingRawCount} missing raw_frame. Archived: ${yoloResult.bucket}/${yoloResult.storageKey}`}
+              </p>
+            </div>
+          </div>
+        )}
 
         <p className="rounded-xl border border-border/40 bg-muted/30 p-2.5 text-[11px] text-muted-foreground">
           {isVietnamese
@@ -342,11 +502,19 @@ export function ExportFeedbackDatasetModal({
             <span>
               {exporting
                 ? isVietnamese
-                  ? "Đang trích xuất..."
-                  : "Exporting..."
+                  ? effectiveFormat === "yolo"
+                    ? "Đang đóng gói ZIP..."
+                    : "Đang trích xuất..."
+                  : effectiveFormat === "yolo"
+                    ? "Packaging ZIP..."
+                    : "Exporting..."
                 : isVietnamese
-                  ? `Tải xuống ${format.toUpperCase()}`
-                  : `Download ${format.toUpperCase()}`}
+                  ? effectiveFormat === "yolo"
+                    ? "Đóng gói YOLO ZIP"
+                    : `Tải xuống ${effectiveFormat.toUpperCase()}`
+                  : effectiveFormat === "yolo"
+                    ? "Export YOLO ZIP"
+                    : `Download ${effectiveFormat.toUpperCase()}`}
             </span>
           </Button>
         </div>

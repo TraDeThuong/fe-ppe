@@ -2661,6 +2661,7 @@
   "aiMetrics.actions.newModel": "Đăng ký Model",
   "aiMetrics.actions.newVersion": "Thêm Version",
   "aiMetrics.actions.modelDetail": "Chi tiết Model",
+  "aiMetrics.actions.exportDataset": "Xuất Dataset tái huấn luyện",
   "aiMetrics.missingSiteScopeTitle": "Tài khoản chưa được phân công công trường",
   "aiMetrics.missingSiteScopeDesc": "Liên hệ Quản trị viên để gắn quyền truy cập công trường trước khi xem thống kê hiệu năng AI.",
   "aiMetrics.activeBanner.loadingVersion": "Đang tải phiên bản...",

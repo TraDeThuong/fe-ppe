@@ -2661,6 +2661,7 @@
   "aiMetrics.actions.newModel": "New Model",
   "aiMetrics.actions.newVersion": "New Version",
   "aiMetrics.actions.modelDetail": "Model Details",
+  "aiMetrics.actions.exportDataset": "Export Retraining Dataset",
   "aiMetrics.missingSiteScopeTitle": "No site assigned to your account",
   "aiMetrics.missingSiteScopeDesc": "Contact an administrator to assign at least one site before viewing AI performance statistics.",
   "aiMetrics.activeBanner.loadingVersion": "Loading version...",
