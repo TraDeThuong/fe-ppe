@@ -148,6 +148,14 @@ export function ConfirmDialog({
     if (!busy) onClose();
   }, [busy, onClose]);
 
+  const handleCloseRef = useRef(handleClose);
+  const closeOnEscapeRef = useRef(closeOnEscape);
+
+  useEffect(() => {
+    handleCloseRef.current = handleClose;
+    closeOnEscapeRef.current = closeOnEscape;
+  }, [handleClose, closeOnEscape]);
+
   useEffect(() => {
     if (!open) return;
 
@@ -160,13 +168,18 @@ export function ConfirmDialog({
     document.body.style.overflow = "hidden";
 
     const frame = requestAnimationFrame(() => {
-      cancelRef.current?.focus();
+      if (
+        panelRef.current &&
+        !panelRef.current.contains(document.activeElement)
+      ) {
+        cancelRef.current?.focus();
+      }
     });
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && closeOnEscape) {
+      if (event.key === "Escape" && closeOnEscapeRef.current) {
         event.preventDefault();
-        handleClose();
+        handleCloseRef.current();
       }
 
       if (event.key === "Tab" && panelRef.current) {
@@ -203,7 +216,7 @@ export function ConfirmDialog({
       document.body.style.overflow = previousOverflow;
       previousFocusRef.current?.focus();
     };
-  }, [open, closeOnEscape, handleClose]);
+  }, [open]);
 
   const handleConfirm = async () => {
     if (busy || disabled) return;

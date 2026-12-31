@@ -320,4 +320,158 @@ describe("ConfirmDialog & Confirmation Modals", () => {
       });
     });
   });
+
+  it("Modal preserves active input focus across re-renders with inline onOpenChange/onClose callbacks", () => {
+    withDom(({ container, dom }) => {
+      const root = createRoot(container);
+      let openChangeCount = 0;
+      let lastOpenValue: boolean | undefined;
+      let onCloseCount = 0;
+
+      const renderModal = (open: boolean, text: string, preventClose: boolean) => {
+        act(() => {
+          root.render(
+            wrapWithProviders(
+              <>
+                <button id="modal-trigger" type="button">
+                  Open
+                </button>
+                <Modal
+                  open={open}
+                  onOpenChange={(next) => {
+                    openChangeCount += 1;
+                    lastOpenValue = next;
+                  }}
+                  onClose={() => {
+                    onCloseCount += 1;
+                  }}
+                  preventClose={preventClose}
+                  title="Thêm người dùng mới"
+                >
+                  <input
+                    id="modal-test-input"
+                    type="text"
+                    value={text}
+                    onChange={() => {}}
+                  />
+                </Modal>
+              </>,
+            ),
+          );
+        });
+      };
+
+      renderModal(false, "", false);
+      const trigger = dom.window.document.getElementById("modal-trigger") as HTMLButtonElement;
+      assert.ok(trigger, "Expected trigger button");
+      trigger.focus();
+      assert.equal(dom.window.document.activeElement, trigger);
+
+      renderModal(true, "", false);
+      const input = dom.window.document.getElementById("modal-test-input") as HTMLInputElement;
+      assert.ok(input, "Expected modal input");
+      input.focus();
+      assert.equal(dom.window.document.activeElement, input);
+
+      for (const value of ["a", "ab", "abc"]) {
+        renderModal(true, value, false);
+        assert.equal(
+          dom.window.document.activeElement,
+          input,
+          `Expected input to remain focused after re-render with value="${value}"`,
+        );
+      }
+
+      // Toggle preventClose with fresh inline callbacks and ensure focus stays in input
+      renderModal(true, "abcd", true);
+      assert.equal(dom.window.document.activeElement, input);
+
+      // Escape is blocked while preventClose=true
+      act(() => {
+        dom.window.document.dispatchEvent(
+          new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+        );
+      });
+      assert.equal(openChangeCount, 0);
+      assert.equal(onCloseCount, 0);
+
+      // Once preventClose=false, Escape calls the latest inline callbacks
+      renderModal(true, "abcde", false);
+      assert.equal(dom.window.document.activeElement, input);
+
+      act(() => {
+        dom.window.document.dispatchEvent(
+          new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+        );
+      });
+      assert.equal(openChangeCount, 1);
+      assert.equal(lastOpenValue, false);
+      assert.equal(onCloseCount, 1);
+
+      // Closing the modal restores focus to the trigger button
+      renderModal(false, "abcde", false);
+      assert.equal(dom.window.document.activeElement, trigger);
+
+      act(() => {
+        root.unmount();
+      });
+    });
+  });
+
+  it("ConfirmDialog preserves active input focus inside children across re-renders with inline onClose", () => {
+    withDom(({ container, dom }) => {
+      const root = createRoot(container);
+      let closedCount = 0;
+
+      const renderDialog = (text: string) => {
+        act(() => {
+          root.render(
+            wrapWithProviders(
+              <ConfirmDialog
+                open={true}
+                onClose={() => {
+                  closedCount += 1;
+                }}
+                onConfirm={() => {}}
+                title="Xác nhận xóa"
+              >
+                <input
+                  id="confirm-test-input"
+                  type="text"
+                  value={text}
+                  onChange={() => {}}
+                />
+              </ConfirmDialog>,
+            ),
+          );
+        });
+      };
+
+      renderDialog("");
+      const input = dom.window.document.getElementById("confirm-test-input") as HTMLInputElement;
+      assert.ok(input, "Expected confirm dialog input");
+      input.focus();
+      assert.equal(dom.window.document.activeElement, input);
+
+      for (const value of ["D", "DE", "DEL", "DELETE"]) {
+        renderDialog(value);
+        assert.equal(
+          dom.window.document.activeElement,
+          input,
+          `Expected confirm dialog input to stay focused after re-render with value="${value}"`,
+        );
+      }
+
+      act(() => {
+        dom.window.document.dispatchEvent(
+          new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+        );
+      });
+      assert.equal(closedCount, 1);
+
+      act(() => {
+        root.unmount();
+      });
+    });
+  });
 });
