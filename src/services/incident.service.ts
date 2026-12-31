@@ -21,7 +21,10 @@ import type {
   EvidenceSummary,
   EvidenceType,
   EvidenceUploadUrlResponse,
+  ExportYoloDatasetPayload,
+  ExportYoloDatasetResponse,
   FeedbackDatasetItem,
+  FeedbackDatasetPaginationMeta,
   FeedbackDatasetQueryParams,
   IncidentAnalyticsSummary,
   IncidentAnalyticsSummaryQuery,
@@ -369,7 +372,7 @@ export const incidentService = {
   async getFeedbackDataset(
     params?: FeedbackDatasetQueryParams,
     options?: { signal?: AbortSignal; suppressToast?: boolean },
-  ): Promise<{ items: FeedbackDatasetItem[]; meta?: PaginationMeta }> {
+  ): Promise<{ items: FeedbackDatasetItem[]; meta?: FeedbackDatasetPaginationMeta }> {
     const camIds = serializeCameraIdsParam(params?.cameraIds);
     if (camIds.empty) {
       return {
@@ -379,6 +382,8 @@ export const incidentService = {
           limit: params?.limit ?? 50,
           total: 0,
           totalPages: 0,
+          rawFrameCount: 0,
+          missingRawFrameCount: 0,
         },
       };
     }
@@ -397,7 +402,25 @@ export const incidentService = {
       signal: options?.signal,
       ...(options?.suppressToast ? { suppressToast: true } : {}),
     } as Record<string, unknown>);
-    return unwrapPaginated<FeedbackDatasetItem>(res);
+    return unwrapPaginated<FeedbackDatasetItem>(res) as {
+      items: FeedbackDatasetItem[];
+      meta?: FeedbackDatasetPaginationMeta;
+    };
+  },
+
+  /**
+   * POST /api/v1/incidents/feedback-dataset/export-yolo
+   * Đóng gói YOLO Dataset ZIP từ ảnh gốc raw_frame đã thẩm duyệt, lưu vào bucket ppe-datasets/exports/.
+   */
+  async exportYoloDataset(
+    payload: ExportYoloDatasetPayload,
+  ): Promise<ExportYoloDatasetResponse> {
+    const res = await apiClient.post<unknown>(
+      "/incidents/feedback-dataset/export-yolo",
+      payload,
+      { timeout: LONG_REQUEST_TIMEOUT_MS },
+    );
+    return unwrapData<ExportYoloDatasetResponse>(res);
   },
 
   /**

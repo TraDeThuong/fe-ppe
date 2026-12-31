@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Activity, Cpu, Eye, Layers, Plus, ShieldAlert } from "lucide-react";
+import { Activity, Cpu, Database, Eye, Layers, Plus, ShieldAlert } from "lucide-react";
 import { PageHeader } from "@/components/features/app-shell/page-header";
 import { Button } from "@/components/ui/button";
 import { RefreshButton } from "@/components/ui/refresh-action";
@@ -35,6 +35,7 @@ import {
   type AiCardGuideKey,
   type AiMetricStatKey,
 } from "@/components/features/ai-metrics";
+import { ExportFeedbackDatasetModal } from "@/components/features/incidents/export-feedback-dataset-modal";
 import {
   useAiPerformance,
   useAiModels,
@@ -132,6 +133,8 @@ export default function AiMetricsContent() {
   const canReadCameras = authenticated && hasSiteScope && can("PPE_CAMERA_READ");
   const canReadSites = authenticated && hasSiteScope && can("PPE_SITE_READ");
   const canManageModels = canReadModels && can("PPE_MODEL_MANAGE");
+  const canExportDataset =
+    authenticated && hasSiteScope && (can("PPE_MODEL_MANAGE") || can("PPE_INCIDENT_READ"));
   const canTestModel = authenticated && canAccessAiSandbox(user?.permissions, user?.role);
 
   // Filters synced with URL + SiteContext
@@ -326,6 +329,7 @@ export default function AiMetricsContent() {
   const [versionModalModelId, setVersionModalModelId] = useState<string | undefined>(undefined);
   const [detailModelId, setDetailModelId] = useState<string | null>(null);
   const [guideKey, setGuideKey] = useState<AiCardGuideKey | null>(null);
+  const [isExportDatasetOpen, setIsExportDatasetOpen] = useState(false);
 
   const handleOpenDeploy = (_modelId: string, version: AiModelVersionDto) => {
     setSelectedCandidate(version);
@@ -407,6 +411,16 @@ export default function AiMetricsContent() {
                   <span>{t("aiMetrics.actions.newVersion")}</span>
                 </Button>
               </>
+            )}
+            {canExportDataset && (
+              <Button
+                variant="outline"
+                onClick={() => setIsExportDatasetOpen(true)}
+                className="gap-1.5 text-xs sm:text-sm h-8 sm:h-9"
+              >
+                <Database className="h-3.5 w-3.5" />
+                <span>{t("aiMetrics.actions.exportDataset")}</span>
+              </Button>
             )}
             {filter.modelId && (
               <Button
@@ -669,6 +683,17 @@ export default function AiMetricsContent() {
         activeVersion={activeVersion}
         activeModelName={activeModelName}
       />
+
+      {canExportDataset && (
+        <ExportFeedbackDatasetModal
+          open={isExportDatasetOpen}
+          onOpenChange={setIsExportDatasetOpen}
+          siteId={effectiveSiteId || undefined}
+          cameraId={selectedCameraId || undefined}
+          fromDate={dateRange.startDate}
+          toDate={dateRange.endDate}
+        />
+      )}
     </div>
   );
 }

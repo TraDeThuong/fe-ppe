@@ -48,6 +48,7 @@ export const EVIDENCE_TYPE = {
   SNAPSHOT: "SNAPSHOT",
   REFERENCE_SNAPSHOT: "REFERENCE_SNAPSHOT",
   VIDEO_CLIP: "VIDEO_CLIP",
+  RAW_FRAME: "RAW_FRAME",
 } as const;
 
 export type EvidenceType =
@@ -394,7 +395,56 @@ export interface FeedbackDatasetItem {
   siteId: string;
   detectedAt: string;
   snapshotStorageKey: string | null;
+  rawFrameStorageKey?: string | null;
+  hasRawFrame?: boolean;
+  evidenceWidth?: number | null;
+  evidenceHeight?: number | null;
   aiDetections: Record<string, unknown> | null;
+}
+
+export interface FeedbackDatasetPaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  rawFrameCount?: number;
+  missingRawFrameCount?: number;
+}
+
+export interface ExportYoloDatasetPayload {
+  siteId?: string;
+  cameraId?: string;
+  cameraIds?: string[];
+  violationType?: ViolationType | string;
+  label?: FeedbackDatasetLabel;
+  fromDate?: string;
+  toDate?: string;
+  maxSamples?: number;
+  emptyFalseAlarmLabels?: boolean;
+  includeSnapshotFallback?: boolean;
+}
+
+export interface ExportYoloDatasetResponse {
+  exportId: string;
+  bucket: string;
+  storageKey: string | null;
+  fileName: string | null;
+  downloadUrl: string | null;
+  expiresInSeconds: number;
+  fileSize: number;
+  checksum: string | null;
+  includedCount: number;
+  falseAlarmCount: number;
+  trueViolationCount: number;
+  rawFrameCount: number;
+  snapshotFallbackCount: number;
+  skippedMissingRawCount: number;
+  skippedStorageErrorCount: number;
+  totalMatched: number;
+  classNames: string[];
+  emptyFalseAlarmLabels: boolean;
+  includeSnapshotFallback: boolean;
+  exportedAt: string;
 }
 
 export interface InitialEvidencePayload {
